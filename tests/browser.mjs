@@ -7,6 +7,7 @@ page.setDefaultTimeout(12000);
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 const lessons = JSON.parse(readFileSync('content/puzzles.json')).lessons;
+const pieceName = label => /^delete\[\]/.test(label) ? `Free an array: through ${label.slice(9)}` : /^delete /.test(label) ? `Free one value: through ${label.slice(7)}` : /= nullptr$/.test(label) ? `Point to nothing: ${label.split(' =')[0]}` : label;
 mkdirSync('test-results', {recursive:true});
 try {
   await page.goto('http://127.0.0.1:4173');
@@ -21,6 +22,7 @@ try {
   // Wrong value via actual drag/drop leaves the source marker and memory unchanged.
   await page.getByRole('button',{name:'value = 6',exact:true}).dragTo(page.locator('[data-target="frame:main"]'));
   assert.match(await page.locator('#feedback').textContent(),/piece/);
+  assert.ok(!(await page.locator('#feedback').textContent()).includes(lessons[0].steps[0].hint));
   assert.equal(await page.locator('#next').isDisabled(),true);
   assert.equal(await page.locator('[data-object]').count(),0);
   await page.locator('#next').click({force:true});
@@ -35,19 +37,42 @@ try {
   for (let index=0;index<lessons.length;index++) {
     await page.locator(`[data-lesson="${index}"]`).click();
     for (const [i,step] of lessons[index].steps.entries()) {
-      await page.getByRole('button',{name:step.choices[0],exact:true}).waitFor();
+      await page.getByRole('button',{name:pieceName(step.choices[0]),exact:true}).waitFor();
       assert.equal(await page.locator('#program-panel').isVisible(),true);
       assert.equal(await page.locator('.code-line.active').getAttribute('data-line'),String(step.line));
       assert.equal(await page.locator('[data-choice]').count(),4);
+      assert.equal(await page.locator('#instruction').textContent(),'Update memory for the highlighted line.');
+      assert.equal(await page.locator('[data-target="stack"]').count(),1);
+      assert.equal(await page.locator('[data-target="heap"]').count(),1);
+      if(index===4&&i===4){
+        await page.locator('#memory-title').click();
+        await page.screenshot({path:'test-results/delete-step.png',fullPage:true});
+        await page.getByRole('button',{name:'Point to nothing: kept',exact:true}).click();
+        await page.locator('[data-object]').filter({hasText:'heap value'}).click();
+        assert.match(await page.locator('#feedback').textContent(),/does not free the heap integer/);
+        await page.locator('#hint').click();
+        assert.equal(await page.locator('#hint-text').isVisible(),true);
+        await page.locator('[data-object]').filter({hasText:'heap value'}).click();
+        assert.equal(await page.locator('#hint-text').isVisible(),false);
+        assert.equal(await page.locator('[data-target="heap"]').count(),1);
+        await page.locator('#memory-title').click();
+        await page.screenshot({path:'test-results/delete-feedback.png',fullPage:true});
+      }
       if(index===3&&i===5){
         await page.locator('#memory-title').click();
         await page.screenshot({path:'test-results/pieces-desktop.png',fullPage:true});
       }
-      if(index===2&&i===2){
+      if(index===4&&i===4){
+        await page.getByRole('button',{name:'Free one value: through kept',exact:true}).dragTo(page.locator('.heap-allocation .allocation-heading'));
+      }else if(index===3&&i===6){
+        await page.getByRole('button',{name:pieceName(step.choices[0]),exact:true}).dragTo(page.locator('.array-grid .value-cell').last());
+      }else if(index===0&&i===3){
+        await page.getByRole('button',{name:step.choices[0],exact:true}).dragTo(page.locator('.frame').first().locator('.value-cell').first());
+      }else if(index===2&&i===2){
         // Verify native HTML drag/drop as well as click placement.
-        await page.getByRole('button',{name:step.choices[0],exact:true}).dragTo(page.locator(`[data-target="${step.target}"]`).first());
+        await page.getByRole('button',{name:pieceName(step.choices[0]),exact:true}).dragTo(page.locator(`[data-target="${step.target}"]`).first());
       }else{
-        await page.getByRole('button',{name:step.choices[0],exact:true}).focus();
+        await page.getByRole('button',{name:pieceName(step.choices[0]),exact:true}).focus();
         await page.keyboard.press('Enter');
         await page.locator(`[data-target="${step.target}"]`).first().focus();
         await page.keyboard.press('Enter');

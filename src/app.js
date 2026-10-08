@@ -80,7 +80,8 @@ function codeHTML(source, activeLine) {
 }
 function destination(target, text) {
   if (!ready || solved || lessonComplete) return '';
-  return `<button class="destination${chosen !== null ? ' drop-active' : ''}" data-target="${escape(target)}"${!ready || solved ? ' disabled' : ''} aria-label="${escape(text)}">${target === 'stack' ? '+ Function frame' : target === 'heap' ? '+ Allocation' : 'Drop here'}</button>`;
+  const caption = target === 'stack' ? 'Add function' : target === 'heap' ? 'Add memory' : `Drop on ${target.slice(6)}()`;
+  return `<button class="destination" data-target="${escape(target)}" aria-label="${escape(text)}">${escape(caption)}</button>`;
 }
 function objectHTML(object, target, aliases = []) {
   const interactive = mode === 'guided' && ready && !solved;
@@ -88,7 +89,7 @@ function objectHTML(object, target, aliases = []) {
   let value = object.display || `${object.children.length} members`;
   if (object.kind === 'array') value = `${object.count} elements`;
   if (object.initialized === false && !object.children.length) value = '?';
-  if (object.kind === 'pointer' && object.initialized) value = object.value === 0 ? 'nullptr' : !object.valid ? '⚠ invalid' : object.onePast ? '→ past end' : `→ ${object.targetName === 'allocated object' ? 'allocation' : object.targetName || 'address'}`;
+  if (object.kind === 'pointer' && object.initialized) value = object.value === 0 ? 'nullptr' : !object.valid ? '⚠ invalid' : object.onePast ? '→ past end' : `→ ${object.targetName === 'allocated object' ? 'heap value' : object.targetName || 'address'}`;
   const classes = `value-cell${interactive ? ' destination' : ''}${object.kind === 'pointer' ? ' pointer-value' : ''}${object.kind === 'array' ? ' array-parent' : ''}${object.initialized === false && !object.children.length ? ' unknown' : ''}${object.initialized && !object.valid ? ' invalid' : ''}${changedObjects.has(object.id) ? ' changed' : ''}`;
   const binding = aliases.filter(alias => alias.target === object.id).map(alias => `<span class="alias">${escape(alias.name)} ≡ ${escape(object.name)}</span>`).join('');
   const pointer = object.kind === 'pointer' && object.initialized && object.value !== 0 && (!object.valid || object.onePast)
@@ -99,11 +100,12 @@ function objectHTML(object, target, aliases = []) {
 function renderMemory() {
   const state = memory || emptyMemory();
   const guided = mode === 'guided';
-  const frames = [...state.frames].reverse().map((frame, index) => `<div class="frame${index ? ' caller' : ''}"><div class="frame-heading"><span>${escape(frame.name)}()</span><small>${index === 0 ? 'Active' : 'Caller'}</small></div><div class="frame-body">${frame.objects.map(object => objectHTML(object, `object:${frame.name}:${object.name}`, frame.aliases)).join('') || '<p class="empty-frame">No local objects yet.</p>'}</div>${guided ? destination(`frame:${frame.name}`, `${frame.name}() frame`) : ''}</div>`).join('');
-  const heap = state.heap.map((object, index) => `<div class="heap-allocation"><div class="allocation-heading"><span>Allocation ${index + 1}</span><small>${escape(object.type)}</small></div>${objectHTML(object, `heap:${index}`)}${object.kind === 'array' ? `<p class="array-note">${object.count} adjacent elements · one allocation</p>` : ''}</div>`).join('');
+  const canPlace = guided && ready && !solved && !lessonComplete;
+  const frames = [...state.frames].reverse().map((frame, index) => `<div class="frame${index ? ' caller' : ''}"${canPlace ? ` data-drop-target="frame:${escape(frame.name)}"` : ''}><div class="frame-heading"><span>${escape(frame.name)}()</span><small>${index === 0 ? 'Active' : 'Caller'}</small></div><div class="frame-body">${frame.objects.map(object => objectHTML(object, `object:${frame.name}:${object.name}`, frame.aliases)).join('') || '<p class="empty-frame">No variables yet.</p>'}</div>${guided ? destination(`frame:${frame.name}`, `${frame.name}() frame`) : ''}</div>`).join('');
+  const heap = state.heap.map((object, index) => `<div class="heap-allocation"${canPlace ? ` data-drop-target="heap:${index}"` : ''}><div class="allocation-heading"><span>Heap ${object.kind === 'array' ? 'array' : 'value'} ${index + 1}</span><small>${escape(object.type)}</small></div>${objectHTML(object, `heap:${index}`)}${object.kind === 'array' ? `<p class="array-note">${object.count} adjacent elements · one allocation</p>` : ''}</div>`).join('');
   const stackIcon = '<svg class="region-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4"/></svg>';
   const heapIcon = '<svg class="region-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="8" width="7" height="7" rx="1"/><rect x="4" y="15" width="7" height="7" rx="1"/></svg>';
-  $('memory').innerHTML = `<section class="stack-region"><h3 class="region-title">${stackIcon}<span>Stack</span></h3>${guided && currentStep()?.target === 'stack' ? destination('stack', 'Call stack · add a frame') : ''}${frames || '<div class="empty-region"><strong>No active frames</strong><p>Functions have returned.</p></div>'}</section><section class="heap-region"><h3 class="region-title">${heapIcon}<span>Heap</span></h3>${heap || ((!guided || solved) ? '<div class="empty-region"><strong>No live allocations</strong></div>' : '')}${guided ? destination('heap', state.heap.length ? 'Heap · new allocation' : 'Heap · place an allocation') : ''}</section>${state.statics.length ? `<details class="static-region"><summary>Static storage (${state.statics.length} objects)</summary>${state.statics.map(object => objectHTML(object, `static:${object.name}`)).join('')}</details>` : ''}${state.atEnd && state.heap.length ? `<div class="leak-warning">Memory leak: ${state.heap.length} allocation${state.heap.length === 1 ? '' : 's'} remain after the program returned. Ending a frame does not free dynamic storage.</div>` : ''}`;
+  $('memory').innerHTML = `<section class="stack-region"><div class="region-header"><h3 class="region-title">${stackIcon}<span>Stack</span></h3>${guided ? destination('stack', 'Add a function to the stack') : ''}</div>${frames || '<div class="empty-region"><strong>No functions on the stack</strong></div>'}</section><section class="heap-region"><div class="region-header"><h3 class="region-title">${heapIcon}<span>Heap</span></h3>${guided ? destination('heap', 'Add memory to the heap') : ''}</div>${heap || '<div class="empty-region"><strong>No heap memory in use</strong></div>'}</section>${state.statics.length ? `<details class="static-region"><summary>Static storage (${state.statics.length} objects)</summary>${state.statics.map(object => objectHTML(object, `static:${object.name}`)).join('')}</details>` : ''}${state.atEnd && state.heap.length ? `<div class="leak-warning">Memory leak: ${state.heap.length} allocation${state.heap.length === 1 ? '' : 's'} remain after the program returned. Ending a frame does not free dynamic storage.</div>` : ''}`;
   $('unknown-key').hidden = !JSON.stringify(state).includes('"initialized":false');
   requestAnimationFrame(drawConnections);
 }
@@ -156,8 +158,10 @@ function render() {
     $('choices').innerHTML = ready ? choiceOrder.map(index => {
       const label = currentStep().choices[index];
       const match = label.match(/^(.*?)\s*=\s*(\d+)$/) || label.match(/^(new int)\((\d+)\)$/) || label.match(/^(int)\[(\d+)\]$/);
-      const content = match ? `<span class="piece-label">${escape(match[1])}${label.includes('[') && !label.startsWith('[') ? '[]' : ''}</span><span class="piece-value">${escape(match[2])}</span>` : `<code class="piece-operation">${escape(label)}</code>`;
-      return `<button class="choice ${match ? 'value-piece' : 'operation-piece'}${chosen === index ? ' selected' : ''}" data-choice="${index}" draggable="${!solved}" aria-label="${escape(label)}" aria-pressed="${chosen === index}"${solved ? ' disabled' : ''}><span class="drag-grip" aria-hidden="true">⠿</span>${content}</button>`;
+      const action = label.startsWith('delete[] ') ? 'Free an array' : label.startsWith('delete ') ? 'Free one value' : label.endsWith('= nullptr') ? 'Point to nothing' : null;
+      const subject = action ? label.startsWith('delete') ? `through ${label.split(' ').at(-1)}` : label.split(' =')[0] : '';
+      const content = match ? `<span class="piece-label">${escape(match[1])}${label.includes('[') && !label.startsWith('[') ? '[]' : ''}</span><span class="piece-value">${escape(match[2])}</span>` : action ? `<span class="piece-action">${action}</span><span class="piece-subject">${escape(subject)}</span>` : `<span class="piece-action">${escape(label)}</span>`;
+      return `<button class="choice ${match ? 'value-piece' : 'operation-piece'}${chosen === index ? ' selected' : ''}" data-choice="${index}" draggable="${!solved}" aria-label="${escape(action ? `${action}: ${subject}` : label)}" aria-pressed="${chosen === index}"${solved ? ' disabled' : ''}><span class="drag-grip" aria-hidden="true">⠿</span>${content}</button>`;
     }).join('') : '';
     $('feedback').textContent = feedback; $('feedback').className = `feedback ${feedbackKind}`;
     $('hint').disabled = !ready || solved;
@@ -167,7 +171,7 @@ function render() {
     $('next').disabled = !ready || !solved;
     $('next').textContent = cursor === lesson().steps.length - 1 ? 'Finish exercise' : 'Continue';
     $('hint-text').textContent = currentStep()?.hint || '';
-    $('interaction-help').textContent = chosen === null ? 'Drag into memory' : 'Select a destination';
+    $('interaction-help').textContent = chosen === null ? 'Drag onto the box or value it changes' : 'Choose the box or value it changes';
     $('transfer').textContent = lesson().transfer; $('answer').textContent = lesson().answer;
     $('next-lesson').textContent = lessonIndex === lessons.length - 1 ? 'Review exercises' : 'Next exercise';
   } else {
@@ -208,15 +212,15 @@ function selectChoice(index) {
   chosen = chosen === index ? null : index;
   // Preserve the focused card while updating selection styling.
   document.querySelectorAll('[data-choice]').forEach(button => { button.classList.toggle('selected', Number(button.dataset.choice) === chosen); button.setAttribute('aria-pressed', Number(button.dataset.choice) === chosen); });
-  document.querySelectorAll('[data-target]').forEach(button => button.classList.toggle('drop-active', chosen !== null));
-  $('interaction-help').textContent = chosen === null ? 'Drag into memory' : 'Select a destination';
+  $('interaction-help').textContent = chosen === null ? 'Drag onto the box or value it changes' : 'Choose the box or value it changes';
   announce(chosen === null ? 'Selection canceled.' : `Selected ${currentStep().choices[chosen]}. Choose its destination.`);
 }
 function place(target) {
   const result = validateMove({ mode, ready, solved, choice: chosen, target, step: currentStep() });
   if (!result.accepted) {
     if (result.reason === 'locked') return;
-    feedback = result.reason === 'selection' ? 'Select or drag a piece first.' : result.reason === 'action' ? `That piece does not match this line. ${currentStep().hint}` : `That destination does not match this step. ${currentStep().hint}`;
+    feedback = result.reason === 'selection' ? 'Select or drag a piece first.' : result.reason === 'action' ? currentStep().errors?.[chosen] || 'That piece does not match the highlighted line. Compare its effect with the code.' : 'This piece does not change that destination. Compare the code with the memory diagram.';
+    $('hint-text').hidden = true;
     feedbackKind = 'error'; $('feedback').textContent = feedback; $('feedback').className = 'feedback error'; return;
   }
   solved = true; chosen = null; updateMemory(prepared.checkpoints[cursor]); feedback = currentStep().explanation; feedbackKind = 'success';
@@ -308,10 +312,17 @@ $('choices').addEventListener('dragstart', event => {
   chosen = null; selectChoice(Number(button.dataset.choice));
   event.dataTransfer.setData('text/plain', `${lesson().id}:${cursor}:${chosen}`); event.dataTransfer.effectAllowed = 'move';
 });
-$('memory').addEventListener('click', event => { const target = event.target.closest('[data-target]'); if (target) place(target.dataset.target); });
-$('memory').addEventListener('dragover', event => { const target = event.target.closest('[data-target]'); if (!target || chosen === null || solved) return; event.preventDefault(); target.classList.add('drop-hover'); event.dataTransfer.dropEffect = 'move'; });
-$('memory').addEventListener('dragleave', event => event.target.closest('[data-target]')?.classList.remove('drop-hover'));
-$('memory').addEventListener('drop', event => { event.preventDefault(); const target = event.target.closest('[data-target]'); if (!target) return; target.classList.remove('drop-hover'); if (event.dataTransfer.getData('text/plain') === `${lesson().id}:${cursor}:${chosen}`) place(target.dataset.target); });
+function placementTarget(element) {
+  const label = chosen === null ? '' : currentStep().choices[chosen];
+  const wholeBox = /^delete(?:\[\])? /.test(label) ? element.closest('.heap-allocation[data-drop-target]')
+    : /^Remove .* from stack$/.test(label) ? element.closest('.frame[data-drop-target]') : null;
+  return wholeBox || element.closest('[data-target], [data-drop-target]');
+}
+const targetName = element => element.dataset.target || element.dataset.dropTarget;
+$('memory').addEventListener('click', event => { const target = placementTarget(event.target); if (target) place(targetName(target)); });
+$('memory').addEventListener('dragover', event => { const target = placementTarget(event.target); if (!target || chosen === null || solved) return; event.preventDefault(); target.classList.add('drop-hover'); event.dataTransfer.dropEffect = 'move'; });
+$('memory').addEventListener('dragleave', event => placementTarget(event.target)?.classList.remove('drop-hover'));
+$('memory').addEventListener('drop', event => { event.preventDefault(); const target = placementTarget(event.target); if (!target) return; target.classList.remove('drop-hover'); if (event.dataTransfer.getData('text/plain') === `${lesson().id}:${cursor}:${chosen}`) place(targetName(target)); });
 document.addEventListener('dragend', () => document.querySelectorAll('.drop-hover').forEach(element => element.classList.remove('drop-hover')));
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && mode === 'guided' && chosen !== null && !document.querySelector('dialog[open]')) selectChoice(chosen); });
 $('next').addEventListener('click', continueLesson);

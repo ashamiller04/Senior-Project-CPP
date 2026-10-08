@@ -94,6 +94,9 @@ textarea:focus-visible { outline-offset: -3px; }
 .memory-regions { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); column-gap: 48px; row-gap: 20px; position: relative; z-index: 1; }
 .stack-region, .heap-region { min-width: 0; }
 .region-title { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; font-size: 17px; }
+.region-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; min-height: 32px; }
+.region-header .region-title { margin-bottom: 0; }
+.region-header>.destination { font-size: 10px; min-height: 32px; padding: 5px 7px; border: 1px solid #78869a; background: #252f3e; color: #d7e0ed; border-radius: 2px; }
 .region-icon { display: none; }
 .stack-region .region-title { color: var(--stack); }
 .heap-region .region-title { color: var(--heap); }
@@ -156,12 +159,14 @@ textarea:focus-visible { outline-offset: -3px; }
 .tray-header span:last-child { color: #bdc8d8; font-size: 11px; }
 .choices { display: flex; flex-wrap: wrap; gap: 10px; }
 .choice { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 80px; min-width: 0; min-height: 68px; padding: 8px 10px; border: 1px solid #9eaec4; border-radius: 2px; background: #d9e2ef; color: #182b46; cursor: grab; }
-.choice.operation-piece { width: 145px; }
+.choice.operation-piece { width: 158px; }
 .choice:hover { border-color: white; background: #e8eff9; }
 .choice.selected { border: 2px solid #c7dbff; background: #bacde8; }
 .choice:active { cursor: grabbing; }
 .piece-label { font: 11px Consolas, monospace; }
 .piece-value { font-size: 25px; font-weight: 600; line-height: 1.3; }
+.piece-action { font-size: 12px; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.piece-subject { font-size: 10px; margin-top: 5px; }
 .piece-operation { font-size: 12px; white-space: normal; overflow-wrap: anywhere; text-align: center; }
 .drag-grip { position: absolute; right: 4px; top: 2px; color: #5d6c81; font-size: 12px; }
 .hint-text { font-size: 12px; background: #2b3648; border: 1px solid #65778f; padding: 10px 12px; margin-top: 12px; }
@@ -279,6 +284,7 @@ dialog>.primary { margin-top: 10px; }
   .move-heading .quiet { font-size: 11px; }
   .choices { gap: 7px; }
   .choice { padding: 8px 7px; min-height: 65px; }
+  .piece-action { font-size: 11px; }
   .piece-operation { font-size: 10px; }
   .piece-label { font-size: 10px; }
   .piece-value { font-size: 23px; }
@@ -292,7 +298,7 @@ dialog>.primary { margin-top: 10px; }
   dialog { max-width: calc(100% - 30px); padding: 20px; }
 }
 @media (max-width: 400px) {
-  .choice.operation-piece { width: 145px; }
+  .choice.operation-piece { width: 158px; }
   .choice { min-height: 64px; }
   .lesson-rail { padding-left: 12px; padding-right: 12px; gap: 8px; }
 }

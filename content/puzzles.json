@@ -9,7 +9,7 @@
       "steps": [
         {
           "line": 6,
-          "prompt": "Where does this local variable belong?",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "value = 5",
             "value = 6",
@@ -24,12 +24,12 @@
               5
             ]
           },
-          "hint": "A local belongs to the frame of the function declaring it.",
-          "explanation": "value is an automatic variable in main’s frame."
+          "hint": "value is declared inside main(). Place it in the main() stack box.",
+          "explanation": "value is stored in main()’s stack box, also called its stack frame."
         },
         {
           "line": 7,
-          "prompt": "Add the called function’s workspace.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "addOne(5)",
             "addOne(6)",
@@ -44,12 +44,12 @@
               5
             ]
           },
-          "hint": "A function call adds a new frame above its caller.",
-          "explanation": "The parameter is a copy of value in a new addOne frame."
+          "hint": "Calling addOne creates a new stack box. Its number parameter starts with a copy of value.",
+          "explanation": "addOne() has its own stack box. number is a copy of main()’s value."
         },
         {
           "line": 2,
-          "prompt": "Place the new local in its function’s frame.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "local = 6",
             "local = 5",
@@ -69,12 +69,12 @@
         },
         {
           "line": 3,
-          "prompt": "What leaves memory when addOne returns?",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "End addOne frame",
-            "End main frame",
+            "Remove addOne() from stack",
+            "Remove main() from stack",
             "delete local",
-            "Keep addOne frame"
+            "Keep addOne() on stack"
           ],
           "target": "frame:addOne",
           "when": {
@@ -82,15 +82,15 @@
               "main"
             ]
           },
-          "hint": "The last function called is the first to return.",
-          "explanation": "addOne’s locals end their lifetimes; execution resumes in main."
+          "hint": "The addOne() box holds number and local. Both disappear when addOne() finishes; main() continues.",
+          "explanation": "The addOne() stack box is removed along with number and local. main() continues."
         },
         {
           "line": 8,
-          "prompt": "Finish main’s automatic storage.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "End main frame",
-            "Keep main frame",
+            "Remove main() from stack",
+            "Keep main() on stack",
             "delete value",
             "delete[] value"
           ],
@@ -98,8 +98,8 @@
           "when": {
             "frames": []
           },
-          "hint": "Returning from main ends its automatic variables.",
-          "explanation": "Both frames are gone. Automatic storage needs no delete."
+          "hint": "Each function has a box on the stack for its local variables. Returning from main() removes its box. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack box and local variables are removed."
         }
       ],
       "transfer": "Does changing number inside addOne change value in main?",
@@ -113,7 +113,7 @@
       "steps": [
         {
           "line": 2,
-          "prompt": "Represent the local integer.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "x = 5",
             "x = 8",
@@ -133,7 +133,7 @@
         },
         {
           "line": 3,
-          "prompt": "Place the object created by new.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "new int(8)",
             "new int(5)",
@@ -152,9 +152,9 @@
         },
         {
           "line": 3,
-          "prompt": "Store the allocation’s address in a pointer.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "p → allocation",
+            "p → heap value",
             "p = 8",
             "p → x",
             "p → nullptr"
@@ -172,7 +172,7 @@
         },
         {
           "line": 4,
-          "prompt": "Apply this write to the right object.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "*p = 11",
             "p = 11",
@@ -191,23 +191,28 @@
         },
         {
           "line": 5,
-          "prompt": "Release the dynamic object.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "delete p",
             "delete[] p",
             "p = nullptr",
-            "End main frame"
+            "Remove main() from stack"
           ],
           "target": "heap:0",
           "when": {
             "heapCount": 0
           },
-          "hint": "delete frees the object reached through p.",
-          "explanation": "The object is freed. p still contains its former address and is dangling."
+          "hint": "delete p frees the heap integer that p points to. Drag that action onto the heap box.",
+          "explanation": "The heap integer is freed. The pointer p remains on the stack with its old address; this is called a dangling pointer.",
+          "errors": {
+            "1": "This action frees an array. Check whether the object is a single value or an array.",
+            "2": "p = nullptr changes the pointer to point to nothing. It does not free the heap integer.",
+            "3": "The highlighted line does not finish main(). Its stack box is still needed."
+          }
         },
         {
           "line": 6,
-          "prompt": "Update the pointer after cleanup.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "p = nullptr",
             "*p = 0",
@@ -222,15 +227,15 @@
               0
             ]
           },
-          "hint": "Reassign the pointer itself after deletion.",
-          "explanation": "p now holds nullptr. Assigning nullptr did not perform the deletion."
+          "hint": "Drop p = nullptr onto the p pointer in the stack box. This changes the pointer, not a heap value.",
+          "explanation": "p now points to nothing. The earlier delete freed the heap memory."
         },
         {
           "line": 7,
-          "prompt": "End main’s automatic storage.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "End main frame",
-            "Keep main frame",
+            "Remove main() from stack",
+            "Keep main() on stack",
             "delete x",
             "delete p"
           ],
@@ -238,8 +243,8 @@
           "when": {
             "frames": []
           },
-          "hint": "Local variables end when main returns.",
-          "explanation": "The pointer and x disappear; the allocation was already freed."
+          "hint": "Each function has a box on the stack for its local variables. Returning from main() removes its box. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack box and local variables are removed."
         }
       ],
       "transfer": "Which object does delete p remove: p or its pointee?",
@@ -253,7 +258,7 @@
       "steps": [
         {
           "line": 2,
-          "prompt": "Place the original integer.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "x = 5",
             "x = 9",
@@ -273,7 +278,7 @@
         },
         {
           "line": 3,
-          "prompt": "Represent a pointer to x.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "p → x",
             "p = 5",
@@ -293,11 +298,11 @@
         },
         {
           "line": 4,
-          "prompt": "Show another name for x.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "alias ≡ x",
+            "alias names x",
             "alias = 5",
-            "alias ≡ p",
+            "alias names p",
             "new int(5)"
           ],
           "target": "object:main:x",
@@ -313,7 +318,7 @@
         },
         {
           "line": 5,
-          "prompt": "Apply the write through the pointer.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "x = 9",
             "p = 9",
@@ -333,7 +338,7 @@
         },
         {
           "line": 6,
-          "prompt": "Apply the write through the reference.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "x = 12",
             "x = 9",
@@ -353,19 +358,19 @@
         },
         {
           "line": 7,
-          "prompt": "End the function’s automatic storage.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "End main frame",
+            "Remove main() from stack",
             "delete x",
             "delete p",
-            "Keep main frame"
+            "Keep main() on stack"
           ],
           "target": "frame:main",
           "when": {
             "frames": []
           },
-          "hint": "The aliases and automatic objects go out of scope together here.",
-          "explanation": "No dynamic allocation was made; nothing needs delete."
+          "hint": "Each function has a box on the stack for its local variables. Returning from main() removes its box. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack box and local variables are removed."
         }
       ],
       "transfer": "Does alias = 12 create or bind a new object?",
@@ -379,7 +384,7 @@
       "steps": [
         {
           "line": 2,
-          "prompt": "Store the requested number of elements.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "count = 3",
             "count = 10",
@@ -399,7 +404,7 @@
         },
         {
           "line": 3,
-          "prompt": "Reserve the array requested by this line.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "int[3]",
             "int[1]",
@@ -418,7 +423,7 @@
         },
         {
           "line": 3,
-          "prompt": "Store the array’s starting address.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "scores → [0]",
             "scores = 3",
@@ -438,7 +443,7 @@
         },
         {
           "line": 4,
-          "prompt": "Update the first element.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "[0] = 10",
             "[1] = 10",
@@ -458,7 +463,7 @@
         },
         {
           "line": 5,
-          "prompt": "Update the second element.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "[1] = 20",
             "[2] = 20",
@@ -478,7 +483,7 @@
         },
         {
           "line": 6,
-          "prompt": "Update the third element.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "[2] = 30",
             "[3] = 30",
@@ -498,23 +503,28 @@
         },
         {
           "line": 7,
-          "prompt": "Choose the matching way to free this array.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "delete[] scores",
             "delete scores",
             "scores = nullptr",
-            "End main frame"
+            "Remove main() from stack"
           ],
           "target": "heap:0",
           "when": {
             "heapCount": 0
           },
-          "hint": "The allocation used new[], so cleanup must use delete[].",
-          "explanation": "The entire array is freed. scores is now dangling."
+          "hint": "delete[] scores frees the heap array that scores points to. Drag that action onto the heap box.",
+          "explanation": "The heap array is freed. The pointer scores remains on the stack with its old address; this is called a dangling pointer.",
+          "errors": {
+            "1": "This action frees one value. Check whether the object is a single value or an array.",
+            "2": "scores = nullptr changes the pointer to point to nothing. It does not free the heap array.",
+            "3": "The highlighted line does not finish main(). Its stack box is still needed."
+          }
         },
         {
           "line": 8,
-          "prompt": "Reset the pointer after cleanup.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "scores = nullptr",
             "scores = 0x3",
@@ -529,14 +539,14 @@
               0
             ]
           },
-          "hint": "Reset the pointer itself after freeing the allocation.",
-          "explanation": "scores is null; there are no live heap allocations."
+          "hint": "Drop scores = nullptr onto the scores pointer in the stack box. This changes the pointer, not a heap value.",
+          "explanation": "scores now points to nothing. The earlier delete freed the heap memory."
         },
         {
           "line": 9,
-          "prompt": "End main’s automatic storage.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "End main frame",
+            "Remove main() from stack",
             "keep count",
             "delete count",
             "delete scores"
@@ -545,8 +555,8 @@
           "when": {
             "frames": []
           },
-          "hint": "count and scores have automatic lifetime.",
-          "explanation": "The array was freed before the function returned."
+          "hint": "Each function has a box on the stack for its local variables. Returning from main() removes its box. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack box and local variables are removed."
         }
       ],
       "transfer": "Is scores[3] valid for this allocation?",
@@ -560,11 +570,11 @@
       "steps": [
         {
           "line": 7,
-          "prompt": "Begin the function called by main.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "call makeNumber",
-            "End main frame",
-            "call main",
+            "Start makeNumber()",
+            "Remove main() from stack",
+            "Start main()",
             "delete kept"
           ],
           "target": "stack",
@@ -574,12 +584,12 @@
               "makeNumber"
             ]
           },
-          "hint": "Calling makeNumber adds a frame while main waits.",
-          "explanation": "makeNumber now has its own workspace."
+          "hint": "Calling makeNumber() creates a new stack box while main() waits.",
+          "explanation": "The makeNumber() stack box is added above main()."
         },
         {
           "line": 2,
-          "prompt": "Place the new dynamic object.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "new int(7)",
             "new int(0)",
@@ -598,12 +608,12 @@
         },
         {
           "line": 2,
-          "prompt": "Store the address in this local pointer.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "temporary → allocation",
+            "temporary → heap value",
             "temporary = 7",
             "temporary → nullptr",
-            "kept → allocation"
+            "kept → heap value"
           ],
           "target": "frame:makeNumber",
           "when": {
@@ -618,12 +628,12 @@
         },
         {
           "line": 3,
-          "prompt": "Return the address to the caller.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "kept → allocation",
+            "kept → heap value",
             "delete temporary",
             "kept = 7",
-            "Keep makeNumber frame"
+            "Keep makeNumber() on stack"
           ],
           "target": "frame:main",
           "when": {
@@ -636,28 +646,33 @@
               "main"
             ]
           },
-          "hint": "Return copies the address, then removes the called function’s frame.",
-          "explanation": "temporary disappears with makeNumber. The heap int survives, reached by kept."
+          "hint": "Return copies the heap address into kept in main(). The makeNumber() stack box disappears, but its heap integer stays.",
+          "explanation": "makeNumber() has returned. Its stack box is gone, but kept in main() still points to the heap integer."
         },
         {
           "line": 8,
-          "prompt": "Release the surviving allocation.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "delete kept",
             "delete[] kept",
             "kept = nullptr",
-            "End main frame"
+            "Remove main() from stack"
           ],
           "target": "heap:0",
           "when": {
             "heapCount": 0
           },
-          "hint": "Only an explicit delete frees this dynamic object.",
-          "explanation": "kept is now dangling; the heap object’s lifetime has ended."
+          "hint": "delete kept frees the heap integer that kept points to. Drag that action onto the heap box.",
+          "explanation": "The heap integer is freed. The pointer kept remains on the stack with its old address; this is called a dangling pointer.",
+          "errors": {
+            "1": "This action frees an array. Check whether the object is a single value or an array.",
+            "2": "kept = nullptr changes the pointer to point to nothing. It does not free the heap integer.",
+            "3": "The highlighted line does not finish main(). Its stack box is still needed."
+          }
         },
         {
           "line": 9,
-          "prompt": "Reset the caller’s pointer.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
             "kept = nullptr",
             "*kept = 0",
@@ -672,15 +687,15 @@
               0
             ]
           },
-          "hint": "Assigning nullptr changes a pointer; it never frees an allocation.",
-          "explanation": "kept is null after correct cleanup. Try losing its address in Sandbox."
+          "hint": "Drop kept = nullptr onto the kept pointer in the stack box. This changes the pointer, not a heap value.",
+          "explanation": "kept now points to nothing. The earlier delete freed the heap memory."
         },
         {
           "line": 10,
-          "prompt": "End the remaining function frame.",
+          "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "End main frame",
-            "Keep main frame",
+            "Remove main() from stack",
+            "Keep main() on stack",
             "delete kept",
             "delete temporary"
           ],
@@ -688,8 +703,8 @@
           "when": {
             "frames": []
           },
-          "hint": "The last frame is removed when main returns.",
-          "explanation": "No heap data remains because the allocation was explicitly freed."
+          "hint": "Each function has a box on the stack for its local variables. Returning from main() removes its box. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack box and local variables are removed."
         }
       ],
       "transfer": "What if kept = nullptr executes before delete kept?",
