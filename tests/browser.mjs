@@ -1,16 +1,21 @@
 import { chromium } from '@playwright/test';
 import { readFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+const portable = process.argv.includes('--portable');
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const page = await browser.newPage({ viewport:{width:1440,height:1000} });
+const page = await browser.newPage({ viewport:{width:1440,height:1000}, offline: portable });
 page.setDefaultTimeout(12000);
 const errors = [];
+const networkRequests = [];
+page.on('request', request => { if (/^https?:/.test(request.url())) networkRequests.push(request.url()); });
 page.on('pageerror', error => errors.push(error.message));
 const lessons = JSON.parse(readFileSync('content/puzzles.json')).lessons;
 
 mkdirSync('test-results', {recursive:true});
 try {
-  await page.goto('http://127.0.0.1:4173');
+  await page.goto(portable ? pathToFileURL(resolve('portable/Memory Mapper.html')).href : 'http://127.0.0.1:4173');
   await page.getByRole('button',{name:'Set value: value, 5',exact:true}).waitFor();
   assert.equal(await page.locator('#program-panel').isVisible(),true);
   assert.equal(await page.locator('.code-line').count(),lessons[0].source.split('\n').length);
@@ -202,5 +207,6 @@ try {
   await page.getByRole('button',{name:'Set value: value, 5',exact:true}).waitFor();
   assert.match(await page.locator('#saved-progress').textContent(),/5 of 5/);
   assert.deepEqual(errors,[]);
+  if (portable) assert.deepEqual(networkRequests, [], 'Portable demo must work offline without network requests');
   console.log('Browser checks passed: all five objectives, full source/highlight, plain pieces without action symbols, animated drop targets, reduced motion, deselection, large drop zones, full-region/header drops, consistent mobile grid, renamed lifetime pointers, wrong value/target, help, click/keyboard/drag, editable sandbox, stale source, compile failure, leaks, bounded loops, library storage hidden with user globals preserved, output, mobile layout, saved progress.');
 } finally {await browser.close();}

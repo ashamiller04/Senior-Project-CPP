@@ -1,6 +1,7 @@
 import catalog from '../content/puzzles.json';
 import { describePiece, pieceName } from './pieces.js';
 import { validateMove } from './interaction.js';
+import workerURL, { workerType } from './worker-url.js';
 
 const lessons = catalog.lessons;
 const $ = id => document.getElementById(id);
@@ -34,7 +35,7 @@ function shuffledPieces() {
 
 class EngineClient {
   constructor() {
-    this.worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+    this.worker = new Worker(workerURL, { type: workerType });
     this.sequence = 0; this.pending = new Map();
     this.worker.onmessage = ({ data }) => {
       const request = this.pending.get(data.id);

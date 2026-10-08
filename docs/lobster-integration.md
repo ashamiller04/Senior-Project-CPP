@@ -29,6 +29,10 @@ Sandbox Step runs until the displayed memory, source location, output, events, o
 
 Editing source labels the run as stale, cancels its worker, and disables Step/Run until a fresh compile. Each replacement has a generation token so obsolete replies cannot replace the current state. Input-blocked programs show an input form and resume through Lobster's input stream.
 
+## Portable export
+
+`npm run build:portable` bundles the same adapter and compiler into an inline Blob worker and the interface into an inline script. The exported HTML can be opened directly with `file://`; it requires no external assets or network requests. The normal served build keeps its separate module worker. `npm run test:portable` runs the same complete browser journey against the HTML file with networking disabled, including all 34 puzzle steps, edited Sandbox code, diagnostics, I/O, and persistence.
+
 ## Bounds and caveats
 
 - Maximum 12,000 source characters, 20,000 engine operations, 32 frames, and 32 KiB of live dynamic storage.

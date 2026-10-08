@@ -13,6 +13,17 @@ npm run dev
 
 Open http://127.0.0.1:4173/. The dev command builds once and serves `dist/` on localhost. After changing source, run `npm run build` and reload. Use `PORT=4174 npm run dev` if 4173 is occupied. The app needs HTTP for its module worker; opening `index.html` directly is not supported.
 
+## Portable advisor demo
+
+```sh
+npm run build:portable
+npm run test:portable
+```
+
+Open `portable/Memory Mapper.html` directly in a current desktop browser. This single-file export embeds the interface, lesson catalog, CSS, and the real Lobster compiler in a Blob worker, so it runs offline without a terminal, Node.js, or an HTTP server. Send the HTML or a ZIP of `portable/` through Discord; the recipient should download and open it, rather than use the attachment preview. Mobile file-preview apps may not execute it, so use a desktop browser for the presentation. The portable browser test repeats the complete exercise and Sandbox journey with networking disabled and asserts no HTTP requests.
+
+This remains a functional teaching prototype: compilation and memory simulation run in the browser; no separate application server, accounts, or cloud database are included. Student usability/learning evaluation and broader browser/C++ compatibility checks remain future work.
+
 ## What is implemented
 
 - **Exercises:** five objectives, 34 ordered steps, hints, a four-piece tray with authored distractors for each step, completion questions, and locally saved progress. Drag a piece or select it and activate a labeled destination with mouse, touch, or keyboard. Pieces use an action title and a labeled variable/function field, with candidate values or targets when needed, arranged in equal columns. Cleanup commands are not repeated on the pieces; cleanup feedback explains specific misconceptions. Prompts do not name the answer, both region targets remain available, and direct guidance stays behind Hint. Large New function, New heap object, and New variable zones identify destinations. Destinations use one stationary dashed border. Clicking or dragging a piece sends a bright wave along those same dashes; placing or deselecting it stops the wave. Value cues surround the tile, leaving its name and type unhighlighted. All destinations receive the same treatment, and reduced-motion preferences disable the animation. Calls and allocations accept drops throughout their memory region; local creation accepts the whole function box; existing values accept their names and type labels as well as the tile. Delete can be dropped anywhere on its heap box, and function removal anywhere on its stack box. Wrong actions and destinations leave memory intact; Continue unlocks only after the correct move.
