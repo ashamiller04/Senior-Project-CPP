@@ -119,13 +119,14 @@ function renderMemory() {
   $('memory').innerHTML = `<section class="stack-region"${canPlace ? ' data-region-target="stack"' : ''}><div class="region-header"><h3 class="region-title">${stackIcon}<span>Stack</span></h3></div>${guided ? destination('stack', 'Add a function to the stack') : ''}${frames || '<div class="empty-region"><strong>No functions on the stack</strong></div>'}</section><section class="heap-region"${canPlace ? ' data-region-target="heap"' : ''}><div class="region-header"><h3 class="region-title">${heapIcon}<span>Heap</span></h3></div>${heap || (canPlace ? '' : '<div class="empty-region"><strong>No heap memory in use</strong></div>')}${guided ? destination('heap', 'Add memory to the heap') : ''}</section>${visibleStatics.length ? `<details class="static-region"><summary>Global variables (${visibleStatics.length})</summary><p>These variables exist for the whole program.</p>${visibleStatics.map(object => objectHTML(object, `static:${object.name}`)).join('')}</details>` : ''}${state.atEnd && state.heap.length ? `<div class="leak-warning">Memory leak: ${state.heap.length} allocation${state.heap.length === 1 ? '' : 's'} remain after the program returned. Ending a frame does not free dynamic storage.</div>` : ''}`;
   $('unknown-key').hidden = !JSON.stringify([visibleFrames, state.heap, visibleStatics]).includes('"initialized":false');
   if (canPlace) {
-    const targets = $('memory').querySelectorAll('.drop-zone:not(.variable-zone), .frame[data-drop-target], .heap-allocation[data-drop-target], .object[data-drop-target]');
-    for (const target of targets) {
-      // The allocation's outer box already marks its root object. Array cells
-      // retain their own targets so choosing an index remains part of the puzzle.
-      if (target.matches('.object') && target.parentElement.matches('.heap-allocation')) continue;
-      target.insertAdjacentHTML('beforeend', '<svg class="target-outline" aria-hidden="true" focusable="false"><rect x="0" y="0" width="100%" height="100%" rx="3"/></svg>');
-    }
+    const targets = $('memory').querySelectorAll('.drop-zone, .frame[data-drop-target], .heap-allocation[data-drop-target], .value-cell[data-target]');
+    targets.forEach((target, index) => {
+      // Draw one border on the actual box/tile, never around its name/type.
+      // A traveling mask brightens those same dashes without moving them.
+      const maskId = `drop-wave-${index}`;
+      target.classList.add('drop-cue');
+      target.insertAdjacentHTML('beforeend', `<svg class="target-outline" aria-hidden="true" focusable="false"><defs><mask id="${maskId}" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect class="target-sweep" pathLength="100"/></mask></defs><rect class="target-base"/><rect class="target-wave" mask="url(#${maskId})"/></svg>`);
+    });
   }
   requestAnimationFrame(drawConnections);
 }

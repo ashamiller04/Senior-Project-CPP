@@ -28,9 +28,9 @@ try {
   await page.locator('#next').click({force:true});
   assert.equal(await page.locator('.code-line.active').getAttribute('data-line'),'6');
   await page.getByRole('button',{name:'Set value: value, 5',exact:true}).click();
-  const outlines = page.locator('.target-outline rect');
+  const outlines = page.locator('.target-sweep');
   assert.ok(await outlines.count() >= 3);
-  assert.ok(await outlines.evaluateAll(rects=>rects.every(rect=>getComputedStyle(rect).animationName==='drop-target-trace')));
+  assert.ok(await outlines.evaluateAll(rects=>rects.every(rect=>getComputedStyle(rect).animationName==='drop-target-wave')));
   const beforeDash = await outlines.first().evaluate(rect=>getComputedStyle(rect).strokeDashoffset);
   await page.waitForTimeout(120);
   assert.notEqual(await outlines.first().evaluate(rect=>getComputedStyle(rect).strokeDashoffset),beforeDash);
@@ -38,7 +38,9 @@ try {
   assert.ok(await outlines.evaluateAll(rects=>rects.every(rect=>getComputedStyle(rect).animationName==='none')));
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.keyboard.press('Escape');
-  assert.equal(await page.locator('.target-outline').first().evaluate(element=>getComputedStyle(element).visibility),'hidden');
+  assert.equal(await page.locator('.target-wave').first().evaluate(element=>getComputedStyle(element).visibility),'hidden');
+  assert.equal(await page.locator('.target-base').first().evaluate(element=>getComputedStyle(element).visibility),'visible');
+  assert.ok(await page.locator('.drop-cue').evaluateAll(targets=>targets.every(target=>getComputedStyle(target).borderTopColor==='rgba(0, 0, 0, 0)')));
   await page.getByRole('button',{name:'Set value: value, 5',exact:true}).click();
   await page.locator('[data-target="heap"]').click();
   assert.match(await page.locator('#feedback').textContent(),/destination/);
@@ -46,6 +48,8 @@ try {
   await page.locator('.frame-heading').click();
   assert.equal(await page.locator('#next').isEnabled(),true);
   await page.locator('#next').click();
+  assert.equal(await page.locator('.object.drop-cue, .object-header .target-outline').count(),0);
+  assert.ok(await page.locator('.value-cell[data-target]>.target-outline').count()>0);
   for (let index=0;index<lessons.length;index++) {
     await page.locator(`[data-lesson="${index}"]`).click();
     for (const [i,step] of lessons[index].steps.entries()) {
