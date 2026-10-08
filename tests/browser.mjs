@@ -10,17 +10,22 @@ const lessons = JSON.parse(readFileSync('content/puzzles.json')).lessons;
 mkdirSync('test-results', {recursive:true});
 try {
   await page.goto('http://127.0.0.1:4173');
-  await page.getByRole('button',{name:'Create value = 5',exact:true}).waitFor();
-  assert.equal(await page.locator('#program-panel').isVisible(),false);
-  assert.equal(await page.locator('#active-code').textContent(),'int value = 5;');
-  await page.locator('#program-toggle').click();
+  await page.getByRole('button',{name:'value = 5',exact:true}).waitFor();
   assert.equal(await page.locator('#program-panel').isVisible(),true);
-  await page.locator('#program-toggle').click();
+  assert.equal(await page.locator('.code-line').count(),lessons[0].source.split('\n').length);
+  assert.equal(await page.locator('[data-choice][draggable="true"]').count(),4);
+  await page.locator('#help').click();
+  await page.locator('#help-dialog').waitFor({state:'visible'});
+  await page.getByRole('button',{name:'Close instructions',exact:true}).click();
   await page.screenshot({path:'test-results/guided-desktop.png',fullPage:true});
-  await page.locator('#dismiss-tutorial').click();
+  // Wrong value via actual drag/drop leaves the source marker and memory unchanged.
+  await page.getByRole('button',{name:'value = 6',exact:true}).dragTo(page.locator('[data-target="frame:main"]'));
+  assert.match(await page.locator('#feedback').textContent(),/piece/);
+  assert.equal(await page.locator('#next').isDisabled(),true);
+  assert.equal(await page.locator('[data-object]').count(),0);
   await page.locator('#next').click({force:true});
   assert.equal(await page.locator('.code-line.active').getAttribute('data-line'),'6');
-  await page.getByRole('button',{name:'Create value = 5',exact:true}).click();
+  await page.getByRole('button',{name:'value = 5',exact:true}).click();
   await page.locator('[data-target="heap"]').click();
   assert.match(await page.locator('#feedback').textContent(),/destination/);
   assert.equal(await page.locator('#next').isDisabled(),true);
@@ -31,6 +36,13 @@ try {
     await page.locator(`[data-lesson="${index}"]`).click();
     for (const [i,step] of lessons[index].steps.entries()) {
       await page.getByRole('button',{name:step.choices[0],exact:true}).waitFor();
+      assert.equal(await page.locator('#program-panel').isVisible(),true);
+      assert.equal(await page.locator('.code-line.active').getAttribute('data-line'),String(step.line));
+      assert.equal(await page.locator('[data-choice]').count(),4);
+      if(index===3&&i===5){
+        await page.locator('#memory-title').click();
+        await page.screenshot({path:'test-results/pieces-desktop.png',fullPage:true});
+      }
       if(index===2&&i===2){
         // Verify native HTML drag/drop as well as click placement.
         await page.getByRole('button',{name:step.choices[0],exact:true}).dragTo(page.locator(`[data-target="${step.target}"]`).first());
@@ -41,8 +53,13 @@ try {
         await page.keyboard.press('Enter');
       }
       assert.equal(await page.locator('#next').isEnabled(),true,`${lessons[index].id}/${i}`);
+      if(index===0&&i===2){
+        await page.locator('#memory-title').click();
+        await page.screenshot({path:'test-results/frames-desktop.png',fullPage:true});
+      }
       if(index===3&&i===5){
         assert.equal(await page.locator('#connections path[marker-end]').count(),1);
+        assert.ok(await page.locator('.array-grid .value-cell').evaluateAll(cells=>Math.abs(cells[0].getBoundingClientRect().right-cells[1].getBoundingClientRect().left)<=1),'Array cells must be adjacent');
         assert.equal(await page.locator('.address-label').first().isVisible(),false);
         await page.locator('#toggle-addresses').click();
         assert.equal(await page.locator('.address-label').first().isVisible(),true);
@@ -50,7 +67,7 @@ try {
         await page.locator('#memory-title').click();
         await page.screenshot({path:'test-results/array-desktop.png',fullPage:true});
         await page.setViewportSize({width:390,height:844});
-        await page.screenshot({path:'test-results/array-mobile.png',fullPage:true});
+        await page.locator('.memory-panel').screenshot({path:'test-results/array-mobile.png'});
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
         await page.setViewportSize({width:1440,height:1000});
       }
@@ -87,8 +104,8 @@ try {
   await page.screenshot({path:'test-results/guided-mobile.png',fullPage:true});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
   await page.reload();
-  await page.getByRole('button',{name:'Create value = 5',exact:true}).waitFor();
+  await page.getByRole('button',{name:'value = 5',exact:true}).waitFor();
   assert.match(await page.locator('#saved-progress').textContent(),/5 of 5/);
   assert.deepEqual(errors,[]);
-  console.log('Browser checks passed: all five objectives, wrong target, click/keyboard/drag, editable sandbox, stale source, compile failure, leaks, bounded loops, mobile layout, saved progress.');
+  console.log('Browser checks passed: all five objectives, full source/highlight, four-piece trays, wrong value/target, help, click/keyboard/drag, editable sandbox, stale source, compile failure, leaks, bounded loops, mobile layout, saved progress.');
 } finally {await browser.close();}

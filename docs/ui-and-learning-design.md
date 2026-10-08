@@ -11,33 +11,39 @@ The original prototype gave code, memory regions, a large reusable palette, chal
 | Primary source | Observed technique | Applied here |
 | --- | --- | --- |
 | [Python Tutor: C/C++ visualizer](https://pythontutor.com/articles/c-cpp-visualizer.html) | Distinct storage regions, stack frames, object relationships, and optional low-level details. | Values live inside named frames; heap allocations occupy independent blocks; pointer arrows connect actual objects. Addresses are off by default. |
-| [Human Resource Machine, Tomorrow Corporation](https://tomorrowcorporation.com/humanresourcemachine) | Data represented as concrete pieces, memory slots, and progressively introduced commands. | Action cards have a payload and a visual piece; memory values are tangible tiles. We borrow the representation, without copying assets or implying a C++ object is literally a physical box. |
+| [Human Resource Machine, Tomorrow Corporation](https://tomorrowcorporation.com/humanresourcemachine) | Data represented as concrete pieces, memory slots, and progressively introduced commands. | Compact pieces have a name/value payload; memory values are tangible tiles. We borrow the representation, without copying assets or implying a C++ object is literally a physical box. |
 | [Brilliant: decomposition and abstraction](https://blog.brilliant.org/decomposition-and-abstraction/) | Small operations build a larger concept through interactive activity and immediate visual feedback. | Each puzzle is a series of small moves; a correct move reveals the resulting memory before the learner advances. |
-| [Progressive disclosure, Nielsen Norman Group](https://www.nngroup.com/articles/progressive-disclosure/) | Present the essential information first and reveal secondary detail on request. | Play initially shows one source line and the current choices. Full program, addresses, hints, output, and model details are optional. |
-| [Recognition rather than recall, Nielsen Norman Group](https://www.nngroup.com/articles/recognition-and-recall/) | Make relevant choices and context visible instead of requiring remembered commands. | The current line, two action cards, named destinations, and objective path remain visible. No global tool palette needs to be learned. |
-| [Visibility of system status, Nielsen Norman Group](https://www.nngroup.com/articles/visibility-system-status/) | Keep people informed about the state and effects of an action. | Your turn / Move complete, a move counter, immediate explanations, compile/run/input status, and source-changed feedback are explicit. |
+| [Progressive disclosure, Nielsen Norman Group](https://www.nngroup.com/articles/progressive-disclosure/) | Present the essential information first and reveal secondary detail on request. | The full program stays visible. Secondary details such as addresses, hints, output, and model explanations remain optional. |
+| [Recognition rather than recall, Nielsen Norman Group](https://www.nngroup.com/articles/recognition-and-recall/) | Make relevant choices and context visible instead of requiring remembered commands. | The highlighted line, a compact tray, named destinations, and objective path remain visible. No global tool palette needs to be learned. |
+| [Visibility of system status, Nielsen Norman Group](https://www.nngroup.com/articles/visibility-system-status/) | Keep people informed about the state and effects of an action. | Ready / Updated, a move counter, immediate explanations, compile/run/input status, and source-changed feedback are explicit. |
 | [WCAG 2.2](https://www.w3.org/TR/WCAG22/) | Accessible interaction alternatives, focus, labels, and feedback. | All placement works without dragging. Buttons have descriptive names and focus styles; feedback is announced; meaning is not conveyed by color alone; reduced motion is respected. This is not a claim of a complete conformance audit. |
 
 These references support the design rationale. Their effectiveness in those tools does not establish that this implementation improves learning; student evaluation remains necessary.
 
-## A different interface structure
+## Current interface structure
 
-1. **Learning path:** a compact rail shows five skills, move counts, current objective, and completion. On phones it becomes a numbered path with accessible skill names.
-2. **Current line:** a prominent strip identifies the operation and its source line. Full program opens a contextual drawer; Play starts with it closed.
-3. **Memory workbench:** a large shared stage shows the state at that checkpoint. It uses a dark, restrained surface, mint stack frames, amber allocations, and blue pointer connections. Labels, shapes, and placement carry the distinctions as well as color.
-4. **One move:** the learner chooses between two cards, then drags or activates a destination. A hint is optional. After success the cards disappear, leaving the updated memory and explanation; Continue advances deliberately.
-5. **Sandbox:** the code drawer is always available, and compilation/execution controls replace puzzle cards. The visual model is the same, so exploration builds on the lesson.
+The user's review refined the goal: the full program must remain visible, the activity must feel like drag-and-drop rather than a pair of answer buttons, and the surrounding UI should be plain and easy to scan. The provided style reference images were used as aesthetic feedback, not as instructions to implement every item in a social-media checklist.
 
-There is no score strip, timer, global inventory, always-open instructions, or check-all button. A first-use coach introduces the actual interaction; How to play can be reopened at any time. Completion questions provide a chance to explain the concept rather than only place pieces.
+1. **Navigation:** Exercises / Sandbox tabs and one prominent How to use button. A compact rail holds the five objectives. There are no marketing-style headings or onboarding banners before the task.
+2. **Source:** the full numbered program is always present. A background highlight and gutter marker identify the current line. Source is beside memory on larger screens and above it on smaller screens. The separate current-line strip and program disclosure control have been removed.
+3. **Memory:** named frames and allocations, object values, references, and pointer relationships. Solid colors and simple borders replace translucent panels, layered shadows, and the dotted board background.
+4. **Piece tray:** four compact draggable pieces for the current step. Distractors are authored for that exact expression or operation. For `int value = 5`, the tray has `value` pieces containing 5, 6, 4, and 0. For `scores[2] = 30`, it includes wrong index and wrong value pieces. Allocation and cleanup trays distinguish array size, pointer target, and delete versus delete[]. Students must place the right piece in the right part of memory. Clicking a piece alone never solves the step.
+5. **Step result:** one explanation and Continue. Wrong placements leave memory and the source marker unchanged. Hints and longer model explanations are available on request.
+
+Plain labels replace "Your move", long type-category captions, and playful slogans. One title and a small step count replace the objective/title/description/coach stack. Arial and normal code typography replace display fonts. The small-radius buttons and panels are ordinary application controls. No decorative shadows, gradients, dot grids, neon effects, or hover animations are used.
+
+The lesson navigation uses [Atlassian's standard component patterns](https://atlassian.design/components/) for tabs and consistent controls as a reference; labels follow its [clear and concise content guidance](https://atlassian.design/foundations/content/). This is an adaptation of familiar conventions, not use of the Atlassian component package. [UF's official palette](https://brandcenter.ufl.edu/colors/) supplies orange `#FA4616` and blue `#0021A5`; an original UF badge and small alligator illustration provide a restrained university connection. The full numbered source pane follows familiar editor/code-review conventions.
+
+The cognitive-load goal is to minimize decisions about the interface itself. The student should spend effort interpreting C++ and choosing a correct memory representation. This is a design aim, not a measured reduction in cognitive load.
 
 ## Visual memory conventions
 
-- **Stack:** function frames form a vertical stack. The active function is at the top, its caller waits below, and locals appear inside their owning frame. Frames have layered edges to communicate separate workspaces. Return removes the relevant frame. This illustrates call order, not a universal physical growth direction.
+- **Stack:** function frames form a vertical stack. The active function is at the top, its caller waits below, and locals appear inside their owning frame. Frames use simple borders and names to communicate separate workspaces. Return removes the relevant frame. This illustrates call order, not a universal physical growth direction.
 - **Heap:** each live allocation is an independent block. The block remains across a function return and disappears after the matching delete. Separate blocks do not imply contiguous addresses.
 - **Arrays:** adjacent indexed cells belong to one enclosing allocation. `?` means uninitialized. An optional address view shows simulated element addresses and sizes; the default emphasizes indices and values.
 - **Pointers:** the pointer remains a distinct local object. A cable connects it to its live target. A null pointer has no cable; a dangling/invalid pointer displays a warning. A one-past pointer is labeled and is not falsely connected to the next allocation.
 - **References:** an alias label sits on the original object, with no extra value tile suggesting a copy. Scope exit removes the alias even if the original survives.
-- **Feedback:** a new or changed value briefly receives emphasis. Existing frames stay still when controls update. Motion is disabled with the operating system's reduced-motion preference. Status and explanation remain available without animation.
+- **Feedback:** a new or changed value receives a static outline until Continue. Existing frames stay still. There are no decorative transitions or animated pointer arrows. Status and explanation remain visible.
 - **Model boundaries:** About the model explains the simulated layout, supported C++ subset, execution bounds, and array truncation.
 
 ## Five measurable learning objectives
@@ -56,7 +62,7 @@ Wrong actions and destinations preserve the diagram and progress. Future moves a
 
 ## Verification and remaining evaluation
 
-The implementation was checked with 20 engine/interaction tests and a browser journey completing all 34 moves. The browser checks also cover incorrect placement, keyboard and native drag/drop, source and address disclosure, a pointer cable, sandbox source changes, compile errors, leaks, a bounded infinite loop, saved progress, and a 390px layout including a populated array. Desktop and phone screenshots were visually reviewed. These checks establish functional behavior, not student learning outcomes.
+The implementation was checked with 20 engine/interaction tests and a browser journey completing all 34 moves. The browser checks also cover incorrect placement, keyboard and native drag/drop, always-visible full source and its current-line highlight, four-piece trays, wrong-value drag/drop, prominent help, optional addresses, a pointer cable, sandbox source changes, compile errors, leaks, a bounded infinite loop, saved progress, and a 390px layout including a populated array. Desktop and phone screenshots were visually reviewed. These checks establish functional behavior, not student learning outcomes.
 
 A useful next evaluation is a formative comparison with 3–5 students using the original and revised UI. Ask each to identify the next line, place the first local, explain the difference between a pointer and its pointee, and predict what survives a return. Record first-correct-action time, wrong placements, help requests, and their explanation. Counterbalance which design is seen first; report the sample size and observations without treating a small sample as statistically established improvement.
 

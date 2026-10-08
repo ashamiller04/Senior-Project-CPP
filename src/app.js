@@ -16,12 +16,20 @@ let mode = 'guided', lessonIndex = 0, prepared = null, cursor = 0, solved = fals
 let lessonComplete = false, ready = false, busy = false, running = false, runnable = false, dirty = true, editing = true;
 let compiledSource = '', sandboxSource = lessons[0].source, feedback = '', feedbackKind = '', generation = 0;
 let notes = [], sandboxMessage = '', fatal = false;
-let choiceOrder = [0, 1];
-let programOpen = false, showAddresses = false, changedObjects = new Set();
+let choiceOrder = [];
+let showAddresses = false, changedObjects = new Set();
 const pathNames = ['Function frames', 'Stack & heap', 'Pointers & aliases', 'Dynamic arrays', 'Memory lifetime'];
 const lesson = () => lessons[lessonIndex];
 const currentStep = () => lesson().steps[cursor];
 const announce = text => { $('announcement').textContent = text; };
+function shuffledPieces() {
+  const order = currentStep().choices.map((_, index) => index);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
 
 class EngineClient {
   constructor() {
@@ -64,15 +72,15 @@ function renderSelect() {
     $('lesson-select').value = 'current';
   }
   $('saved-progress').textContent = `${completed.size} of 5 objectives complete`;
-  $('lesson-path').innerHTML = lessons.map((item, index) => `<button class="path-item${mode === 'guided' && index === lessonIndex ? ' active' : ''}${completed.has(item.id) ? ' done' : ''}" data-lesson="${index}" aria-label="Objective ${index + 1}: ${escape(pathNames[index])}"${mode === 'guided' && index === lessonIndex ? ' aria-current="step"' : ''}><span class="path-number">${completed.has(item.id) ? '✓' : index + 1}</span><span class="path-name">${pathNames[index]}<small>${item.steps.length} moves${completed.has(item.id) ? ' · completed' : ''}</small></span></button>`).join('');
+  $('lesson-path').innerHTML = lessons.map((item, index) => `<button class="path-item${mode === 'guided' && index === lessonIndex ? ' active' : ''}${completed.has(item.id) ? ' done' : ''}" data-lesson="${index}" aria-label="Objective ${index + 1}: ${escape(pathNames[index])}"${mode === 'guided' && index === lessonIndex ? ' aria-current="step"' : ''}><span class="path-number">${index + 1}</span><span class="path-name">${pathNames[index]}<small>${item.steps.length} steps${completed.has(item.id) ? ' · completed' : ''}</small></span></button>`).join('');
 }
 
 function codeHTML(source, activeLine) {
-  return source.split('\n').map((line, index) => `<div class="code-line${index + 1 === activeLine ? ' active' : ''}" data-line="${index + 1}"${index + 1 === activeLine ? ' aria-current="step"' : ''}><span class="line-number">${index + 1}</span><code>${escape(line || ' ')}</code>${index + 1 === activeLine ? '<span class="line-marker">CURRENT</span>' : ''}</div>`).join('');
+  return source.split('\n').map((line, index) => `<div class="code-line${index + 1 === activeLine ? ' active' : ''}" data-line="${index + 1}"${index + 1 === activeLine ? ' aria-current="step"' : ''}><span class="line-number">${index + 1}</span><code>${escape(line || ' ')}</code>${index + 1 === activeLine ? '<span class="line-marker" aria-hidden="true">▶</span>' : ''}</div>`).join('');
 }
 function destination(target, text) {
   if (!ready || solved || lessonComplete) return '';
-  return `<button class="destination${chosen !== null ? ' drop-active' : ''}" data-target="${escape(target)}"${!ready || solved ? ' disabled' : ''} aria-label="${escape(text)}">${escape(text)}</button>`;
+  return `<button class="destination${chosen !== null ? ' drop-active' : ''}" data-target="${escape(target)}"${!ready || solved ? ' disabled' : ''} aria-label="${escape(text)}">${target === 'stack' ? '+ Function frame' : target === 'heap' ? '+ Allocation' : 'Drop here'}</button>`;
 }
 function objectHTML(object, target, aliases = []) {
   const interactive = mode === 'guided' && ready && !solved;
@@ -91,11 +99,11 @@ function objectHTML(object, target, aliases = []) {
 function renderMemory() {
   const state = memory || emptyMemory();
   const guided = mode === 'guided';
-  const frames = [...state.frames].reverse().map((frame, index) => `<div class="frame${index ? ' caller' : ''}"><div class="frame-heading"><span>${escape(frame.name)}()</span><small>${index === 0 ? 'TOP · ACTIVE' : 'CALLER · WAITING'}</small></div><div class="frame-body">${frame.objects.map(object => objectHTML(object, `object:${frame.name}:${object.name}`, frame.aliases)).join('') || '<p class="empty-frame">No local objects yet.</p>'}</div>${guided ? destination(`frame:${frame.name}`, `${frame.name}() frame`) : ''}</div>`).join('');
-  const heap = state.heap.map((object, index) => `<div class="heap-allocation"><div class="allocation-heading"><span>ALLOCATION ${String(index + 1).padStart(2, '0')}</span><small>${escape(object.type)}</small></div>${objectHTML(object, `heap:${index}`)}${object.kind === 'array' ? `<p class="array-note">${object.count} adjacent elements · one allocation</p>` : ''}</div>`).join('');
+  const frames = [...state.frames].reverse().map((frame, index) => `<div class="frame${index ? ' caller' : ''}"><div class="frame-heading"><span>${escape(frame.name)}()</span><small>${index === 0 ? 'Active' : 'Caller'}</small></div><div class="frame-body">${frame.objects.map(object => objectHTML(object, `object:${frame.name}:${object.name}`, frame.aliases)).join('') || '<p class="empty-frame">No local objects yet.</p>'}</div>${guided ? destination(`frame:${frame.name}`, `${frame.name}() frame`) : ''}</div>`).join('');
+  const heap = state.heap.map((object, index) => `<div class="heap-allocation"><div class="allocation-heading"><span>Allocation ${index + 1}</span><small>${escape(object.type)}</small></div>${objectHTML(object, `heap:${index}`)}${object.kind === 'array' ? `<p class="array-note">${object.count} adjacent elements · one allocation</p>` : ''}</div>`).join('');
   const stackIcon = '<svg class="region-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4"/></svg>';
   const heapIcon = '<svg class="region-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="8" width="7" height="7" rx="1"/><rect x="4" y="15" width="7" height="7" rx="1"/></svg>';
-  $('memory').innerHTML = `<section class="stack-region"><h3 class="region-title">${stackIcon}<span>Stack</span><small>Function workspaces</small></h3>${guided && currentStep()?.target === 'stack' ? destination('stack', 'Call stack · add a frame') : ''}${frames || '<div class="empty-region"><strong>No active frames</strong><p>Functions have returned.</p></div>'}</section><section class="heap-region"><h3 class="region-title">${heapIcon}<span>Heap</span><small>Independent allocations</small></h3>${heap || ((!guided || solved) ? '<div class="empty-region"><strong>No live allocations</strong><p>new reserves memory here.</p></div>' : '')}${guided ? destination('heap', state.heap.length ? 'Heap · new allocation' : 'Heap · place an allocation') : ''}</section>${state.statics.length ? `<details class="static-region"><summary>Static storage (${state.statics.length} objects)</summary>${state.statics.map(object => objectHTML(object, `static:${object.name}`)).join('')}</details>` : ''}${state.atEnd && state.heap.length ? `<div class="leak-warning">Memory leak: ${state.heap.length} allocation${state.heap.length === 1 ? '' : 's'} remain after the program returned. Ending a frame does not free dynamic storage.</div>` : ''}`;
+  $('memory').innerHTML = `<section class="stack-region"><h3 class="region-title">${stackIcon}<span>Stack</span></h3>${guided && currentStep()?.target === 'stack' ? destination('stack', 'Call stack · add a frame') : ''}${frames || '<div class="empty-region"><strong>No active frames</strong><p>Functions have returned.</p></div>'}</section><section class="heap-region"><h3 class="region-title">${heapIcon}<span>Heap</span></h3>${heap || ((!guided || solved) ? '<div class="empty-region"><strong>No live allocations</strong></div>' : '')}${guided ? destination('heap', state.heap.length ? 'Heap · new allocation' : 'Heap · place an allocation') : ''}</section>${state.statics.length ? `<details class="static-region"><summary>Static storage (${state.statics.length} objects)</summary>${state.statics.map(object => objectHTML(object, `static:${object.name}`)).join('')}</details>` : ''}${state.atEnd && state.heap.length ? `<div class="leak-warning">Memory leak: ${state.heap.length} allocation${state.heap.length === 1 ? '' : 's'} remain after the program returned. Ending a frame does not free dynamic storage.</div>` : ''}`;
   $('unknown-key').hidden = !JSON.stringify(state).includes('"initialized":false');
   requestAnimationFrame(drawConnections);
 }
@@ -123,56 +131,45 @@ function render() {
   const guided = mode === 'guided';
   document.body.classList.toggle('sandbox', !guided);
   document.body.classList.toggle('show-addresses', showAddresses);
-  $('workspace').classList.toggle('program-open', programOpen || !guided);
-  $('program-panel').hidden = guided && !programOpen;
-  $('program-toggle').hidden = !guided;
-  $('program-toggle').textContent = programOpen ? 'Hide program ↙' : 'Full program ↗';
-  $('program-toggle').setAttribute('aria-expanded', programOpen);
   $('toggle-addresses').textContent = showAddresses ? 'Hide addresses' : 'Show addresses';
   $('toggle-addresses').setAttribute('aria-pressed', showAddresses);
   $('example-nav').hidden = guided;
   $('progress').hidden = !guided;
   $('guided-tab').classList.toggle('active', guided); $('guided-tab').setAttribute('aria-pressed', guided);
   $('sandbox-tab').classList.toggle('active', !guided); $('sandbox-tab').setAttribute('aria-pressed', !guided);
-  $('tutorial').hidden = !guided || readStorage('memory-mapper.tutorial.v2', false);
-  $('title').textContent = guided ? lesson().title : 'Make code. See memory.';
-  $('objective').textContent = guided ? lesson().objective : 'Edit a C++ program, then watch its stack and heap change as it executes.';
-  $('lesson-kicker').textContent = guided ? `OBJECTIVE ${String(lessonIndex + 1).padStart(2, '0')} / 05` : 'C++ SANDBOX';
+  $('title').textContent = guided ? pathNames[lessonIndex] : 'Sandbox';
   $('sandbox-controls').hidden = guided; $('sandbox-summary').hidden = guided; $('move').hidden = !guided || lessonComplete;
   $('completion').hidden = !guided || !lessonComplete;
   $('code-lines').hidden = !guided && editing; $('editor').hidden = guided || !editing;
   $('edit-code').hidden = guided || editing;
-  $('code-tag').hidden = !guided && !editing;
-  $('code-tag').textContent = guided ? 'Read only' : 'Editable';
   $('code-lines').innerHTML = codeHTML(guided ? lesson().source : compiledSource || sandboxSource, guided && ready && !lessonComplete ? currentStep().line : !dirty ? memory?.line : null);
-  const source = guided ? lesson().source : dirty ? sandboxSource : compiledSource;
   const line = guided && !lessonComplete ? currentStep()?.line : memory?.line;
-  $('line-caption').textContent = line ? `main.cpp : ${line}` : 'main.cpp';
-  $('active-code').textContent = guided && lessonComplete ? 'Program complete ✓' : !guided && dirty ? 'Edit → compile → explore' : source?.split('\n')[line - 1]?.trim() || (memory?.atEnd ? 'Program complete' : memory?.steps ? 'Between source operations' : 'Ready to execute');
-  $('editor-note').textContent = guided ? 'Follow the marked line. Later lines wait for your next move.' : dirty ? 'Source changed — compile to update the memory map.' : 'The marker shows the next operation. Step follows execution, including calls and returns.';
+  $('line-caption').textContent = line ? `Line ${line}` : guided && lessonComplete ? 'Complete' : '';
+  $('editor-note').hidden = guided || !dirty;
+  $('editor-note').textContent = 'Compile to update memory.';
   if (guided) {
     const count = lessonComplete ? lesson().steps.length : cursor + (solved ? 1 : 0);
-    $('progress-label').textContent = `Move ${Math.min(cursor + 1, lesson().steps.length)} of ${lesson().steps.length}${lessonComplete ? ' · complete' : ''}`;
+    $('progress-label').textContent = `Step ${Math.min(cursor + 1, lesson().steps.length)} of ${lesson().steps.length}${lessonComplete ? ' · complete' : ''}`;
     $('progress-bar').max = lesson().steps.length; $('progress-bar').value = count;
-    $('engine-status').textContent = !ready ? 'Preparing' : lessonComplete ? 'Complete' : solved ? 'Move complete' : 'Your turn';
-    $('move-label').textContent = `YOUR MOVE · LINE ${currentStep()?.line || 1}`;
+    $('engine-status').textContent = !ready ? 'Loading' : lessonComplete ? 'Complete' : solved ? 'Updated' : 'Ready';
     $('instruction').textContent = ready ? currentStep().prompt : 'Preparing your lesson…';
     $('choices').innerHTML = ready ? choiceOrder.map(index => {
       const label = currentStep().choices[index];
-      const type = /^(Push|Remove|Keep)/.test(label) ? 'Function frame' : /^(Free|Allocate|Reserve)/.test(label) ? 'Allocation' : /^(Bind|Rebind)/.test(label) ? 'Reference binding' : /→|nullptr|address/.test(label) ? 'Pointer' : /^(Write|Set)/.test(label) ? 'Value update' : 'Memory object';
-      const icon = type === 'Function frame' ? '≡' : type === 'Reference binding' ? '≡' : type === 'Pointer' ? '↗' : /^Free/.test(label) ? '−' : label.match(/= (\d+)/)?.[1] || (/\[(\d+)\]/.test(label) ? '▦' : '+');
-      return `<button class="choice${chosen === index ? ' selected' : ''}" data-choice="${index}" draggable="${!solved}" aria-label="${escape(label)}" aria-pressed="${chosen === index}"${solved ? ' disabled' : ''}><span class="choice-icon" aria-hidden="true">${escape(icon)}</span><span><span class="choice-label">${escape(label)}</span><span class="choice-kind">${type}</span></span><span class="drag-grip" aria-hidden="true">⋮⋮</span></button>`;
+      const match = label.match(/^(.*?)\s*=\s*(\d+)$/) || label.match(/^(new int)\((\d+)\)$/) || label.match(/^(int)\[(\d+)\]$/);
+      const content = match ? `<span class="piece-label">${escape(match[1])}${label.includes('[') && !label.startsWith('[') ? '[]' : ''}</span><span class="piece-value">${escape(match[2])}</span>` : `<code class="piece-operation">${escape(label)}</code>`;
+      return `<button class="choice ${match ? 'value-piece' : 'operation-piece'}${chosen === index ? ' selected' : ''}" data-choice="${index}" draggable="${!solved}" aria-label="${escape(label)}" aria-pressed="${chosen === index}"${solved ? ' disabled' : ''}><span class="drag-grip" aria-hidden="true">⠿</span>${content}</button>`;
     }).join('') : '';
     $('feedback').textContent = feedback; $('feedback').className = `feedback ${feedbackKind}`;
     $('hint').disabled = !ready || solved;
     $('choices').hidden = solved || lessonComplete;
+    document.querySelector('.tray-header').hidden = solved || lessonComplete;
     $('interaction-help').hidden = solved || lessonComplete;
     $('next').disabled = !ready || !solved;
-    $('next').textContent = cursor === lesson().steps.length - 1 ? 'Finish objective ✓' : lesson().steps[cursor + 1]?.line === currentStep().line ? 'Next move →' : 'Next line →';
+    $('next').textContent = cursor === lesson().steps.length - 1 ? 'Finish exercise' : 'Continue';
     $('hint-text').textContent = currentStep()?.hint || '';
-    $('interaction-help').textContent = solved ? 'Memory now matches this move. Continue when you’re ready.' : chosen === null ? 'Choose an action, then drag it or click a destination.' : `Selected: ${currentStep().choices[chosen]}. Choose its destination.`;
+    $('interaction-help').textContent = chosen === null ? 'Drag into memory' : 'Select a destination';
     $('transfer').textContent = lesson().transfer; $('answer').textContent = lesson().answer;
-    $('next-lesson').textContent = lessonIndex === lessons.length - 1 ? 'Review first objective →' : 'Next objective →';
+    $('next-lesson').textContent = lessonIndex === lessons.length - 1 ? 'Review exercises' : 'Next exercise';
   } else {
     $('engine-status').textContent = busy ? running ? 'Running' : 'Working' : dirty ? 'Source changed' : fatal ? 'Stopped' : memory?.atEnd ? 'Finished' : memory?.blocked ? 'Needs input' : runnable ? 'Paused' : 'Ready to compile';
     $('compile').disabled = busy;
@@ -195,7 +192,7 @@ async function loadLesson(index = lessonIndex) {
   const token = ++generation;
   lessonIndex = index; mode = 'guided'; ready = false; prepared = null; cursor = 0; solved = false; chosen = null; lessonComplete = false;
   running = false; busy = false; feedback = ''; feedbackKind = ''; memory = emptyMemory(); changedObjects.clear(); $('hint-text').hidden = true;
-  choiceOrder = Math.random() < .5 ? [0, 1] : [1, 0];
+  choiceOrder = shuffledPieces();
   replaceEngine(); renderSelect(); render();
   try {
     const result = await engine.request('lesson', { lesson: lesson() });
@@ -212,17 +209,17 @@ function selectChoice(index) {
   // Preserve the focused card while updating selection styling.
   document.querySelectorAll('[data-choice]').forEach(button => { button.classList.toggle('selected', Number(button.dataset.choice) === chosen); button.setAttribute('aria-pressed', Number(button.dataset.choice) === chosen); });
   document.querySelectorAll('[data-target]').forEach(button => button.classList.toggle('drop-active', chosen !== null));
-  $('interaction-help').textContent = chosen === null ? 'Choose an action, then drag it or click a destination.' : `Selected: ${currentStep().choices[chosen]}. Choose its destination.`;
+  $('interaction-help').textContent = chosen === null ? 'Drag into memory' : 'Select a destination';
   announce(chosen === null ? 'Selection canceled.' : `Selected ${currentStep().choices[chosen]}. Choose its destination.`);
 }
 function place(target) {
   const result = validateMove({ mode, ready, solved, choice: chosen, target, step: currentStep() });
   if (!result.accepted) {
     if (result.reason === 'locked') return;
-    feedback = result.reason === 'selection' ? 'Choose an action card first.' : result.reason === 'action' ? `That action does not match this line. ${currentStep().hint}` : `That destination does not match this move. ${currentStep().hint}`;
+    feedback = result.reason === 'selection' ? 'Select or drag a piece first.' : result.reason === 'action' ? `That piece does not match this line. ${currentStep().hint}` : `That destination does not match this step. ${currentStep().hint}`;
     feedbackKind = 'error'; $('feedback').textContent = feedback; $('feedback').className = 'feedback error'; return;
   }
-  solved = true; chosen = null; updateMemory(prepared.checkpoints[cursor]); feedback = `✓ ${currentStep().explanation}`; feedbackKind = 'success';
+  solved = true; chosen = null; updateMemory(prepared.checkpoints[cursor]); feedback = currentStep().explanation; feedbackKind = 'success';
   $('hint-text').hidden = true; render(); $('next').focus({ preventScroll: true });
 }
 function updateMemory(next) {
@@ -243,7 +240,7 @@ function continueLesson() {
     lessonComplete = true; completed.add(lesson().id); saveStorage('memory-mapper.completed.v2', [...completed]);
     renderSelect(); render(); $('next-lesson').focus({ preventScroll: true }); return;
   }
-  cursor++; solved = false; chosen = null; feedback = ''; feedbackKind = ''; choiceOrder = Math.random() < .5 ? [0, 1] : [1, 0];
+  cursor++; solved = false; chosen = null; feedback = ''; feedbackKind = ''; choiceOrder = shuffledPieces();
   changedObjects.clear();
   $('hint-text').hidden = true; render(); document.querySelector('[data-choice]')?.focus({ preventScroll: true });
 }
@@ -319,7 +316,6 @@ document.addEventListener('dragend', () => document.querySelectorAll('.drop-hove
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && mode === 'guided' && chosen !== null && !document.querySelector('dialog[open]')) selectChoice(chosen); });
 $('next').addEventListener('click', continueLesson);
 $('lesson-path').addEventListener('click', event => { const button = event.target.closest('[data-lesson]'); if (button) { if (mode === 'sandbox') sandboxSource = $('editor').value; loadLesson(Number(button.dataset.lesson)); } });
-$('program-toggle').addEventListener('click', () => { programOpen = !programOpen; render(); });
 $('toggle-addresses').addEventListener('click', () => { showAddresses = !showAddresses; render(); });
 $('restart').addEventListener('click', () => loadLesson());
 $('next-lesson').addEventListener('click', () => loadLesson((lessonIndex + 1) % lessons.length));
@@ -327,7 +323,6 @@ $('guided-tab').addEventListener('click', () => { if (mode === 'sandbox') { sand
 $('sandbox-tab').addEventListener('click', () => { if (mode === 'guided') enterSandbox(); });
 $('try-sandbox').addEventListener('click', () => enterSandbox(true));
 $('hint').addEventListener('click', () => { $('hint-text').hidden = !$('hint-text').hidden; });
-$('dismiss-tutorial').addEventListener('click', () => { saveStorage('memory-mapper.tutorial.v2', true); $('tutorial').hidden = true; });
 $('help').addEventListener('click', () => $('help-dialog').showModal());
 $('about').addEventListener('click', () => $('about-dialog').showModal());
 document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));

@@ -11,8 +11,10 @@
           "line": 6,
           "prompt": "Where does this local variable belong?",
           "choices": [
-            "Create value = 5",
-            "Create value = 6"
+            "value = 5",
+            "value = 6",
+            "value = 4",
+            "value = 0"
           ],
           "target": "frame:main",
           "when": {
@@ -29,8 +31,10 @@
           "line": 7,
           "prompt": "Add the called function’s workspace.",
           "choices": [
-            "Push addOne(number = 5)",
-            "Push addOne(number = 6)"
+            "addOne(5)",
+            "addOne(6)",
+            "addOne(0)",
+            "main(5)"
           ],
           "target": "stack",
           "when": {
@@ -47,8 +51,10 @@
           "line": 2,
           "prompt": "Place the new local in its function’s frame.",
           "choices": [
-            "Create local = 6",
-            "Create local = 5"
+            "local = 6",
+            "local = 5",
+            "local = 1",
+            "number = 6"
           ],
           "target": "frame:addOne",
           "when": {
@@ -65,8 +71,10 @@
           "line": 3,
           "prompt": "What leaves memory when addOne returns?",
           "choices": [
-            "Remove addOne’s frame",
-            "Remove main’s frame"
+            "End addOne frame",
+            "End main frame",
+            "delete local",
+            "Keep addOne frame"
           ],
           "target": "frame:addOne",
           "when": {
@@ -81,8 +89,10 @@
           "line": 8,
           "prompt": "Finish main’s automatic storage.",
           "choices": [
-            "Remove main’s frame",
-            "Keep main’s frame"
+            "End main frame",
+            "Keep main frame",
+            "delete value",
+            "delete[] value"
           ],
           "target": "frame:main",
           "when": {
@@ -105,8 +115,10 @@
           "line": 2,
           "prompt": "Represent the local integer.",
           "choices": [
-            "Create x = 5",
-            "Create x = 8"
+            "x = 5",
+            "x = 8",
+            "x = 11",
+            "x = 0"
           ],
           "target": "frame:main",
           "when": {
@@ -123,8 +135,10 @@
           "line": 3,
           "prompt": "Place the object created by new.",
           "choices": [
-            "Allocate int = 8",
-            "Allocate int = 5"
+            "new int(8)",
+            "new int(5)",
+            "new int(11)",
+            "new int[8]"
           ],
           "target": "heap",
           "when": {
@@ -140,8 +154,10 @@
           "line": 3,
           "prompt": "Store the allocation’s address in a pointer.",
           "choices": [
-            "Create p → allocated int",
-            "Create p = 8"
+            "p → allocation",
+            "p = 8",
+            "p → x",
+            "p → nullptr"
           ],
           "target": "frame:main",
           "when": {
@@ -158,8 +174,10 @@
           "line": 4,
           "prompt": "Apply this write to the right object.",
           "choices": [
-            "Write 11 through p",
-            "Write 11 into p"
+            "*p = 11",
+            "p = 11",
+            "x = 11",
+            "*p = 8"
           ],
           "target": "heap:0",
           "when": {
@@ -175,8 +193,10 @@
           "line": 5,
           "prompt": "Release the dynamic object.",
           "choices": [
-            "Free the allocated int",
-            "Set p to nullptr"
+            "delete p",
+            "delete[] p",
+            "p = nullptr",
+            "End main frame"
           ],
           "target": "heap:0",
           "when": {
@@ -189,8 +209,10 @@
           "line": 6,
           "prompt": "Update the pointer after cleanup.",
           "choices": [
-            "Set p to nullptr",
-            "Allocate another int"
+            "p = nullptr",
+            "*p = 0",
+            "new int(0)",
+            "delete[] p"
           ],
           "target": "object:main:p",
           "when": {
@@ -207,8 +229,10 @@
           "line": 7,
           "prompt": "End main’s automatic storage.",
           "choices": [
-            "Remove main’s frame",
-            "Keep main’s frame"
+            "End main frame",
+            "Keep main frame",
+            "delete x",
+            "delete p"
           ],
           "target": "frame:main",
           "when": {
@@ -231,8 +255,10 @@
           "line": 2,
           "prompt": "Place the original integer.",
           "choices": [
-            "Create x = 5",
-            "Create x = 9"
+            "x = 5",
+            "x = 9",
+            "x = 12",
+            "x = 0"
           ],
           "target": "frame:main",
           "when": {
@@ -249,8 +275,10 @@
           "line": 3,
           "prompt": "Represent a pointer to x.",
           "choices": [
-            "Create p → x",
-            "Create p = 5"
+            "p → x",
+            "p = 5",
+            "p → nullptr",
+            "new int(5)"
           ],
           "target": "frame:main",
           "when": {
@@ -267,8 +295,10 @@
           "line": 4,
           "prompt": "Show another name for x.",
           "choices": [
-            "Bind alias to x",
-            "Create a separate alias = 5"
+            "alias ≡ x",
+            "alias = 5",
+            "alias ≡ p",
+            "new int(5)"
           ],
           "target": "object:main:x",
           "when": {
@@ -285,8 +315,10 @@
           "line": 5,
           "prompt": "Apply the write through the pointer.",
           "choices": [
-            "Write x = 9 through p",
-            "Write p = 9"
+            "x = 9",
+            "p = 9",
+            "x = 5",
+            "x = 12"
           ],
           "target": "object:main:x",
           "when": {
@@ -303,8 +335,10 @@
           "line": 6,
           "prompt": "Apply the write through the reference.",
           "choices": [
-            "Write x = 12 through alias",
-            "Rebind alias to a new int"
+            "x = 12",
+            "x = 9",
+            "p = 12",
+            "new int(12)"
           ],
           "target": "object:main:x",
           "when": {
@@ -321,8 +355,10 @@
           "line": 7,
           "prompt": "End the function’s automatic storage.",
           "choices": [
-            "Remove main’s frame",
-            "Delete x"
+            "End main frame",
+            "delete x",
+            "delete p",
+            "Keep main frame"
           ],
           "target": "frame:main",
           "when": {
@@ -345,8 +381,10 @@
           "line": 2,
           "prompt": "Store the requested number of elements.",
           "choices": [
-            "Create count = 3",
-            "Create count = 10"
+            "count = 3",
+            "count = 10",
+            "count = 2",
+            "count = 30"
           ],
           "target": "frame:main",
           "when": {
@@ -363,8 +401,10 @@
           "line": 3,
           "prompt": "Reserve the array requested by this line.",
           "choices": [
-            "Allocate int[3]",
-            "Allocate int[1]"
+            "int[3]",
+            "int[1]",
+            "int[2]",
+            "int[4]"
           ],
           "target": "heap",
           "when": {
@@ -380,8 +420,10 @@
           "line": 3,
           "prompt": "Store the array’s starting address.",
           "choices": [
-            "Create scores → element 0",
-            "Create scores = 3"
+            "scores → [0]",
+            "scores = 3",
+            "scores → [1]",
+            "scores → [2]"
           ],
           "target": "frame:main",
           "when": {
@@ -398,8 +440,10 @@
           "line": 4,
           "prompt": "Update the first element.",
           "choices": [
-            "Write scores[0] = 10",
-            "Write scores[0] = 20"
+            "[0] = 10",
+            "[1] = 10",
+            "[0] = 20",
+            "[0] = 3"
           ],
           "target": "heap:0:0",
           "when": {
@@ -416,8 +460,10 @@
           "line": 5,
           "prompt": "Update the second element.",
           "choices": [
-            "Write scores[1] = 20",
-            "Write scores[1] = 30"
+            "[1] = 20",
+            "[2] = 20",
+            "[1] = 10",
+            "[1] = 30"
           ],
           "target": "heap:0:1",
           "when": {
@@ -434,8 +480,10 @@
           "line": 6,
           "prompt": "Update the third element.",
           "choices": [
-            "Write scores[2] = 30",
-            "Write scores[2] = 10"
+            "[2] = 30",
+            "[3] = 30",
+            "[2] = 20",
+            "[2] = 3"
           ],
           "target": "heap:0:2",
           "when": {
@@ -452,8 +500,10 @@
           "line": 7,
           "prompt": "Choose the matching way to free this array.",
           "choices": [
-            "Free with delete[]",
-            "Free with delete"
+            "delete[] scores",
+            "delete scores",
+            "scores = nullptr",
+            "End main frame"
           ],
           "target": "heap:0",
           "when": {
@@ -466,8 +516,10 @@
           "line": 8,
           "prompt": "Reset the pointer after cleanup.",
           "choices": [
-            "Set scores to nullptr",
-            "Allocate a fourth element"
+            "scores = nullptr",
+            "scores = 0x3",
+            "*scores = 0",
+            "new int[3]"
           ],
           "target": "object:main:scores",
           "when": {
@@ -484,8 +536,10 @@
           "line": 9,
           "prompt": "End main’s automatic storage.",
           "choices": [
-            "Remove main’s frame",
-            "Keep count alive"
+            "End main frame",
+            "keep count",
+            "delete count",
+            "delete scores"
           ],
           "target": "frame:main",
           "when": {
@@ -508,8 +562,10 @@
           "line": 7,
           "prompt": "Begin the function called by main.",
           "choices": [
-            "Push makeNumber’s frame",
-            "Remove main’s frame"
+            "call makeNumber",
+            "End main frame",
+            "call main",
+            "delete kept"
           ],
           "target": "stack",
           "when": {
@@ -525,8 +581,10 @@
           "line": 2,
           "prompt": "Place the new dynamic object.",
           "choices": [
-            "Allocate int = 7",
-            "Allocate int = 0"
+            "new int(7)",
+            "new int(0)",
+            "new int[7]",
+            "new int(1)"
           ],
           "target": "heap",
           "when": {
@@ -542,8 +600,10 @@
           "line": 2,
           "prompt": "Store the address in this local pointer.",
           "choices": [
-            "Create temporary → allocated int",
-            "Create temporary = 7"
+            "temporary → allocation",
+            "temporary = 7",
+            "temporary → nullptr",
+            "kept → allocation"
           ],
           "target": "frame:makeNumber",
           "when": {
@@ -560,8 +620,10 @@
           "line": 3,
           "prompt": "Return the address to the caller.",
           "choices": [
-            "Return address to kept",
-            "Free the int on return"
+            "kept → allocation",
+            "delete temporary",
+            "kept = 7",
+            "Keep makeNumber frame"
           ],
           "target": "frame:main",
           "when": {
@@ -581,8 +643,10 @@
           "line": 8,
           "prompt": "Release the surviving allocation.",
           "choices": [
-            "Free the allocated int",
-            "Set kept to nullptr"
+            "delete kept",
+            "delete[] kept",
+            "kept = nullptr",
+            "End main frame"
           ],
           "target": "heap:0",
           "when": {
@@ -595,8 +659,10 @@
           "line": 9,
           "prompt": "Reset the caller’s pointer.",
           "choices": [
-            "Set kept to nullptr",
-            "Reserve another int"
+            "kept = nullptr",
+            "*kept = 0",
+            "new int(7)",
+            "delete[] kept"
           ],
           "target": "object:main:kept",
           "when": {
@@ -613,8 +679,10 @@
           "line": 10,
           "prompt": "End the remaining function frame.",
           "choices": [
-            "Remove main’s frame",
-            "Keep main’s frame"
+            "End main frame",
+            "Keep main frame",
+            "delete kept",
+            "delete temporary"
           ],
           "target": "frame:main",
           "when": {

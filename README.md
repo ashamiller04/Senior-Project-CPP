@@ -1,6 +1,6 @@
 # Memory Mapper
 
-A C++ memory learning game with five ordered puzzles and an editable, Lobster-powered sandbox. The interface is organized around a memory workbench: one current code line, layered function frames, independent heap blocks, connected pointers, and tangible action cards.
+A C++ memory learning game with five ordered puzzles and an editable, Lobster-powered sandbox. The full numbered program stays visible with the current line highlighted. Students drag compact memory pieces into function frames, allocations, or existing objects.
 
 ## Run locally
 
@@ -15,10 +15,10 @@ Open http://127.0.0.1:4173/. The dev command builds once and serves `dist/` on l
 
 ## What is implemented
 
-- **Play:** five objectives, 34 ordered moves, hints, a dismissible first-use coach, completion questions, and locally saved progress. Drag a card or select it and activate a labeled destination with mouse, touch, or keyboard. Wrong actions and destinations leave memory intact; Continue unlocks only after the correct move.
-- **Workbench:** stack frames ordered with the active call at the top; heap objects with independent lifetimes; contiguous array cells; pointer arrows; reference aliases on the original object; uninitialized cells shown as `?`; dangling/invalid pointer warnings. Full source and simulated addresses are optional.
+- **Exercises:** five objectives, 34 ordered steps, hints, a four-piece tray with authored distractors for each step, completion questions, and locally saved progress. Drag a piece or select it and activate a labeled destination with mouse, touch, or keyboard. Wrong actions and destinations leave memory intact; Continue unlocks only after the correct move.
+- **Memory view:** stack frames ordered with the active call at the top; heap objects with independent lifetimes; contiguous array cells; pointer arrows; reference aliases on the original object; uninitialized cells shown as `?`; dangling/invalid pointer warnings. Full source is always shown; simulated addresses are optional.
 - **Sandbox:** edit C++ source; compile, step, run/stop, reset; observe actual Lobster state. Presets cover the five lessons, lost allocations, null access, and input-driven array sizing. Compile and runtime diagnostics, output, and input appear as needed. Editing source disables execution until it is recompiled.
-- **Responsive layout:** desktop lesson rail, compact objective path on small screens, keyboard placement, visible focus, live feedback, and reduced-motion support. There are no remote fonts or copied game assets.
+- **Responsive layout:** desktop source beside memory; source above memory on smaller screens. Plain Arial/system type, solid dark surfaces, thin borders, compact tabs, an obvious help button, UF orange/blue, and an original small alligator illustration. Keyboard placement, visible focus, and live feedback support alternatives to dragging. There are no remote fonts, copied game assets, decorative animations, gradients, glass surfaces, or background dot grids.
 
 Lobster supports a subset of C++, not a native compiler's complete language/library. The model uses simulated addresses. Runs are bounded and arrays display at most 64 elements; see [engine integration](docs/lobster-integration.md) and the in-app About the model dialog.
 
@@ -43,7 +43,7 @@ npm run build
 npm run test:ui
 ```
 
-The browser suite uses an installed Google Chrome through Playwright. It exercises all five puzzles, wrong placement, keyboard and drag/drop, optional source/addresses, pointer connections, sandbox edits/errors/leaks/bounded loops, mobile layout, and saved progress. Engine tests cover the actual compiled checkpoints and memory semantics.
+The browser suite uses an installed Google Chrome through Playwright. It exercises all five puzzles, wrong placement, keyboard and drag/drop, always-visible source and current-line marker, four-piece trays, optional addresses, pointer connections, sandbox edits/errors/leaks/bounded loops, mobile layout, and saved progress. Engine tests cover the actual compiled checkpoints and memory semantics.
 
 ## Files
 

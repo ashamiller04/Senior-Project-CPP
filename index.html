@@ -3,43 +3,101 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Memory Mapper · The memory workbench</title>
-  <meta name="description" content="A visual C++ learning game. Build stack frames, connect pointers, and explore dynamic memory with Lobster.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111622'/%3E%3Cpath d='M7 10l9-5 9 5v12l-9 5-9-5zM7 10l9 5 9-5M16 15v12' fill='none' stroke='%237ce8c9' stroke-width='2'/%3E%3C/svg%3E">
+  <title>Memory Mapper · C++ stack and heap</title>
+  <meta name="description" content="Practice C++ memory with guided drag-and-drop exercises and a Lobster-powered sandbox.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230021a5'/%3E%3Ctext x='4' y='22' fill='white' font-family='Arial' font-weight='bold' font-size='18'%3EUF%3C/text%3E%3Cpath d='M0 29h32' stroke='%23fa4616' stroke-width='5'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <a class="skip" href="#workspace">Skip to workbench</a>
+  <a class="skip" href="#workspace">Skip to exercise</a>
   <div class="app-shell">
     <aside class="lesson-rail" aria-label="Learning objectives">
-      <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 10l9-5 9 5v12l-9 5-9-5zM7 10l9 5 9-5M16 15v12"/></svg><span>Memory<br>Mapper<span class="brand-sub">C++ LEARNING LAB</span></span></div>
-      <p class="rail-heading">YOUR LEARNING PATH</p><nav id="lesson-path" aria-label="Choose a learning objective"></nav>
-      <div class="rail-bottom"><span id="saved-progress"></span><button class="quiet" id="about">About the model ↗</button></div>
+      <div class="brand">
+        <span class="uf-badge" aria-label="University of Florida student project">UF</span>
+        <span>Memory Mapper<small>UF senior project</small></span>
+      </div>
+      <nav id="lesson-path" aria-label="Choose a learning objective"></nav>
+      <div class="rail-bottom">
+        <span id="saved-progress"></span>
+        <button class="quiet" id="about">About the model</button>
+        <div class="gator-signature" aria-label="Florida Gators inspired student artwork">
+          <svg viewBox="0 0 48 28" aria-hidden="true"><path d="M4 19 9 11l8-1 5-6 8 3 3 6 12 2-2 7H12z" fill="#22884c" stroke="#9bddb3" stroke-width="1.5"/><path d="m12 19 30-1-2 5H16z" fill="#fff"/><path d="m20 18 3 4 3-4 3 4 3-4" fill="none" stroke="#22884c" stroke-width="1.5"/><circle cx="27" cy="10" r="2" fill="#fff"/><circle cx="27" cy="10" r="1" fill="#101722"/></svg><span>Orange &amp; blue</span>
+        </div>
+      </div>
     </aside>
     <main class="lab">
-      <header class="lab-top"><span class="lab-location">LEARN / MEMORY FUNDAMENTALS</span><nav class="mode-switch" aria-label="Learning mode"><button id="guided-tab" class="tab active" aria-pressed="true">Play</button><button id="sandbox-tab" class="tab" aria-pressed="false">Sandbox</button></nav><button class="quiet" id="help">How to play <span class="help-circle" aria-hidden="true">?</span></button></header>
-      <div class="page-heading"><div><p class="eyebrow" id="lesson-kicker">OBJECTIVE 01 / 05</p><h1 id="title">Preparing your workbench…</h1><p id="objective" class="subtitle">Build a mental model of memory, one move at a time.</p></div><div id="progress" class="progress"><span id="progress-label"></span><progress id="progress-bar" value="0" max="1"></progress></div></div>
+      <header class="lab-top">
+        <nav class="mode-switch" aria-label="Learning mode">
+          <button id="guided-tab" class="tab active" aria-pressed="true">Exercises</button>
+          <button id="sandbox-tab" class="tab" aria-pressed="false">Sandbox</button>
+        </nav>
+        <button class="help-button" id="help"><span aria-hidden="true">?</span>How to use</button>
+      </header>
+      <div class="page-heading">
+        <h1 id="title">Loading exercise…</h1>
+        <div id="progress" class="progress"><span id="progress-label"></span><progress id="progress-bar" value="0" max="1"></progress></div>
+      </div>
       <div class="lesson-nav" id="example-nav" hidden><label for="lesson-select" id="select-label">Example</label><select id="lesson-select"></select></div>
-      <div class="tutorial" id="tutorial" hidden><span class="coach-mark" aria-hidden="true">i</span><p><strong>Your first move</strong> Read the line, choose a card, then place it in memory. Drag it, or select it and click a destination.</p><button class="quiet" id="dismiss-tutorial">Got it</button></div>
-      <section class="workspace" id="workspace" aria-label="Interactive memory workbench" tabindex="-1">
+      <section class="workspace" id="workspace" aria-label="C++ source and memory" tabindex="-1">
+        <aside class="code-panel" id="program-panel" aria-labelledby="code-title">
+          <div class="panel-header"><h2 id="code-title">main.cpp</h2><span id="line-caption"></span><button class="quiet" id="edit-code" hidden>Edit</button></div>
+          <div id="code-lines" class="code-lines" aria-label="C++ source"></div>
+          <label class="sr-only" for="editor">Editable C++ source</label><textarea id="editor" spellcheck="false" aria-describedby="editor-note" hidden></textarea>
+          <p class="code-note" id="editor-note" hidden></p>
+          <div class="sandbox-controls" id="sandbox-controls" hidden>
+            <button class="primary" id="compile">Compile &amp; reset</button>
+            <div class="run-controls"><button class="secondary" id="step" disabled>Step</button><button class="secondary" id="run" disabled>Run</button><button class="secondary" id="reset-run" disabled>Reset run</button></div>
+          </div>
+        </aside>
         <div class="workbench">
-          <div class="line-strip"><div class="line-location"><span class="eyebrow">CURRENT LINE</span><span id="line-caption">main.cpp</span></div><code id="active-code">Preparing…</code><button class="quiet" id="program-toggle" aria-expanded="false" aria-controls="program-panel">Full program <span aria-hidden="true">↗</span></button></div>
           <section class="memory-panel" aria-labelledby="memory-title">
-            <div class="stage-header"><h2 id="memory-title">Memory workbench</h2><div class="stage-options"><span class="state-tag" id="engine-status">Preparing</span><button class="quiet" id="toggle-addresses" aria-pressed="false">Show addresses</button></div></div>
+            <div class="stage-header"><h2 id="memory-title">Memory</h2><div class="stage-options"><span class="state-tag" id="engine-status">Loading</span><button class="quiet" id="toggle-addresses" aria-pressed="false">Show addresses</button></div></div>
             <div class="memory-canvas" id="memory-canvas"><div class="memory-regions" id="memory"></div><svg id="connections" aria-hidden="true"></svg></div>
-            <div class="stage-caption"><span><i class="stack-dot"></i> Frame ends on return</span><span><i class="heap-dot"></i> Allocation stays until freed</span><span id="unknown-key" hidden>? Uninitialized</span></div>
+            <div class="stage-caption"><span><i class="stack-dot"></i> Locals end on return</span><span><i class="heap-dot"></i> Heap stays until freed</span><span id="unknown-key" hidden>? Uninitialized</span></div>
           </section>
-          <section class="move" id="move" aria-label="Your next memory move"><div class="move-heading"><div><span class="eyebrow" id="move-label">YOUR MOVE</span><h3 id="instruction">Preparing your lesson…</h3></div><button class="quiet" id="hint">Need a hint?</button></div><div class="choices" id="choices"></div><p id="interaction-help" class="interaction-help">Choose a card, then place it in memory.</p><p class="hint-text" id="hint-text" hidden></p><div class="feedback" id="feedback" role="status" aria-live="polite"></div><div class="move-footer"><button class="quiet" id="restart">↺ Restart</button><button class="primary" id="next" disabled>Continue →</button></div></section>
-          <section class="sandbox-summary" id="sandbox-summary" hidden aria-label="Execution feedback"><p id="run-status" role="status" aria-live="polite">Edit the source, then compile it to see memory.</p><form id="input-form" hidden><label for="stdin">Program input</label><div><input id="stdin" autocomplete="off"><button class="secondary" type="submit">Send input</button></div></form><details id="diagnostics" hidden><summary>Diagnostics</summary><ul id="diagnostic-list"></ul></details><details id="output-panel"><summary>Program output</summary><pre id="output">No output yet.</pre></details></section>
+          <section class="move" id="move" aria-label="Drag-and-drop exercise">
+            <div class="move-heading"><h2 id="instruction">Loading…</h2><button class="quiet" id="hint">Hint</button></div>
+            <div class="tray-header"><span>Pieces</span><span id="interaction-help">Drag a piece into memory.</span></div>
+            <div class="choices" id="choices" role="group" aria-label="Memory pieces to drag"></div>
+            <p class="hint-text" id="hint-text" hidden></p>
+            <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+            <div class="move-footer"><button class="quiet" id="restart">Restart</button><button class="primary" id="next" disabled>Continue</button></div>
+          </section>
+          <section class="sandbox-summary" id="sandbox-summary" hidden aria-label="Execution feedback">
+            <p id="run-status" role="status" aria-live="polite"></p>
+            <form id="input-form" hidden><label for="stdin">Program input</label><div><input id="stdin" autocomplete="off"><button class="secondary" type="submit">Send input</button></div></form>
+            <details id="diagnostics" hidden><summary>Diagnostics</summary><ul id="diagnostic-list"></ul></details>
+            <details id="output-panel"><summary>Program output</summary><pre id="output">No output yet.</pre></details>
+          </section>
         </div>
-        <aside class="code-panel" id="program-panel" hidden aria-labelledby="code-title"><div class="panel-header"><h2 id="code-title">main.cpp</h2><span id="code-tag">Read only</span><button class="quiet" id="edit-code" hidden>Edit code</button></div><div id="code-lines" class="code-lines" aria-label="C++ source"></div><label class="sr-only" for="editor">Editable C++ source</label><textarea id="editor" spellcheck="false" aria-describedby="editor-note" hidden></textarea><div class="code-note" id="editor-note">Each move follows the highlighted line.</div><div class="sandbox-controls" id="sandbox-controls" hidden><button class="primary" id="compile">Compile &amp; reset</button><div class="run-controls"><button class="secondary" id="step" disabled>Step</button><button class="secondary" id="run" disabled>Run</button><button class="secondary" id="reset-run" disabled>Reset run</button></div></div></aside>
       </section>
-      <section class="completion" id="completion" hidden aria-labelledby="completion-title"><span class="completion-mark" aria-hidden="true">✓</span><div><p class="eyebrow">OBJECTIVE COMPLETE</p><h2 id="completion-title">You’ve mapped this program.</h2><p id="transfer"></p><details><summary>Check your understanding</summary><p id="answer"></p></details></div><div class="completion-actions"><button class="secondary" id="try-sandbox">Try in Sandbox</button><button class="primary" id="next-lesson">Next objective →</button></div></section>
-      <footer>Simulated C++ memory <span>Built to understand what happens between the lines.</span></footer>
+      <section class="completion" id="completion" hidden aria-labelledby="completion-title">
+        <div><h2 id="completion-title">Exercise complete</h2><p id="transfer"></p><details><summary>Check your understanding</summary><p id="answer"></p></details></div>
+        <div class="completion-actions"><button class="secondary" id="try-sandbox">Try in Sandbox</button><button class="primary" id="next-lesson">Next exercise</button></div>
+      </section>
+      <footer>C++ memory simulator · Lobster</footer>
     </main>
   </div>
-  <dialog id="help-dialog" aria-labelledby="help-title"><div class="dialog-header"><h2 id="help-title">Build memory, one move at a time.</h2><button class="quiet close" data-close aria-label="Close instructions">×</button></div><ol class="help-steps"><li><strong>Read the current line.</strong><p>The large code strip is the operation you’re solving. Open Full program for context.</p></li><li><strong>Choose a memory card.</strong><p>Drag it onto a frame, object, or heap space. You can also select it and click the destination. Tab and Enter work too.</p></li><li><strong>Observe what changed.</strong><p>Correct moves change the workbench. Continue when you’re ready. An incorrect move leaves memory intact.</p></li></ol><p class="small muted">A function call adds a frame at the top of the stack. A return removes it. Heap objects have independent lifetimes, and pointers connect the two.</p><button class="primary" data-close>Let’s build memory</button></dialog>
-  <dialog id="about-dialog" aria-labelledby="about-title"><div class="dialog-header"><h2 id="about-title">A visual model, real execution.</h2><button class="quiet close" data-close aria-label="Close model information">×</button></div><p>Guided checkpoints and Sandbox execution come from Lobster’s C++ compiler and simulator. Your source stays in your browser.</p><p>The vertical frame stack illustrates call order and lifetime, not physical memory growth direction. Heap cards represent independent allocations. Elements inside one array are contiguous; separate cards do not imply adjacent physical addresses.</p><p>References are aliases, not copied objects. A freed allocation disappears; its pointer can remain dangling. Show addresses reveals simulated addresses and sizes, which differ from real platform layouts.</p><p>Lobster supports a subset of C++. Runs are bounded to 12,000 source characters, 20,000 execution steps, 32 frames, 256 array elements, and 32 KiB of live heap. Arrays display their first 64 elements. Engine operations also have a timeout.</p><p class="small">Engine: <a href="https://github.com/jamesjuett/lobster" target="_blank" rel="noopener">Lobster by James Juett</a>. Research and design rationale are included in this project.</p><button class="primary" data-close>Back to the workbench</button></dialog>
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <div class="dialog-header"><h2 id="help-title">How to use</h2><button class="quiet close" data-close aria-label="Close instructions">×</button></div>
+    <ol class="help-steps">
+      <li><strong>Read the highlighted line.</strong><p>The full program stays visible. Only the highlighted step can be completed.</p></li>
+      <li><strong>Drag a piece into memory.</strong><p>Use the correct value or operation, then drop it in its frame, allocation, or object. Other pieces contain common mistakes for this step.</p></li>
+      <li><strong>Check the result and continue.</strong><p>Correct placement updates memory. Incorrect placement leaves it unchanged. Use Hint if needed.</p></li>
+    </ol>
+    <p>For touch or keyboard, select a piece, then click or press Enter on a destination. Escape clears the selection.</p>
+    <p>In Sandbox, edit the code and compile it. Step or Run updates the same memory view using Lobster execution.</p>
+    <button class="primary" data-close>Close</button>
+  </dialog>
+  <dialog id="about-dialog" aria-labelledby="about-title">
+    <div class="dialog-header"><h2 id="about-title">About the model</h2><button class="quiet close" data-close aria-label="Close model information">×</button></div>
+    <p>Exercises and Sandbox use Lobster’s C++ compiler and simulator. Your source stays in your browser.</p>
+    <p>Stack frames show call order, not physical memory growth direction. Heap blocks represent independent allocations. Elements in one array are contiguous; separate blocks do not imply adjacent addresses.</p>
+    <p>References are aliases, not copied objects. Freed allocations disappear; their pointers can remain dangling. Addresses and sizes are simulated.</p>
+    <p>Lobster supports a subset of C++. Limits: 12,000 source characters, 20,000 execution operations, 32 frames, 256 array elements, and 32 KiB of live heap. Arrays display their first 64 elements. Engine requests also have a timeout.</p>
+    <p>UF colors and an original alligator illustration identify this student project.</p>
+    <p>Engine: <a href="https://github.com/jamesjuett/lobster" target="_blank" rel="noopener">Lobster by James Juett</a>.</p><button class="primary" data-close>Close</button>
+  </dialog>
   <div class="sr-only" id="announcement" role="status" aria-live="polite"></div>
   <script type="module" src="./app.js"></script>
 </body>
