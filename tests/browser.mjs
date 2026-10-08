@@ -20,7 +20,7 @@ try {
   await page.getByRole('button',{name:'Close instructions',exact:true}).click();
   await page.screenshot({path:'test-results/guided-desktop.png',fullPage:true});
   // Wrong value via actual drag/drop leaves the source marker and memory unchanged.
-  await page.getByRole('button',{name:'Set value: value, 6',exact:true}).dragTo(page.locator('[data-target="frame:main"]'));
+  await page.getByRole('button',{name:'Set value: value, 6',exact:true}).dragTo(page.locator('.frame-heading'));
   assert.match(await page.locator('#feedback').textContent(),/piece/);
   assert.ok(!(await page.locator('#feedback').textContent()).includes(lessons[0].steps[0].hint));
   assert.equal(await page.locator('#next').isDisabled(),true);
@@ -31,7 +31,7 @@ try {
   await page.locator('[data-target="heap"]').click();
   assert.match(await page.locator('#feedback').textContent(),/destination/);
   assert.equal(await page.locator('#next').isDisabled(),true);
-  await page.getByRole('button',{name:'main() frame',exact:true}).click();
+  await page.locator('.frame-heading').click();
   assert.equal(await page.locator('#next').isEnabled(),true);
   await page.locator('#next').click();
   for (let index=0;index<lessons.length;index++) {
@@ -41,7 +41,8 @@ try {
       assert.equal(await page.locator('#program-panel').isVisible(),true);
       assert.equal(await page.locator('.code-line.active').getAttribute('data-line'),String(step.line));
       assert.equal(await page.locator('[data-choice]').count(),4);
-      assert.equal(await page.locator('[data-choice] .piece-diagram').count(),4);
+      assert.equal(await page.locator('[data-choice] svg').count(),0);
+      for(const target of ['stack','heap']) assert.ok(await page.locator(`[data-target="${target}"]`).evaluate(element=>element.getBoundingClientRect().height>=90));
       assert.equal(await page.locator('#instruction').textContent(),'Update memory for the highlighted line.');
       assert.equal(await page.locator('[data-target="stack"]').count(),1);
       assert.equal(await page.locator('[data-target="heap"]').count(),1);
@@ -73,7 +74,17 @@ try {
         await page.locator('#memory-title').click();
         await page.screenshot({path:'test-results/pieces-desktop.png',fullPage:true});
       }
-      if(index===4&&i===4){
+      if(index===0&&i===1){
+        await page.locator('#memory-title').click();
+        await page.screenshot({path:'test-results/drop-targets.png',fullPage:true});
+        await page.locator('[data-choice="0"]').dragTo(page.locator('.stack-region .region-title'));
+      }else if(index===1&&i===1){
+        await page.locator('[data-choice="0"]').dragTo(page.locator('.heap-region .region-title'));
+      }else if(index===1&&i===2){
+        await page.locator('[data-choice="0"]').dragTo(page.locator('.frame .object-header'));
+      }else if(index===1&&i===5){
+        await page.locator('[data-choice="0"]').dragTo(page.locator('.frame .object').filter({hasText:'p'}).locator('.object-header'));
+      }else if(index===4&&i===4){
         await page.getByRole('button',{name:'Remove value: pointer numberPtr',exact:true}).dragTo(page.locator('.heap-allocation .allocation-heading'));
       }else if(index===3&&i===6){
         await page.locator('[data-choice="0"]').dragTo(page.locator('.array-grid .value-cell').last());
@@ -81,7 +92,7 @@ try {
         await page.locator('[data-choice="0"]').dragTo(page.locator('.frame').first().locator('.value-cell').first());
       }else if(index===2&&i===2){
         // Verify native HTML drag/drop as well as click placement.
-        await page.locator('[data-choice="0"]').dragTo(page.locator(`[data-target="${step.target}"]`).first());
+        await page.locator('[data-choice="0"]').dragTo(page.locator('.frame .object-header').first());
       }else{
         await page.locator('[data-choice="0"]').focus();
         await page.keyboard.press('Enter');
@@ -143,5 +154,5 @@ try {
   await page.getByRole('button',{name:'Set value: value, 5',exact:true}).waitFor();
   assert.match(await page.locator('#saved-progress').textContent(),/5 of 5/);
   assert.deepEqual(errors,[]);
-  console.log('Browser checks passed: all five objectives, full source/highlight, four visual pieces, consistent mobile grid, renamed lifetime pointers, wrong value/target, help, click/keyboard/drag, editable sandbox, stale source, compile failure, leaks, bounded loops, mobile layout, saved progress.');
+  console.log('Browser checks passed: all five objectives, full source/highlight, plain pieces without action symbols, large drop zones, full-region/header drops, consistent mobile grid, renamed lifetime pointers, wrong value/target, help, click/keyboard/drag, editable sandbox, stale source, compile failure, leaks, bounded loops, mobile layout, saved progress.');
 } finally {await browser.close();}

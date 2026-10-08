@@ -80,25 +80,16 @@ function codeHTML(source, activeLine) {
   return source.split('\n').map((line, index) => `<div class="code-line${index + 1 === activeLine ? ' active' : ''}" data-line="${index + 1}"${index + 1 === activeLine ? ' aria-current="step"' : ''}><span class="line-number">${index + 1}</span><code>${escape(line || ' ')}</code>${index + 1 === activeLine ? '<span class="line-marker" aria-hidden="true">▶</span>' : ''}</div>`).join('');
 }
 function pieceVisual(piece) {
-  if (piece.visual === 'value') return `<span class="piece-diagram" aria-hidden="true"><span class="piece-number">${escape(piece.payload)}</span></span>`;
-  if (piece.visual === 'pointer' || piece.visual === 'alias') return `<span class="piece-diagram piece-link" aria-hidden="true"><span class="mini-slot">${piece.visual === 'alias' ? '≡' : '•'}</span><span>${piece.visual === 'alias' ? '=' : '→'}</span><span class="piece-target">${escape(piece.payload)}</span></span>`;
-  const cross = '<path d="m27 6 26 28M53 6 27 34"/>';
-  const frame = '<rect x="17" y="3" width="46" height="34"/><rect x="23" y="11" width="12" height="16"/><rect x="42" y="11" width="12" height="16"/>';
-  const shapes = {
-    'remove-value': `<rect x="27" y="6" width="26" height="28"/>${cross}`,
-    'remove-array': `<path d="M7 6h66v28H7zM29 6v28M51 6v28M11 3l58 34M69 3 11 37"/>`,
-    'remove-frame': `${frame}<path d="m13 1 54 38M67 1 13 39"/>`,
-    frame,
-    'add-frame': `${frame}<path d="M70 13v14M63 20h14"/>`,
-    null: '<rect x="5" y="8" width="24" height="24"/><path d="M29 20h23m-5-5 5 5-5 5"/><circle cx="65" cy="20" r="10"/><path d="m58 27 14-14"/>',
-    array: '<path d="M7 6h66v28H7zM29 6v28M51 6v28"/>'
-  };
-  return `<span class="piece-diagram" aria-hidden="true"><svg viewBox="0 0 80 40">${shapes[piece.visual] || frame}</svg>${piece.visual === 'array' ? `<span class="piece-count">${escape(piece.payload)} elements</span>` : ''}</span>`;
+  if (piece.visual === 'value') return `<span class="piece-payload" aria-hidden="true"><span class="piece-number">${escape(piece.payload)}</span></span>`;
+  if (piece.visual === 'pointer' || piece.visual === 'alias') return `<span class="piece-payload piece-detail" aria-hidden="true"><span>${piece.visual === 'alias' ? 'Names' : 'Target'}</span><code>${escape(piece.payload)}</code></span>`;
+  if (piece.visual === 'array') return `<span class="piece-payload piece-detail" aria-hidden="true"><strong>${escape(piece.payload)}</strong><span>elements</span></span>`;
+  return '';
 }
 function destination(target, text) {
   if (!ready || solved || lessonComplete) return '';
-  const caption = target === 'stack' ? 'Add function' : target === 'heap' ? 'Add memory' : `Drop on ${target.slice(6)}()`;
-  return `<button class="destination" data-target="${escape(target)}" aria-label="${escape(text)}">${escape(caption)}</button>`;
+  const title = target === 'stack' ? 'New function' : target === 'heap' ? 'New heap object' : 'New variable';
+  const caption = target === 'stack' ? 'Drop a function call here' : target === 'heap' ? 'Drop newly allocated memory here' : `Drop into ${target.slice(6)}()`;
+  return `<button class="destination drop-zone${target.startsWith('frame:') ? ' variable-zone' : ''}" data-target="${escape(target)}" aria-label="${escape(text)}"><strong>${title}</strong><span>${escape(caption)}</span></button>`;
 }
 function objectHTML(object, target, aliases = []) {
   const interactive = mode === 'guided' && ready && !solved;
@@ -112,7 +103,7 @@ function objectHTML(object, target, aliases = []) {
   const pointer = object.kind === 'pointer' && object.initialized && object.value !== 0 && (!object.valid || object.onePast)
     ? `<div class="pointer-description">${!object.valid ? 'Dangling or invalid target' : 'One past end; cannot dereference'}</div>` : '';
   const children = object.children.length ? `<div class="${object.kind === 'array' ? 'array-grid' : 'nested'}">${object.children.map((child, index) => objectHTML(child, `${target}:${index}`, aliases)).join('')}</div>` : '';
-  return `<div class="object"><div class="object-header"><span class="object-name">${escape(object.name === 'allocated object' ? object.kind === 'array' ? 'array' : 'value' : object.name)}</span><span class="object-type">${escape(object.type)}</span>${binding}</div><${tag} class="${classes}" data-object="${object.id}"${interactive ? ` data-target="${escape(target)}" aria-label="${escape(object.name)}: ${escape(value === '?' ? 'uninitialized' : value)}, at ${hex(object.address)}"` : ''}>${escape(value)}</${tag}><span class="address-label">${hex(object.address)} · ${object.size} B</span>${pointer}${children}${object.truncated ? '<p class="small muted">Display truncated; execution still uses the full object.</p>' : ''}</div>`;
+  return `<div class="object"${interactive ? ` data-drop-target="${escape(target)}" data-variable="${escape(object.name)}"` : ''}><div class="object-header"><span class="object-name">${escape(object.name === 'allocated object' ? object.kind === 'array' ? 'array' : 'value' : object.name)}</span><span class="object-type">${escape(object.type)}</span>${binding}</div><${tag} class="${classes}" data-object="${object.id}"${interactive ? ` data-target="${escape(target)}" aria-label="${escape(object.name)}: ${escape(value === '?' ? 'uninitialized' : value)}, at ${hex(object.address)}"` : ''}>${escape(value)}</${tag}><span class="address-label">${hex(object.address)} · ${object.size} B</span>${pointer}${children}${object.truncated ? '<p class="small muted">Display truncated; execution still uses the full object.</p>' : ''}</div>`;
 }
 function renderMemory() {
   const state = memory || emptyMemory();
@@ -122,7 +113,8 @@ function renderMemory() {
   const heap = state.heap.map((object, index) => `<div class="heap-allocation"${canPlace ? ` data-drop-target="heap:${index}"` : ''}><div class="allocation-heading"><span>Heap ${object.kind === 'array' ? 'array' : 'value'} ${index + 1}</span><small>${escape(object.type)}</small></div>${objectHTML(object, `heap:${index}`)}${object.kind === 'array' ? `<p class="array-note">${object.count} adjacent elements · one allocation</p>` : ''}</div>`).join('');
   const stackIcon = '<svg class="region-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4"/></svg>';
   const heapIcon = '<svg class="region-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="8" width="7" height="7" rx="1"/><rect x="4" y="15" width="7" height="7" rx="1"/></svg>';
-  $('memory').innerHTML = `<section class="stack-region"><div class="region-header"><h3 class="region-title">${stackIcon}<span>Stack</span></h3>${guided ? destination('stack', 'Add a function to the stack') : ''}</div>${frames || '<div class="empty-region"><strong>No functions on the stack</strong></div>'}</section><section class="heap-region"><div class="region-header"><h3 class="region-title">${heapIcon}<span>Heap</span></h3>${guided ? destination('heap', 'Add memory to the heap') : ''}</div>${heap || '<div class="empty-region"><strong>No heap memory in use</strong></div>'}</section>${state.statics.length ? `<details class="static-region"><summary>Static storage (${state.statics.length} objects)</summary>${state.statics.map(object => objectHTML(object, `static:${object.name}`)).join('')}</details>` : ''}${state.atEnd && state.heap.length ? `<div class="leak-warning">Memory leak: ${state.heap.length} allocation${state.heap.length === 1 ? '' : 's'} remain after the program returned. Ending a frame does not free dynamic storage.</div>` : ''}`;
+  $('memory').classList.toggle('placing', canPlace && chosen !== null);
+  $('memory').innerHTML = `<section class="stack-region"${canPlace ? ' data-region-target="stack"' : ''}><div class="region-header"><h3 class="region-title">${stackIcon}<span>Stack</span></h3></div>${guided ? destination('stack', 'Add a function to the stack') : ''}${frames || '<div class="empty-region"><strong>No functions on the stack</strong></div>'}</section><section class="heap-region"${canPlace ? ' data-region-target="heap"' : ''}><div class="region-header"><h3 class="region-title">${heapIcon}<span>Heap</span></h3></div>${heap || (canPlace ? '' : '<div class="empty-region"><strong>No heap memory in use</strong></div>')}${guided ? destination('heap', 'Add memory to the heap') : ''}</section>${state.statics.length ? `<details class="static-region"><summary>Static storage (${state.statics.length} objects)</summary>${state.statics.map(object => objectHTML(object, `static:${object.name}`)).join('')}</details>` : ''}${state.atEnd && state.heap.length ? `<div class="leak-warning">Memory leak: ${state.heap.length} allocation${state.heap.length === 1 ? '' : 's'} remain after the program returned. Ending a frame does not free dynamic storage.</div>` : ''}`;
   $('unknown-key').hidden = !JSON.stringify(state).includes('"initialized":false');
   requestAnimationFrame(drawConnections);
 }
@@ -228,6 +220,7 @@ function selectChoice(index) {
   // Preserve the focused card while updating selection styling.
   document.querySelectorAll('[data-choice]').forEach(button => { button.classList.toggle('selected', Number(button.dataset.choice) === chosen); button.setAttribute('aria-pressed', Number(button.dataset.choice) === chosen); });
   $('interaction-help').textContent = chosen === null ? 'Drag onto the box or value it changes' : 'Choose the box or value it changes';
+  $('memory').classList.toggle('placing', chosen !== null);
   announce(chosen === null ? 'Selection canceled.' : `Selected ${pieceName(describePiece(currentStep().choices[chosen]))}. Choose its destination.`);
 }
 function place(target) {
@@ -328,17 +321,31 @@ $('choices').addEventListener('dragstart', event => {
   event.dataTransfer.setData('text/plain', `${lesson().id}:${cursor}:${chosen}`); event.dataTransfer.effectAllowed = 'move';
 });
 function placementTarget(element) {
+  const region = element.closest('[data-region-target]');
+  const frame = element.closest('.frame[data-drop-target]');
   const label = chosen === null ? '' : currentStep().choices[chosen];
-  const wholeBox = /^delete(?:\[\])? /.test(label) ? element.closest('.heap-allocation[data-drop-target]')
-    : /^Remove .* from stack$/.test(label) ? element.closest('.frame[data-drop-target]') : null;
-  return wholeBox || element.closest('[data-target], [data-drop-target]');
+  const piece = describePiece(label);
+  // Route by the selected piece's meaning and visible objects, never the answer.
+  if (piece.visual === 'add-frame' && region?.dataset.regionTarget === 'stack') return region;
+  if (piece.title.startsWith('Create') && region?.dataset.regionTarget === 'heap') return region;
+  if (/^(Remove|Keep) .* (from|on) stack$/.test(label) && frame) return frame;
+  if (/^delete(?:\[\])? /.test(label)) {
+    const allocation = element.closest('.heap-allocation[data-drop-target]');
+    if (allocation) return allocation;
+  }
+  if (frame && ['value', 'pointer'].includes(piece.visual) && /^\w+$/.test(piece.subject)) {
+    const exists = [...frame.querySelectorAll('[data-variable]')].some(object => object.dataset.variable === piece.subject);
+    if (!exists) return frame;
+  }
+  return element.closest('[data-target], [data-drop-target], [data-region-target]');
 }
-const targetName = element => element.dataset.target || element.dataset.dropTarget;
+const targetName = element => element.dataset.target || element.dataset.dropTarget || element.dataset.regionTarget;
+function clearDropHover() { document.querySelectorAll('.drop-hover').forEach(element => element.classList.remove('drop-hover')); }
 $('memory').addEventListener('click', event => { const target = placementTarget(event.target); if (target) place(targetName(target)); });
-$('memory').addEventListener('dragover', event => { const target = placementTarget(event.target); if (!target || chosen === null || solved) return; event.preventDefault(); target.classList.add('drop-hover'); event.dataTransfer.dropEffect = 'move'; });
+$('memory').addEventListener('dragover', event => { const target = placementTarget(event.target); if (!target || chosen === null || solved) return; event.preventDefault(); clearDropHover(); target.classList.add('drop-hover'); event.dataTransfer.dropEffect = 'move'; });
 $('memory').addEventListener('dragleave', event => placementTarget(event.target)?.classList.remove('drop-hover'));
 $('memory').addEventListener('drop', event => { event.preventDefault(); const target = placementTarget(event.target); if (!target) return; target.classList.remove('drop-hover'); if (event.dataTransfer.getData('text/plain') === `${lesson().id}:${cursor}:${chosen}`) place(targetName(target)); });
-document.addEventListener('dragend', () => document.querySelectorAll('.drop-hover').forEach(element => element.classList.remove('drop-hover')));
+document.addEventListener('dragend', clearDropHover);
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && mode === 'guided' && chosen !== null && !document.querySelector('dialog[open]')) selectChoice(chosen); });
 $('next').addEventListener('click', continueLesson);
 $('lesson-path').addEventListener('click', event => { const button = event.target.closest('[data-lesson]'); if (button) { if (mode === 'sandbox') sandboxSource = $('editor').value; loadLesson(Number(button.dataset.lesson)); } });
