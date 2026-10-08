@@ -54,6 +54,6 @@ The browser suite uses an installed Google Chrome through Playwright. It exercis
 
 ## Local Git history
 
-The requested remote `https://github.com/ashamiller04/Senior-Project-CPP` was empty when cloned. The supplied original HTML was preserved in local `main` at `a19093c`; the implementation is on `codex/guided-memory-ui`, branched from that baseline. No changes have been pushed.
+The requested remote `https://github.com/ashamiller04/Senior-Project-CPP` was empty when cloned. The supplied original HTML was preserved in local `main` at `a19093c`; the implementation is on `FMuss/guided-memory-ui`, based on that baseline.
 
 Lobster by James Juett powers both lesson checkpoints and Sandbox execution. See [third-party notices](THIRD_PARTY.md).
