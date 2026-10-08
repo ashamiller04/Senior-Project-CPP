@@ -1,0 +1,19 @@
+{
+  "name": "memory-mapper",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:ui": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "lobster-vis": "1.0.34"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10",
+    "@playwright/test": "1.56.1"
+  }
+}

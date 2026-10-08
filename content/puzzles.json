@@ -1,0 +1,631 @@
+{
+  "version": 1,
+  "lessons": [
+    {
+      "id": "frames",
+      "title": "A function’s workspace",
+      "objective": "Track local variables and function frames as calls begin and return.",
+      "source": "void addOne(int number) {\n  int local = number + 1;\n}\n\nint main() {\n  int value = 5;\n  addOne(value);\n  return 0;\n}",
+      "steps": [
+        {
+          "line": 6,
+          "prompt": "Where does this local variable belong?",
+          "choices": [
+            "Create value = 5",
+            "Create value = 6"
+          ],
+          "target": "frame:main",
+          "when": {
+            "local": [
+              "main",
+              "value",
+              5
+            ]
+          },
+          "hint": "A local belongs to the frame of the function declaring it.",
+          "explanation": "value is an automatic variable in main’s frame."
+        },
+        {
+          "line": 7,
+          "prompt": "Add the called function’s workspace.",
+          "choices": [
+            "Push addOne(number = 5)",
+            "Push addOne(number = 6)"
+          ],
+          "target": "stack",
+          "when": {
+            "local": [
+              "addOne",
+              "number",
+              5
+            ]
+          },
+          "hint": "A function call adds a new frame above its caller.",
+          "explanation": "The parameter is a copy of value in a new addOne frame."
+        },
+        {
+          "line": 2,
+          "prompt": "Place the new local in its function’s frame.",
+          "choices": [
+            "Create local = 6",
+            "Create local = 5"
+          ],
+          "target": "frame:addOne",
+          "when": {
+            "local": [
+              "addOne",
+              "local",
+              6
+            ]
+          },
+          "hint": "number is 5; add one. local belongs to addOne.",
+          "explanation": "local is 6. main’s value is still 5."
+        },
+        {
+          "line": 3,
+          "prompt": "What leaves memory when addOne returns?",
+          "choices": [
+            "Remove addOne’s frame",
+            "Remove main’s frame"
+          ],
+          "target": "frame:addOne",
+          "when": {
+            "frames": [
+              "main"
+            ]
+          },
+          "hint": "The last function called is the first to return.",
+          "explanation": "addOne’s locals end their lifetimes; execution resumes in main."
+        },
+        {
+          "line": 8,
+          "prompt": "Finish main’s automatic storage.",
+          "choices": [
+            "Remove main’s frame",
+            "Keep main’s frame"
+          ],
+          "target": "frame:main",
+          "when": {
+            "frames": []
+          },
+          "hint": "Returning from main ends its automatic variables.",
+          "explanation": "Both frames are gone. Automatic storage needs no delete."
+        }
+      ],
+      "transfer": "Does changing number inside addOne change value in main?",
+      "answer": "No. This parameter is passed by value, so it has its own object."
+    },
+    {
+      "id": "placement",
+      "title": "Two places, one allocation",
+      "objective": "Distinguish a local pointer from the dynamic object it points to.",
+      "source": "int main() {\n  int x = 5;\n  int* p = new int(8);\n  *p = 11;\n  delete p;\n  p = nullptr;\n  return 0;\n}",
+      "steps": [
+        {
+          "line": 2,
+          "prompt": "Represent the local integer.",
+          "choices": [
+            "Create x = 5",
+            "Create x = 8"
+          ],
+          "target": "frame:main",
+          "when": {
+            "local": [
+              "main",
+              "x",
+              5
+            ]
+          },
+          "hint": "There is no new in this declaration.",
+          "explanation": "x lives in main’s automatic storage."
+        },
+        {
+          "line": 3,
+          "prompt": "Place the object created by new.",
+          "choices": [
+            "Allocate int = 8",
+            "Allocate int = 5"
+          ],
+          "target": "heap",
+          "when": {
+            "heapValue": [
+              0,
+              8
+            ]
+          },
+          "hint": "new creates the int in dynamic storage.",
+          "explanation": "The pointee lives on the heap. The declaration also needs a pointer."
+        },
+        {
+          "line": 3,
+          "prompt": "Store the allocation’s address in a pointer.",
+          "choices": [
+            "Create p → allocated int",
+            "Create p = 8"
+          ],
+          "target": "frame:main",
+          "when": {
+            "pointer": [
+              "main",
+              "p",
+              "heap"
+            ]
+          },
+          "hint": "p is a local variable even though it points to the heap.",
+          "explanation": "p stores the allocation’s address in main’s frame."
+        },
+        {
+          "line": 4,
+          "prompt": "Apply this write to the right object.",
+          "choices": [
+            "Write 11 through p",
+            "Write 11 into p"
+          ],
+          "target": "heap:0",
+          "when": {
+            "heapValue": [
+              0,
+              11
+            ]
+          },
+          "hint": "Dereferencing changes the pointee, not the address in p.",
+          "explanation": "The heap int becomes 11; p still holds the same address."
+        },
+        {
+          "line": 5,
+          "prompt": "Release the dynamic object.",
+          "choices": [
+            "Free the allocated int",
+            "Set p to nullptr"
+          ],
+          "target": "heap:0",
+          "when": {
+            "heapCount": 0
+          },
+          "hint": "delete frees the object reached through p.",
+          "explanation": "The object is freed. p still contains its former address and is dangling."
+        },
+        {
+          "line": 6,
+          "prompt": "Update the pointer after cleanup.",
+          "choices": [
+            "Set p to nullptr",
+            "Allocate another int"
+          ],
+          "target": "object:main:p",
+          "when": {
+            "local": [
+              "main",
+              "p",
+              0
+            ]
+          },
+          "hint": "Reassign the pointer itself after deletion.",
+          "explanation": "p now holds nullptr. Assigning nullptr did not perform the deletion."
+        },
+        {
+          "line": 7,
+          "prompt": "End main’s automatic storage.",
+          "choices": [
+            "Remove main’s frame",
+            "Keep main’s frame"
+          ],
+          "target": "frame:main",
+          "when": {
+            "frames": []
+          },
+          "hint": "Local variables end when main returns.",
+          "explanation": "The pointer and x disappear; the allocation was already freed."
+        }
+      ],
+      "transfer": "Which object does delete p remove: p or its pointee?",
+      "answer": "The dynamically allocated pointee. The local pointer p survives until its scope ends."
+    },
+    {
+      "id": "aliases",
+      "title": "One value, three ways to reach it",
+      "objective": "Trace pointer and reference writes to one original object.",
+      "source": "int main() {\n  int x = 5;\n  int* p = &x;\n  int& alias = x;\n  *p = 9;\n  alias = 12;\n  return 0;\n}",
+      "steps": [
+        {
+          "line": 2,
+          "prompt": "Place the original integer.",
+          "choices": [
+            "Create x = 5",
+            "Create x = 9"
+          ],
+          "target": "frame:main",
+          "when": {
+            "local": [
+              "main",
+              "x",
+              5
+            ]
+          },
+          "hint": "x is an integer, not an address.",
+          "explanation": "x is the original object in main’s frame."
+        },
+        {
+          "line": 3,
+          "prompt": "Represent a pointer to x.",
+          "choices": [
+            "Create p → x",
+            "Create p = 5"
+          ],
+          "target": "frame:main",
+          "when": {
+            "pointer": [
+              "main",
+              "p",
+              "x"
+            ]
+          },
+          "hint": "&x means the address of x, which is on the stack here.",
+          "explanation": "A pointer can point to an automatic object; it does not require new."
+        },
+        {
+          "line": 4,
+          "prompt": "Show another name for x.",
+          "choices": [
+            "Bind alias to x",
+            "Create a separate alias = 5"
+          ],
+          "target": "object:main:x",
+          "when": {
+            "alias": [
+              "main",
+              "alias",
+              "x"
+            ]
+          },
+          "hint": "A reference is another name for an existing object.",
+          "explanation": "alias names x. It is shown as an alias, not a copied int."
+        },
+        {
+          "line": 5,
+          "prompt": "Apply the write through the pointer.",
+          "choices": [
+            "Write x = 9 through p",
+            "Write p = 9"
+          ],
+          "target": "object:main:x",
+          "when": {
+            "local": [
+              "main",
+              "x",
+              9
+            ]
+          },
+          "hint": "*p reaches x. The address stored in p stays the same.",
+          "explanation": "x and alias both show 9 because they name the same object."
+        },
+        {
+          "line": 6,
+          "prompt": "Apply the write through the reference.",
+          "choices": [
+            "Write x = 12 through alias",
+            "Rebind alias to a new int"
+          ],
+          "target": "object:main:x",
+          "when": {
+            "local": [
+              "main",
+              "x",
+              12
+            ]
+          },
+          "hint": "Assigning to a reference modifies its original object.",
+          "explanation": "The reference stays bound to x, whose value is now 12."
+        },
+        {
+          "line": 7,
+          "prompt": "End the function’s automatic storage.",
+          "choices": [
+            "Remove main’s frame",
+            "Delete x"
+          ],
+          "target": "frame:main",
+          "when": {
+            "frames": []
+          },
+          "hint": "The aliases and automatic objects go out of scope together here.",
+          "explanation": "No dynamic allocation was made; nothing needs delete."
+        }
+      ],
+      "transfer": "Does alias = 12 create or bind a new object?",
+      "answer": "No. It assigns 12 to x. A reference cannot be rebound."
+    },
+    {
+      "id": "arrays",
+      "title": "Room for three scores",
+      "objective": "Allocate a runtime-sized contiguous array and match new[] with delete[].",
+      "source": "int main() {\n  int count = 3;\n  int* scores = new int[count];\n  scores[0] = 10;\n  scores[1] = 20;\n  scores[2] = 30;\n  delete[] scores;\n  scores = nullptr;\n  return 0;\n}",
+      "steps": [
+        {
+          "line": 2,
+          "prompt": "Store the requested number of elements.",
+          "choices": [
+            "Create count = 3",
+            "Create count = 10"
+          ],
+          "target": "frame:main",
+          "when": {
+            "local": [
+              "main",
+              "count",
+              3
+            ]
+          },
+          "hint": "The local count determines the size at runtime.",
+          "explanation": "count lives on the stack; it requests three elements."
+        },
+        {
+          "line": 3,
+          "prompt": "Reserve the array requested by this line.",
+          "choices": [
+            "Allocate int[3]",
+            "Allocate int[1]"
+          ],
+          "target": "heap",
+          "when": {
+            "arraySize": [
+              0,
+              3
+            ]
+          },
+          "hint": "new int[count] reserves count adjacent int elements.",
+          "explanation": "Three contiguous elements are reserved. They are uninitialized until written."
+        },
+        {
+          "line": 3,
+          "prompt": "Store the array’s starting address.",
+          "choices": [
+            "Create scores → element 0",
+            "Create scores = 3"
+          ],
+          "target": "frame:main",
+          "when": {
+            "pointer": [
+              "main",
+              "scores",
+              "heap"
+            ]
+          },
+          "hint": "The array’s address is stored in a local pointer.",
+          "explanation": "scores points at the first element; the count is tracked separately."
+        },
+        {
+          "line": 4,
+          "prompt": "Update the first element.",
+          "choices": [
+            "Write scores[0] = 10",
+            "Write scores[0] = 20"
+          ],
+          "target": "heap:0:0",
+          "when": {
+            "element": [
+              0,
+              0,
+              10
+            ]
+          },
+          "hint": "C++ indexes begin at zero.",
+          "explanation": "Only element 0 has been initialized."
+        },
+        {
+          "line": 5,
+          "prompt": "Update the second element.",
+          "choices": [
+            "Write scores[1] = 20",
+            "Write scores[1] = 30"
+          ],
+          "target": "heap:0:1",
+          "when": {
+            "element": [
+              0,
+              1,
+              20
+            ]
+          },
+          "hint": "Index 1 is the second element.",
+          "explanation": "Element 1 is adjacent to element 0."
+        },
+        {
+          "line": 6,
+          "prompt": "Update the third element.",
+          "choices": [
+            "Write scores[2] = 30",
+            "Write scores[2] = 10"
+          ],
+          "target": "heap:0:2",
+          "when": {
+            "element": [
+              0,
+              2,
+              30
+            ]
+          },
+          "hint": "The last valid index for three elements is 2.",
+          "explanation": "All three elements are initialized: 10, 20, 30."
+        },
+        {
+          "line": 7,
+          "prompt": "Choose the matching way to free this array.",
+          "choices": [
+            "Free with delete[]",
+            "Free with delete"
+          ],
+          "target": "heap:0",
+          "when": {
+            "heapCount": 0
+          },
+          "hint": "The allocation used new[], so cleanup must use delete[].",
+          "explanation": "The entire array is freed. scores is now dangling."
+        },
+        {
+          "line": 8,
+          "prompt": "Reset the pointer after cleanup.",
+          "choices": [
+            "Set scores to nullptr",
+            "Allocate a fourth element"
+          ],
+          "target": "object:main:scores",
+          "when": {
+            "local": [
+              "main",
+              "scores",
+              0
+            ]
+          },
+          "hint": "Reset the pointer itself after freeing the allocation.",
+          "explanation": "scores is null; there are no live heap allocations."
+        },
+        {
+          "line": 9,
+          "prompt": "End main’s automatic storage.",
+          "choices": [
+            "Remove main’s frame",
+            "Keep count alive"
+          ],
+          "target": "frame:main",
+          "when": {
+            "frames": []
+          },
+          "hint": "count and scores have automatic lifetime.",
+          "explanation": "The array was freed before the function returned."
+        }
+      ],
+      "transfer": "Is scores[3] valid for this allocation?",
+      "answer": "No. Three elements have indexes 0, 1, and 2. Index 3 is outside the array."
+    },
+    {
+      "id": "lifetime",
+      "title": "What survives a return?",
+      "objective": "Keep dynamic data across a function return, then free it before losing its address.",
+      "source": "int* makeNumber() {\n  int* temporary = new int(7);\n  return temporary;\n}\n\nint main() {\n  int* kept = makeNumber();\n  delete kept;\n  kept = nullptr;\n  return 0;\n}",
+      "steps": [
+        {
+          "line": 7,
+          "prompt": "Begin the function called by main.",
+          "choices": [
+            "Push makeNumber’s frame",
+            "Remove main’s frame"
+          ],
+          "target": "stack",
+          "when": {
+            "frames": [
+              "main",
+              "makeNumber"
+            ]
+          },
+          "hint": "Calling makeNumber adds a frame while main waits.",
+          "explanation": "makeNumber now has its own workspace."
+        },
+        {
+          "line": 2,
+          "prompt": "Place the new dynamic object.",
+          "choices": [
+            "Allocate int = 7",
+            "Allocate int = 0"
+          ],
+          "target": "heap",
+          "when": {
+            "heapValue": [
+              0,
+              7
+            ]
+          },
+          "hint": "new reserves data independently of the current frame.",
+          "explanation": "The heap int can outlive makeNumber."
+        },
+        {
+          "line": 2,
+          "prompt": "Store the address in this local pointer.",
+          "choices": [
+            "Create temporary → allocated int",
+            "Create temporary = 7"
+          ],
+          "target": "frame:makeNumber",
+          "when": {
+            "pointer": [
+              "makeNumber",
+              "temporary",
+              "heap"
+            ]
+          },
+          "hint": "temporary is a local pointer; its pointee is dynamic.",
+          "explanation": "The pointer is in makeNumber’s frame, and its target is on the heap."
+        },
+        {
+          "line": 3,
+          "prompt": "Return the address to the caller.",
+          "choices": [
+            "Return address to kept",
+            "Free the int on return"
+          ],
+          "target": "frame:main",
+          "when": {
+            "pointer": [
+              "main",
+              "kept",
+              "heap"
+            ],
+            "frames": [
+              "main"
+            ]
+          },
+          "hint": "Return copies the address, then removes the called function’s frame.",
+          "explanation": "temporary disappears with makeNumber. The heap int survives, reached by kept."
+        },
+        {
+          "line": 8,
+          "prompt": "Release the surviving allocation.",
+          "choices": [
+            "Free the allocated int",
+            "Set kept to nullptr"
+          ],
+          "target": "heap:0",
+          "when": {
+            "heapCount": 0
+          },
+          "hint": "Only an explicit delete frees this dynamic object.",
+          "explanation": "kept is now dangling; the heap object’s lifetime has ended."
+        },
+        {
+          "line": 9,
+          "prompt": "Reset the caller’s pointer.",
+          "choices": [
+            "Set kept to nullptr",
+            "Reserve another int"
+          ],
+          "target": "object:main:kept",
+          "when": {
+            "local": [
+              "main",
+              "kept",
+              0
+            ]
+          },
+          "hint": "Assigning nullptr changes a pointer; it never frees an allocation.",
+          "explanation": "kept is null after correct cleanup. Try losing its address in Sandbox."
+        },
+        {
+          "line": 10,
+          "prompt": "End the remaining function frame.",
+          "choices": [
+            "Remove main’s frame",
+            "Keep main’s frame"
+          ],
+          "target": "frame:main",
+          "when": {
+            "frames": []
+          },
+          "hint": "The last frame is removed when main returns.",
+          "explanation": "No heap data remains because the allocation was explicitly freed."
+        }
+      ],
+      "transfer": "What if kept = nullptr executes before delete kept?",
+      "answer": "The original allocation remains reserved and its address is lost. delete nullptr is allowed, but it cannot free that lost allocation."
+    }
+  ]
+}
