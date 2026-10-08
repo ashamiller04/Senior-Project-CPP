@@ -48,13 +48,13 @@ function sourcePosition(sim) {
 export function snapshot(sim) {
   const frames = sim.memory.stack.frames.map(frame => {
     const refs = referenceLifetimes.get(sim)?.get(frame) || new Map();
-    return { name: frame.func.model.declaration.name,
+    return { name: frame.func.model.declaration.name, library: !!frame.func.model.context.isLibrary,
       objects: frame.localObjects.filter(object => object.isAlive).map(object => describe(object)),
       aliases: [...refs.values()].flatMap(({ entity, target }) => target.isAlive
         ? [{ name: entity.name, target: String(target.objectId), address: target.address }] : []) };
   });
   const heap = Object.values(sim.memory.heap.objectMap).map(object => describe(object));
-  const statics = Object.values(sim.memory.staticObjects).filter(object => object.isAlive).map(object => describe(object));
+  const statics = Object.values(sim.memory.staticObjects).filter(object => object.isAlive).map(object => ({ ...describe(object), library: !!object.def?.context.isLibrary }));
   const flatten = objects => objects.flatMap(object => [object, ...flatten(object.children)]);
   const roots = [...frames.flatMap(frame => flatten(frame.objects)), ...flatten(statics)];
   const all = [...roots, ...flatten(heap)];
@@ -134,7 +134,7 @@ export function advance(sim) {
 
 export function meaningfulStep(sim) {
   const before = snapshot(sim);
-  const signature = state => JSON.stringify([state.frames, state.heap, state.statics, state.line, state.output, state.events, state.atEnd]);
+  const signature = state => JSON.stringify([state.frames.filter(frame => !frame.library), state.heap, state.statics.filter(object => !object.library), state.line, state.output, state.events, state.atEnd]);
   const previous = signature(before);
   for (let i = 0; i < 400 && !sim.atEnd && !sim.isBlockingUntilCin; i++) {
     advance(sim);

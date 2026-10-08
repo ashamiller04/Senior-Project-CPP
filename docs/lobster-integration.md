@@ -17,7 +17,7 @@ Upstream source was inspected at revision `5bfb6d105a2440092295ec87597b90dd7feb6
 
 The adapter uses `SourceFile`, `Program`, `Program.isRunnable()`, `program.notes.allNotes`, `Simulation`, `stepForward()`, `memory.stack.frames`, heap `objectMap`, static objects, source references, runtime events, output, and input blocking. Deep package imports and observable events are internal APIs, so upgrades require adapter verification.
 
-Memory snapshots preserve object identity, type, simulated address/size, initialized/valid state, array members, pointers, reference aliases, frames, static storage, output, current source line, and runtime events. The UI observes values without simulating extra program reads. References are tracked through binding/unbinding events because a frame's historical lookup table can retain aliases after their block scope ends.
+Memory snapshots preserve object identity, type, simulated address/size, initialized/valid state, array members, pointers, reference aliases, frames, static storage, output, current source line, and runtime events. Frames and static objects also carry library-source provenance. The UI displays user frames and global variables while hiding library I/O internals; all objects remain in the underlying snapshot for simulation and reachability. The UI observes values without simulating extra program reads. References are tracked through binding/unbinding events because a frame's historical lookup table can retain aliases after their block scope ends.
 
 Pointer targets are resolved by object identity and address, preferring a pointed-to array element over the enclosing array at the same address. One-past pointers are not falsely connected to an unrelated allocation. Uninitialized values are shown as `?`, never as known random numeric answers. Class members and static storage are available for supported sandbox programs.
 
@@ -25,7 +25,7 @@ Pointer targets are resolved by object identity and address, preferring a pointe
 
 Play compiles each authored program, executes it until its checkpoint conditions hold, then stores those authoritative snapshots. The user must choose the correct action and target to reveal the next snapshot. This teaching sequence can split one statement into multiple moves without claiming that those moves are separate C++ statements.
 
-Sandbox Step runs until the displayed memory, source location, output, events, or end state changes, or reaches a 400-operation chunk boundary. It can expose an intermediate expression/call/return on the same source line. Run works in 200-operation chunks so Stop can be honored between chunks. Lobster-reported undefined behavior, crash, or assertion failure stops execution and exposes diagnostics.
+Sandbox Step runs until the displayed memory, source location, output, events, or end state changes, or reaches a 400-operation chunk boundary. Library-only initialization changes are excluded from the displayed-memory comparison, so Step reaches the learner’s program without pausing on I/O constructors. It can expose an intermediate expression/call/return on the same source line. Run works in 200-operation chunks so Stop can be honored between chunks. Lobster-reported undefined behavior, crash, or assertion failure stops execution and exposes diagnostics.
 
 Editing source labels the run as stale, cancels its worker, and disables Step/Run until a fresh compile. Each replacement has a generation token so obsolete replies cannot replace the current state. Input-blocked programs show an input form and resume through Lobster's input stream.
 
@@ -41,7 +41,7 @@ Editing source labels the run as stale, cancels its worker, and disables Step/Ru
 
 ## Verification
 
-`npm test` passes 20 checks covering all five compiled lessons, reference identity/scope, dangling pointers, uninitialized arrays, dynamic lifetime after return, edited programs with changed names/values/functions/branches, null versus delete, diagnostic lines, invalid access, input-driven allocation, classes/statics, oversized allocations, one-past pointer identity, bounded loops, and interaction ordering.
+`npm test` passes 23 checks covering all five compiled lessons, reference identity/scope, dangling pointers, uninitialized arrays, dynamic lifetime after return, edited programs with changed names/values/functions/branches, null versus delete, diagnostic lines, invalid access, input-driven allocation, classes/statics, oversized allocations, one-past pointer identity, bounded loops, interaction ordering, library provenance, user globals with library-like names, and skipping library-only setup.
 
 `npm run test:ui` completes every lesson through the actual interface and verifies sandbox edits, stale-source handling, compile failure, leak rendering, bounded runs, mouse/keyboard/drag placement, optional details, pointer arrows, narrow layout, and persistence. This is prototype verification; broader C++ compatibility and student testing are still future work.
 

@@ -148,6 +148,12 @@ textarea:focus-visible { outline-offset: -3px; }
 .destination:hover { outline: 2px solid #bed5fa; outline-offset: 2px; }
 .drop-hover { outline: 3px solid #f4f6f9 !important; outline-offset: 3px !important; }
 [data-region-target].drop-hover { border-radius: 3px; }
+.frame, .heap-allocation, .drop-zone { position: relative; }
+.target-outline { position: absolute; top: -4px; left: -4px; width: calc(100% + 8px); height: calc(100% + 8px); overflow: visible; pointer-events: none; z-index: 4; visibility: hidden; }
+.target-outline rect { fill: none; stroke: #d2e0f2; stroke-width: 1.5px; stroke-dasharray: 7 5; }
+.placing .target-outline { visibility: visible; }
+.placing .target-outline rect { animation: drop-target-trace 1.2s linear infinite; }
+@keyframes drop-target-trace { to { stroke-dashoffset: -24; } }
 .empty-region { min-height: 98px; border: 1px solid #556176; padding: 18px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #c4cede; font-size: 11px; }
 .empty-region strong { font-weight: 400; }
 .empty-region p { font-size: 10px; margin-top: 4px; }
@@ -312,4 +318,5 @@ dialog>.primary { margin-top: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }
+  .placing .target-outline rect { animation: none; }
 }

@@ -28,6 +28,18 @@ try {
   await page.locator('#next').click({force:true});
   assert.equal(await page.locator('.code-line.active').getAttribute('data-line'),'6');
   await page.getByRole('button',{name:'Set value: value, 5',exact:true}).click();
+  const outlines = page.locator('.target-outline rect');
+  assert.ok(await outlines.count() >= 3);
+  assert.ok(await outlines.evaluateAll(rects=>rects.every(rect=>getComputedStyle(rect).animationName==='drop-target-trace')));
+  const beforeDash = await outlines.first().evaluate(rect=>getComputedStyle(rect).strokeDashoffset);
+  await page.waitForTimeout(120);
+  assert.notEqual(await outlines.first().evaluate(rect=>getComputedStyle(rect).strokeDashoffset),beforeDash);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.ok(await outlines.evaluateAll(rects=>rects.every(rect=>getComputedStyle(rect).animationName==='none')));
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.target-outline').first().evaluate(element=>getComputedStyle(element).visibility),'hidden');
+  await page.getByRole('button',{name:'Set value: value, 5',exact:true}).click();
   await page.locator('[data-target="heap"]').click();
   assert.match(await page.locator('#feedback').textContent(),/destination/);
   assert.equal(await page.locator('#next').isDisabled(),true);
@@ -77,6 +89,8 @@ try {
       if(index===0&&i===1){
         await page.locator('#memory-title').click();
         await page.screenshot({path:'test-results/drop-targets.png',fullPage:true});
+        await page.locator('[data-choice="0"]').click();
+        await page.screenshot({path:'test-results/active-drop-targets.png',fullPage:true});
         await page.locator('[data-choice="0"]').dragTo(page.locator('.stack-region .region-title'));
       }else if(index===1&&i===1){
         await page.locator('[data-choice="0"]').dragTo(page.locator('.heap-region .region-title'));
@@ -145,6 +159,36 @@ try {
   await page.locator('#run').click();
   await page.waitForFunction(()=>document.getElementById('engine-status').textContent==='Stopped');
   assert.match(await page.locator('#run-status').textContent(),/limit/);
+  // Library support must remain executable without cluttering the memory diagram.
+  await page.locator('#edit-code').click();
+  const outputExample = '#include <iostream>\nint total = 12;\nint main() {\n  int local = 3;\n  cout << total + local << endl;\n  return 0;\n}';
+  await page.locator('#editor').fill(outputExample);
+  await page.locator('#compile').click();
+  await page.waitForFunction(()=>!document.getElementById('step').disabled);
+  for(let i=0;i<20 && !(await page.locator('#memory').textContent()).includes('local');i++) {
+    await page.locator('#step').click();
+    await page.waitForFunction(()=>!document.getElementById('compile').disabled);
+  }
+  await page.locator('.static-region summary').click();
+  assert.equal(await page.locator('.static-region .object-name').textContent(),'total');
+  assert.match(await page.locator('#memory').textContent(),/Global variables \(1\)/);
+  assert.doesNotMatch(await page.locator('#memory').textContent(),/\b(cin|cout|endl|_failbit)\b/);
+  assert.equal(await page.locator('#unknown-key').isVisible(),false);
+  await page.locator('.memory-panel').screenshot({path:'test-results/user-globals.png'});
+  await page.locator('#run').click();
+  await page.waitForFunction(()=>document.getElementById('engine-status').textContent==='Finished');
+  assert.equal((await page.locator('#output').textContent()).trim(),'15');
+  await page.locator('#edit-code').click();
+  await page.locator('#editor').fill(outputExample.replace('int total = 12;\n','').replace('total + local','local'));
+  await page.locator('#compile').click();
+  await page.waitForFunction(()=>!document.getElementById('step').disabled);
+  for(let i=0;i<20 && !(await page.locator('#memory').textContent()).includes('local');i++) {
+    await page.locator('#step').click();
+    await page.waitForFunction(()=>!document.getElementById('compile').disabled);
+  }
+  assert.equal(await page.locator('.static-region').count(),0);
+  assert.doesNotMatch(await page.locator('#memory').textContent(),/\b(cin|cout|endl|_failbit)\b/);
+  await page.screenshot({path:'test-results/clean-io-sandbox.png',fullPage:true});
   await page.locator('#guided-tab').click();
   await page.locator('[data-choice="0"]').waitFor();
   await page.setViewportSize({width:390,height:844});
@@ -154,5 +198,5 @@ try {
   await page.getByRole('button',{name:'Set value: value, 5',exact:true}).waitFor();
   assert.match(await page.locator('#saved-progress').textContent(),/5 of 5/);
   assert.deepEqual(errors,[]);
-  console.log('Browser checks passed: all five objectives, full source/highlight, plain pieces without action symbols, large drop zones, full-region/header drops, consistent mobile grid, renamed lifetime pointers, wrong value/target, help, click/keyboard/drag, editable sandbox, stale source, compile failure, leaks, bounded loops, mobile layout, saved progress.');
+  console.log('Browser checks passed: all five objectives, full source/highlight, plain pieces without action symbols, animated drop targets, reduced motion, deselection, large drop zones, full-region/header drops, consistent mobile grid, renamed lifetime pointers, wrong value/target, help, click/keyboard/drag, editable sandbox, stale source, compile failure, leaks, bounded loops, library storage hidden with user globals preserved, output, mobile layout, saved progress.');
 } finally {await browser.close();}

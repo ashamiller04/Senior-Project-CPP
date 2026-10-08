@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { compile, snapshot, advance, prepareLesson, matches, LIMITS } from '../src/engine.js';
+import { compile, snapshot, advance, prepareLesson, matches, LIMITS, meaningfulStep } from '../src/engine.js';
 import { validateMove } from '../src/interaction.js';
 const lessons = JSON.parse(readFileSync(new URL('../content/puzzles.json', import.meta.url))).lessons;
 function run(source, until = state => state.atEnd) {
@@ -87,6 +87,25 @@ test('Class members and static storage can be displayed without calling unsuppor
   const { state } = run('struct Pair {int left; int right;}; int global=5; int main(){Pair p; p.left=2; p.right=3; return 0;}', state => state.frames[0]?.objects[0]?.children[1]?.value === 3);
   assert.deepEqual(state.frames[0].objects[0].children.map(object => object.value), [2,3]);
   assert.equal(state.statics.find(object => object.name === 'global').value, 5);
+});
+test('Library static objects have provenance separate from user globals', () => {
+  const { state } = run('#include <iostream>\nint total=12; int main(){int local=3; return 0;}', state => state.frames[0]?.objects[0]?.value === 3);
+  assert.deepEqual(state.statics.filter(object => object.library).map(object => object.name).sort(), ['cin', 'cout', 'endl']);
+  const user = state.statics.filter(object => !object.library);
+  assert.deepEqual(user.map(object => object.name), ['total']);
+  assert.equal(user[0].value, 12);
+});
+test('User globals named like library helpers are not classified as library objects', () => {
+  const { state } = run('int cout=9; int endl=4; int main(){int local=1; return 0;}', state => state.frames[0]?.objects[0]?.value === 1);
+  assert.equal(state.statics.length, 2);
+  assert.ok(state.statics.every(object => object.library === false));
+});
+test('Sandbox Step skips library-only setup but preserves the actual runtime objects', () => {
+  const result = compile('#include <iostream>\nint main(){int local=3; cout << local; return 0;}');
+  assert.equal(result.runnable, true);
+  const state = meaningfulStep(result.sim);
+  assert.equal(state.frames[0]?.name, 'main');
+  assert.equal(state.statics.filter(object => object.library).length, 3);
 });
 test('Large dynamic allocation is rejected before creating array elements', () => {
   assert.throws(() => run('int main(){int* p=new int[100000000];}'), /Allocation is too large/);
