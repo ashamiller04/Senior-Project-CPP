@@ -1,4 +1,5 @@
 import catalog from '../content/puzzles.json';
+import { describePiece, pieceName } from './pieces.js';
 import { validateMove } from './interaction.js';
 
 const lessons = catalog.lessons;
@@ -77,6 +78,22 @@ function renderSelect() {
 
 function codeHTML(source, activeLine) {
   return source.split('\n').map((line, index) => `<div class="code-line${index + 1 === activeLine ? ' active' : ''}" data-line="${index + 1}"${index + 1 === activeLine ? ' aria-current="step"' : ''}><span class="line-number">${index + 1}</span><code>${escape(line || ' ')}</code>${index + 1 === activeLine ? '<span class="line-marker" aria-hidden="true">▶</span>' : ''}</div>`).join('');
+}
+function pieceVisual(piece) {
+  if (piece.visual === 'value') return `<span class="piece-diagram" aria-hidden="true"><span class="piece-number">${escape(piece.payload)}</span></span>`;
+  if (piece.visual === 'pointer' || piece.visual === 'alias') return `<span class="piece-diagram piece-link" aria-hidden="true"><span class="mini-slot">${piece.visual === 'alias' ? '≡' : '•'}</span><span>${piece.visual === 'alias' ? '=' : '→'}</span><span class="piece-target">${escape(piece.payload)}</span></span>`;
+  const cross = '<path d="m27 6 26 28M53 6 27 34"/>';
+  const frame = '<rect x="17" y="3" width="46" height="34"/><rect x="23" y="11" width="12" height="16"/><rect x="42" y="11" width="12" height="16"/>';
+  const shapes = {
+    'remove-value': `<rect x="27" y="6" width="26" height="28"/>${cross}`,
+    'remove-array': `<path d="M7 6h66v28H7zM29 6v28M51 6v28M11 3l58 34M69 3 11 37"/>`,
+    'remove-frame': `${frame}<path d="m13 1 54 38M67 1 13 39"/>`,
+    frame,
+    'add-frame': `${frame}<path d="M70 13v14M63 20h14"/>`,
+    null: '<rect x="5" y="8" width="24" height="24"/><path d="M29 20h23m-5-5 5 5-5 5"/><circle cx="65" cy="20" r="10"/><path d="m58 27 14-14"/>',
+    array: '<path d="M7 6h66v28H7zM29 6v28M51 6v28"/>'
+  };
+  return `<span class="piece-diagram" aria-hidden="true"><svg viewBox="0 0 80 40">${shapes[piece.visual] || frame}</svg>${piece.visual === 'array' ? `<span class="piece-count">${escape(piece.payload)} elements</span>` : ''}</span>`;
 }
 function destination(target, text) {
   if (!ready || solved || lessonComplete) return '';
@@ -157,11 +174,9 @@ function render() {
     $('instruction').textContent = ready ? currentStep().prompt : 'Preparing your lesson…';
     $('choices').innerHTML = ready ? choiceOrder.map(index => {
       const label = currentStep().choices[index];
-      const match = label.match(/^(.*?)\s*=\s*(\d+)$/) || label.match(/^(new int)\((\d+)\)$/) || label.match(/^(int)\[(\d+)\]$/);
-      const action = label.startsWith('delete[] ') ? 'Free an array' : label.startsWith('delete ') ? 'Free one value' : label.endsWith('= nullptr') ? 'Point to nothing' : null;
-      const subject = action ? label.startsWith('delete') ? `through ${label.split(' ').at(-1)}` : label.split(' =')[0] : '';
-      const content = match ? `<span class="piece-label">${escape(match[1])}${label.includes('[') && !label.startsWith('[') ? '[]' : ''}</span><span class="piece-value">${escape(match[2])}</span>` : action ? `<span class="piece-action">${action}</span><span class="piece-subject">${escape(subject)}</span>` : `<span class="piece-action">${escape(label)}</span>`;
-      return `<button class="choice ${match ? 'value-piece' : 'operation-piece'}${chosen === index ? ' selected' : ''}" data-choice="${index}" draggable="${!solved}" aria-label="${escape(action ? `${action}: ${subject}` : label)}" aria-pressed="${chosen === index}"${solved ? ' disabled' : ''}><span class="drag-grip" aria-hidden="true">⠿</span>${content}</button>`;
+      const piece = describePiece(label);
+      const content = `<span class="piece-title">${escape(piece.title)}</span><span class="piece-subject">${piece.subjectType ? `<span>${escape(piece.subjectType)}</span>` : ''}<code>${escape(piece.subject)}</code></span>${pieceVisual(piece)}`;
+      return `<button class="choice${chosen === index ? ' selected' : ''}" data-choice="${index}" draggable="${!solved}" aria-label="${escape(pieceName(piece))}" aria-pressed="${chosen === index}"${solved ? ' disabled' : ''}><span class="drag-grip" aria-hidden="true">⠿</span>${content}</button>`;
     }).join('') : '';
     $('feedback').textContent = feedback; $('feedback').className = `feedback ${feedbackKind}`;
     $('hint').disabled = !ready || solved;
@@ -213,7 +228,7 @@ function selectChoice(index) {
   // Preserve the focused card while updating selection styling.
   document.querySelectorAll('[data-choice]').forEach(button => { button.classList.toggle('selected', Number(button.dataset.choice) === chosen); button.setAttribute('aria-pressed', Number(button.dataset.choice) === chosen); });
   $('interaction-help').textContent = chosen === null ? 'Drag onto the box or value it changes' : 'Choose the box or value it changes';
-  announce(chosen === null ? 'Selection canceled.' : `Selected ${currentStep().choices[chosen]}. Choose its destination.`);
+  announce(chosen === null ? 'Selection canceled.' : `Selected ${pieceName(describePiece(currentStep().choices[chosen]))}. Choose its destination.`);
 }
 function place(target) {
   const result = validateMove({ mode, ready, solved, choice: chosen, target, step: currentStep() });

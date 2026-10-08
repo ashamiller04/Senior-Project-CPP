@@ -566,26 +566,26 @@
       "id": "lifetime",
       "title": "What survives a return?",
       "objective": "Keep dynamic data across a function return, then free it before losing its address.",
-      "source": "int* makeNumber() {\n  int* temporary = new int(7);\n  return temporary;\n}\n\nint main() {\n  int* kept = makeNumber();\n  delete kept;\n  kept = nullptr;\n  return 0;\n}",
+      "source": "int* createNumber() {\n  int* localPtr = new int(7);\n  return localPtr;\n}\n\nint main() {\n  int* numberPtr = createNumber();\n  delete numberPtr;\n  numberPtr = nullptr;\n  return 0;\n}",
       "steps": [
         {
           "line": 7,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "Start makeNumber()",
+            "Start createNumber()",
             "Remove main() from stack",
             "Start main()",
-            "delete kept"
+            "delete numberPtr"
           ],
           "target": "stack",
           "when": {
             "frames": [
               "main",
-              "makeNumber"
+              "createNumber"
             ]
           },
-          "hint": "Calling makeNumber() creates a new stack box while main() waits.",
-          "explanation": "The makeNumber() stack box is added above main()."
+          "hint": "Calling createNumber() creates a new stack box while main() waits.",
+          "explanation": "The createNumber() stack box is added above main()."
         },
         {
           "line": 2,
@@ -604,69 +604,69 @@
             ]
           },
           "hint": "new reserves data independently of the current frame.",
-          "explanation": "The heap int can outlive makeNumber."
+          "explanation": "The heap int can outlive createNumber."
         },
         {
           "line": 2,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "temporary → heap value",
-            "temporary = 7",
-            "temporary → nullptr",
-            "kept → heap value"
+            "localPtr → heap value",
+            "localPtr = 7",
+            "localPtr → nullptr",
+            "numberPtr → heap value"
           ],
-          "target": "frame:makeNumber",
+          "target": "frame:createNumber",
           "when": {
             "pointer": [
-              "makeNumber",
-              "temporary",
+              "createNumber",
+              "localPtr",
               "heap"
             ]
           },
-          "hint": "temporary is a local pointer; its pointee is dynamic.",
-          "explanation": "The pointer is in makeNumber’s frame, and its target is on the heap."
+          "hint": "localPtr is a local pointer; its pointee is dynamic.",
+          "explanation": "The pointer is in createNumber’s frame, and its target is on the heap."
         },
         {
           "line": 3,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "kept → heap value",
-            "delete temporary",
-            "kept = 7",
-            "Keep makeNumber() on stack"
+            "numberPtr → heap value",
+            "delete localPtr",
+            "numberPtr = 7",
+            "Keep createNumber() on stack"
           ],
           "target": "frame:main",
           "when": {
             "pointer": [
               "main",
-              "kept",
+              "numberPtr",
               "heap"
             ],
             "frames": [
               "main"
             ]
           },
-          "hint": "Return copies the heap address into kept in main(). The makeNumber() stack box disappears, but its heap integer stays.",
-          "explanation": "makeNumber() has returned. Its stack box is gone, but kept in main() still points to the heap integer."
+          "hint": "Return copies the heap address into numberPtr in main(). The createNumber() stack box disappears, but its heap integer stays.",
+          "explanation": "createNumber() has returned. Its stack box is gone, but numberPtr in main() still points to the heap integer."
         },
         {
           "line": 8,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "delete kept",
-            "delete[] kept",
-            "kept = nullptr",
+            "delete numberPtr",
+            "delete[] numberPtr",
+            "numberPtr = nullptr",
             "Remove main() from stack"
           ],
           "target": "heap:0",
           "when": {
             "heapCount": 0
           },
-          "hint": "delete kept frees the heap integer that kept points to. Drag that action onto the heap box.",
-          "explanation": "The heap integer is freed. The pointer kept remains on the stack with its old address; this is called a dangling pointer.",
+          "hint": "delete numberPtr frees the heap integer that numberPtr points to. Drag that action onto the heap box.",
+          "explanation": "The heap integer is freed. The pointer numberPtr remains on the stack with its old address; this is called a dangling pointer.",
           "errors": {
             "1": "This action frees an array. Check whether the object is a single value or an array.",
-            "2": "kept = nullptr changes the pointer to point to nothing. It does not free the heap integer.",
+            "2": "numberPtr = nullptr changes the pointer to point to nothing. It does not free the heap integer.",
             "3": "The highlighted line does not finish main(). Its stack box is still needed."
           }
         },
@@ -674,21 +674,21 @@
           "line": 9,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "kept = nullptr",
-            "*kept = 0",
+            "numberPtr = nullptr",
+            "*numberPtr = 0",
             "new int(7)",
-            "delete[] kept"
+            "delete[] numberPtr"
           ],
-          "target": "object:main:kept",
+          "target": "object:main:numberPtr",
           "when": {
             "local": [
               "main",
-              "kept",
+              "numberPtr",
               0
             ]
           },
-          "hint": "Drop kept = nullptr onto the kept pointer in the stack box. This changes the pointer, not a heap value.",
-          "explanation": "kept now points to nothing. The earlier delete freed the heap memory."
+          "hint": "Drop numberPtr = nullptr onto the numberPtr pointer in the stack box. This changes the pointer, not a heap value.",
+          "explanation": "numberPtr now points to nothing. The earlier delete freed the heap memory."
         },
         {
           "line": 10,
@@ -696,8 +696,8 @@
           "choices": [
             "Remove main() from stack",
             "Keep main() on stack",
-            "delete kept",
-            "delete temporary"
+            "delete numberPtr",
+            "delete localPtr"
           ],
           "target": "frame:main",
           "when": {
@@ -707,7 +707,7 @@
           "explanation": "main() has returned, so its stack box and local variables are removed."
         }
       ],
-      "transfer": "What if kept = nullptr executes before delete kept?",
+      "transfer": "What if numberPtr = nullptr executes before delete numberPtr?",
       "answer": "The original allocation remains reserved and its address is lost. delete nullptr is allowed, but it cannot free that lost allocation."
     }
   ]
