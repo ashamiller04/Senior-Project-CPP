@@ -20,9 +20,6 @@
       <div class="rail-bottom">
         <span id="saved-progress"></span>
         <button class="quiet" id="about">About the model</button>
-        <div class="gator-signature" aria-label="Florida Gators inspired student artwork">
-          <svg viewBox="0 0 48 28" aria-hidden="true"><path d="M4 19 9 11l8-1 5-6 8 3 3 6 12 2-2 7H12z" fill="#22884c" stroke="#9bddb3" stroke-width="1.5"/><path d="m12 19 30-1-2 5H16z" fill="#fff"/><path d="m20 18 3 4 3-4 3 4 3-4" fill="none" stroke="#22884c" stroke-width="1.5"/><circle cx="27" cy="10" r="2" fill="#fff"/><circle cx="27" cy="10" r="1" fill="#101722"/></svg><span>Orange &amp; blue</span>
-        </div>
       </div>
     </aside>
     <main class="lab">
@@ -51,13 +48,14 @@
         </aside>
         <div class="workbench">
           <section class="memory-panel" aria-labelledby="memory-title">
-            <div class="stage-header"><h2 id="memory-title">Memory</h2><div class="stage-options"><span class="state-tag" id="engine-status">Loading</span><button class="quiet" id="toggle-addresses" aria-pressed="false">Show addresses</button></div></div>
+            <div class="stage-header"><h2 id="memory-title">Memory</h2><div class="stage-options"><span class="state-tag" id="engine-status">Loading</span><button class="quiet" id="toggle-addresses" aria-pressed="true">Hide locations</button></div></div>
             <div class="memory-canvas" id="memory-canvas"><div class="memory-regions" id="memory"></div><svg id="connections" aria-hidden="true"></svg></div>
             <div class="stage-caption"><span><i class="stack-dot"></i> Locals end on return</span><span><i class="heap-dot"></i> Heap stays until freed</span><span id="unknown-key" hidden>? Uninitialized</span></div>
+            <section id="object-inspector" class="object-inspector" hidden aria-label="Memory object details"></section>
           </section>
           <section class="move" id="move" aria-label="Drag-and-drop exercise">
             <div class="move-heading"><h2 id="instruction">Loading…</h2><button class="quiet" id="hint">Hint</button></div>
-            <div class="tray-header"><span>Pieces</span><span id="interaction-help">Drag a piece into memory.</span></div>
+            <div class="tray-header"><span>Pieces</span><span id="interaction-help">Drag a piece into memory.</span><button class="quiet" id="cancel-choice" hidden>Cancel selection</button></div>
             <div class="choices" id="choices" role="group" aria-label="Memory pieces to drag"></div>
             <p class="hint-text" id="hint-text" hidden></p>
             <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
@@ -82,12 +80,13 @@
     <div class="dialog-header"><h2 id="help-title">How to use</h2><button class="quiet close" data-close aria-label="Close instructions">×</button></div>
     <ol class="help-steps">
       <li><strong>Read the highlighted line.</strong><p>The full program stays visible. Only the highlighted step can be completed.</p></li>
-      <li><strong>Drag a piece into memory.</strong><p>Choose the correct value or action, then drop it on the function’s stack box, heap box, or value it changes. Other pieces contain common mistakes for this step.</p></li>
+      <li><strong>Match a piece with a destination.</strong><p>Drag a piece onto the box or value it changes, or select them in either order: piece then destination, or destination then piece. A solid outline marks your selection. Click it again, press Escape, or use Cancel selection to clear it. Other pieces contain common mistakes for this step.</p></li>
       <li><strong>Check the result and continue.</strong><p>Correct placement updates memory. Incorrect placement leaves it unchanged. Use Hint if needed.</p></li>
     </ol>
     <p>A function’s box on the stack is called a <strong>stack frame</strong>. It holds that function’s local variables and is removed when the function returns.</p>
-    <p>For touch or keyboard, select a piece, then click or press Enter on a destination. Escape clears the selection.</p>
-    <p>In Sandbox, edit the code and compile it. Step or Run updates the same memory view using Lobster execution.</p>
+    <p>In Exercises, selecting a value also shows its location, stored value, and pointer connections. Choosing a piece then places it at that destination. In Sandbox, clicking a value only inspects it.</p>
+    <p>Locations are shown by default. A pointer's stored address remains visible even if you hide object locations. Joined array cells occupy consecutive addresses. Click an element for its byte range.</p>
+    <p>In Sandbox, edit the code and compile it. Try the Pointer copy example to inspect two pointers storing the same address, then step through the shared write and deletion.</p>
     <button class="primary" data-close>Close</button>
   </dialog>
   <dialog id="about-dialog" aria-labelledby="about-title">
@@ -96,7 +95,6 @@
     <p>Stack frames show call order, not physical memory growth direction. Heap blocks represent independent allocations. Elements in one array are contiguous; separate blocks do not imply adjacent addresses.</p>
     <p>References are aliases, not copied objects. Freed allocations disappear; their pointers can remain dangling. Addresses and sizes are simulated.</p>
     <p>Lobster supports a subset of C++. Limits: 12,000 source characters, 20,000 execution operations, 32 frames, 256 array elements, and 32 KiB of live heap. Arrays display their first 64 elements. Engine requests also have a timeout.</p>
-    <p>UF colors and an original alligator illustration identify this student project.</p>
     <p>Engine: <a href="https://github.com/jamesjuett/lobster" target="_blank" rel="noopener">Lobster by James Juett</a>.</p><button class="primary" data-close>Close</button>
   </dialog>
   <div class="sr-only" id="announcement" role="status" aria-live="polite"></div>

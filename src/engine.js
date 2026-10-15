@@ -13,7 +13,7 @@ function describe(object, name = object.name || 'allocated object', depth = 0) {
     size: object.size, alive: object.isAlive, kind: 'object', children: [] };
   if (depth > 4) { item.truncated = true; return item; }
   if (object.type.isAtomicType()) {
-    // getValue(false) observes memory without triggering a program read.
+    // Observe the engine value without advancing execution or adding a C++ read.
     const value = object.getValue();
     item.initialized = value._isValid;
     item.valid = value.isValid;

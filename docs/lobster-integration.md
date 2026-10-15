@@ -2,9 +2,7 @@
 
 ## Engine and version
 
-The application uses [James Juett's Lobster](https://github.com/jamesjuett/lobster), the educational C++ compiler/simulator, through the pinned npm dependency `lobster-vis@1.0.34`. This is the actual parser, compiler, and runtime, used for both Play checkpoints and edited Sandbox programs. There is no regex-based execution imitation or embedded public-site iframe.
-
-Upstream source was inspected at revision `5bfb6d105a2440092295ec87597b90dd7feb69f1` (source package version 1.0.33). Installed distribution paths were verified separately for the pinned 1.0.34 npm release. The adapter imports the engine modules directly rather than Lobster's legacy frontend.
+The application uses [James Juett's Lobster](https://github.com/jamesjuett/lobster) through the pinned npm dependency `lobster-vis@1.0.34`. Its parser, compiler, and runtime power both guided checkpoints and edited Sandbox programs. The adapter imports engine modules directly rather than using Lobster's frontend.
 
 ## Adapter structure
 
@@ -23,11 +21,25 @@ Pointer targets are resolved by object identity and address, preferring a pointe
 
 ## Guided checkpoints and Sandbox stepping
 
-Play compiles each authored program, executes it until its checkpoint conditions hold, then stores those authoritative snapshots. The user must choose the correct action and target to reveal the next snapshot. This teaching sequence can split one statement into multiple moves without claiming that those moves are separate C++ statements.
+Guided exercises compile each authored program, execute it until its checkpoint conditions hold, then store the resulting snapshots. The student must choose the correct action and target to reveal the next snapshot. This teaching sequence can split one statement into multiple moves without claiming that those moves are separate C++ statements.
 
 Sandbox Step runs until the displayed memory, source location, output, events, or end state changes, or reaches a 400-operation chunk boundary. Library-only initialization changes are excluded from the displayed-memory comparison, so Step reaches the learner’s program without pausing on I/O constructors. It can expose an intermediate expression/call/return on the same source line. Run works in 200-operation chunks so Stop can be honored between chunks. Lobster-reported undefined behavior, crash, or assertion failure stops execution and exposes diagnostics.
 
 Editing source labels the run as stale, cancels its worker, and disables Step/Run until a fresh compile. Each replacement has a generation token so obsolete replies cannot replace the current state. Input-blocked programs show an input form and resume through Lobster's input stream.
+
+## Worker messages and snapshots
+
+Requests use `{ id, command, ...payload }`. Success replies use `{ id, result }`; errors use `{ id, error, state }`, where `state` is the last available snapshot or `null`. The UI correlates replies by ID, terminates replaced/timed-out workers, and rejects their pending requests.
+
+| Command | Payload | Result |
+| --- | --- | --- |
+| `lesson` | `lesson` definition | `{ initial, checkpoints }` |
+| `compile` | `source` string | `{ runnable, notes, state }` |
+| `step` | none | `{ state }` after a meaningful step |
+| `run` | none | `{ state }` after a bounded execution chunk |
+| `input` | `text` string | `{ state }` after supplying stdin |
+
+Snapshots contain `frames`, `heap`, `statics`, `line`, `steps`, `atEnd`, `blocked`, `output`, `events`, and `unreachable`. Frames contain their `name`, library provenance, local `objects`, and reference `aliases`. Objects have string `id`, `name`, `type`, simulated `address`/`size`, `alive`, `kind`, and recursive `children`. Atomic values also carry `initialized`, `valid`, `value`, and `display`; pointers can include target identity/name and one-past state. Arrays carry `count` and labeled truncation. IDs are meaningful within a simulation; different compiler instances may assign different IDs to equivalent programs.
 
 ## Portable export
 
@@ -45,10 +57,14 @@ Editing source labels the run as stale, cancels its worker, and disables Step/Ru
 
 ## Verification
 
-`npm test` passes 23 checks covering all five compiled lessons, reference identity/scope, dangling pointers, uninitialized arrays, dynamic lifetime after return, edited programs with changed names/values/functions/branches, null versus delete, diagnostic lines, invalid access, input-driven allocation, classes/statics, oversized allocations, one-past pointer identity, bounded loops, interaction ordering, library provenance, user globals with library-like names, and skipping library-only setup.
+`npm test` covers compiled lesson checkpoints, reference lifetime, dangling/null/one-past pointers, uninitialized arrays, edited programs, diagnostics, I/O, classes/statics, execution limits, library provenance, placement guards, presentation helpers, and connection geometry.
 
 `npm run test:ui` completes every lesson through the actual interface and verifies sandbox edits, stale-source handling, compile failure, leak rendering, bounded runs, mouse/keyboard/drag placement, optional details, pointer arrows, narrow layout, and persistence. This is prototype verification; broader C++ compatibility and student testing are still future work.
 
 ## Attribution
 
 `lobster-vis` declares MIT in its package metadata and credits James Juett. Bundled transitive dependency notices and license files are retained with the distribution; see `THIRD_PARTY.md`.
+
+## Presentation boundary
+
+`src/memory-view.js` derives locations, ranges, and pointer relationships from snapshots without executing program reads. Geometry in `src/connection-layout.js` consumes measured rectangles, not C++ state. See the [frontend guide](frontend.md) for rendering, selection, connection routing, and lesson-extension rules.
