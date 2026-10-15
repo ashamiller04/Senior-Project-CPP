@@ -1,0 +1,106 @@
+export interface Game {
+  id: string;
+  title: string;
+  description: string;
+  status: "active" | "planned";
+  grader_key: string | null;
+  sort_order: number;
+}
+
+export interface PublicLevel {
+  id: string;
+  version: number;
+  game_id: string;
+  title: string;
+  sort_order: number;
+  public_config: Record<string, unknown>;
+}
+
+export interface GradingLevel extends PublicLevel {
+  revision: string;
+  grader_key: string;
+  solution: unknown;
+}
+
+export interface Submission {
+  submissionId: string;
+  gameId: string;
+  levelId: string;
+  levelVersion: number;
+  answer: Record<string, unknown>;
+}
+
+export type CellStatus = "correct" | "misplaced" | "wrong_type" | "missing";
+export interface CellFeedback {
+  slotId: string;
+  status: CellStatus;
+  message: string;
+}
+
+export interface MemoryFeedback extends Record<string, unknown> {
+  kind: "memory-map";
+  correctCount: number;
+  totalCount: number;
+  cells: CellFeedback[];
+}
+
+export interface Grade<TFeedback extends Record<string, unknown> = Record<string, unknown>> {
+  correct: boolean;
+  score: number;
+  feedback: TFeedback;
+}
+
+export interface Progress {
+  level_id: string;
+  level_version: number;
+  game_id: string;
+  completed: boolean;
+  best_score: number;
+  last_score: number;
+  attempt_count: number;
+  first_completed_at: string | null;
+  updated_at: string;
+}
+
+export interface StoredAttempt {
+  id: string;
+  submission_id: string;
+  game_id: string;
+  level_id: string;
+  level_version: number;
+  request_hash: string;
+  result: Grade;
+  created_at: string;
+}
+
+export interface RecordAttempt {
+  userId: string;
+  submission: Submission;
+  requestHash: string;
+  revision: string;
+  result: Grade;
+}
+
+export interface RecordedAttempt {
+  attempt: StoredAttempt;
+  progress: Progress;
+  replayed: boolean;
+}
+
+// Each grader validates its own config, solution, and answer schemas.
+export interface GameGrader {
+  readonly key: string;
+  grade(config: unknown, solution: unknown, answer: unknown): Grade;
+}
+
+export interface BackendStore {
+  listGames(): Promise<Game[]>;
+  getGame(id: string): Promise<Game | null>;
+  listLevels(gameId: string): Promise<PublicLevel[]>;
+  getLevel(id: string, version?: number): Promise<PublicLevel | null>;
+  authenticate(token: string): Promise<{ id: string } | null>;
+  findAttempt(userId: string, submissionId: string, token: string): Promise<StoredAttempt | null>;
+  getProgress(userId: string, token: string, gameId?: string): Promise<Progress[]>;
+  getGradingLevel(id: string, version: number): Promise<GradingLevel | null>;
+  recordAttempt(input: RecordAttempt): Promise<RecordedAttempt>;
+}

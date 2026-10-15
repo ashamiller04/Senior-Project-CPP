@@ -68,3 +68,14 @@ The browser suite uses an installed Google Chrome through Playwright. It exercis
 The requested remote `https://github.com/ashamiller04/Senior-Project-CPP` was empty when cloned. The supplied original HTML was preserved in local `main` at `a19093c`; the implementation is on `FMuss/guided-memory-ui`, based on that baseline.
 
 Lobster by James Juett powers both lesson checkpoints and Sandbox execution. See [third-party notices](THIRD_PARTY.md).
+
+## Backend
+
+The Supabase backend lives in [`backend/`](backend/README.md), with a separate lockfile and test suite. To check it from the repository root:
+
+```sh
+npm --prefix backend ci
+npm --prefix backend run check
+```
+
+The frontend does not yet call the backend. See [the API contract](backend/API.md) and [backend setup](backend/README.md).
