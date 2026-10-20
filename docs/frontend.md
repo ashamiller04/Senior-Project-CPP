@@ -36,7 +36,7 @@ When changing memory markup, keep the measured text/value selectors in `drawConn
 
 ## Proximity cues
 
-`refreshProximity()` measures distance from the pointer to each visible destination rectangle, including from outside it. The activation radius is 80px. `limitNestedCues()` groups inner destinations by their closest enclosing cue, retaining one closest child per frame/allocation. A selected child occupies that group even when the cursor approaches a sibling. Outer cues remain independent.
+`refreshProximity()` measures distance from the pointer to each visible destination rectangle, including from outside it. The activation radius is 40px. `limitNestedCues()` groups inner destinations by their closest enclosing cue, retaining one closest child per frame/allocation. A selected child occupies that group even when the cursor approaches a sibling. Outer cues remain independent.
 
 Only changed cue memberships update classes. Selection and proximity styles do not resize destinations during a drag. The selected box's own SVG sweep is disabled; other nearby boxes retain their cues. Keyboard focus uses the same grouping rule, and CSS handles reduced motion.
 

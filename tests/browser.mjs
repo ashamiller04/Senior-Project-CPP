@@ -113,7 +113,7 @@ try {
   await page.locator('#next').click({force:true});
   assert.equal(await page.locator('.code-line.active').getAttribute('data-line'),'6');
   await page.getByRole('button',{name:'Set value: value, 5',exact:true}).click();
-  assert.match(await page.locator('#interaction-help').textContent(),/near a box or value/);
+  assert.match(await page.locator('#interaction-help').textContent(),/tap or drop it where it goes/);
   const outlines = page.locator('.target-base');
   assert.ok(await outlines.count() >= 3);
   assert.ok(await outlines.evaluateAll(rects=>rects.every(rect=>getComputedStyle(rect).animationName==='none')));
@@ -145,7 +145,8 @@ try {
   assert.equal(await page.locator('.placing').count(),0);
   assert.ok(await page.locator('.target-wave, .target-sweep').count()>0);
   assert.equal(await page.locator('.target-base').first().evaluate(element=>getComputedStyle(element).visibility),'visible');
-  assert.ok(await page.locator('.drop-cue').evaluateAll(targets=>targets.every(target=>getComputedStyle(target).borderTopColor==='rgba(0, 0, 0, 0)')));
+  assert.ok(await page.locator('.drop-zone.drop-cue').evaluateAll(targets=>targets.every(target=>getComputedStyle(target).borderTopColor==='rgba(0, 0, 0, 0)')),'Empty slots draw their dashed border in SVG');
+  assert.ok(await page.locator('.frame.drop-cue').evaluateAll(targets=>targets.every(target=>getComputedStyle(target).borderTopColor!=='rgba(0, 0, 0, 0)')),'Existing objects keep a solid border at rest');
   await page.getByRole('button',{name:'Set value: value, 5',exact:true}).click();
   await page.locator('[data-target="heap"]').click();
   assert.match(await page.locator('#feedback').textContent(),/destination/);
@@ -166,8 +167,8 @@ try {
       assert.equal(await page.locator('.code-line.active').getAttribute('data-line'),String(step.line));
       assert.equal(await page.locator('[data-choice]').count(),4);
       assert.equal(await page.locator('[data-choice] svg').count(),0);
-      for(const target of ['stack','heap']) assert.ok(await page.locator(`[data-target="${target}"]`).evaluate(element=>element.getBoundingClientRect().height>=90));
-      assert.equal(await page.locator('#instruction').textContent(),'Update memory for the highlighted line.');
+      for(const target of ['stack','heap']) assert.ok(await page.locator(`[data-target="${target}"]`).evaluate(element=>element.getBoundingClientRect().height>=40));
+      assert.ok((await page.locator('#instruction').textContent()).startsWith(`Line ${step.line}${lessons[index].source.split('\n')[step.line-1].trim()}`),'Instruction names the highlighted line');
       assert.equal(await page.locator('[data-target="stack"]').count(),1);
       assert.equal(await page.locator('[data-target="heap"]').count(),1);
       if(index===4&&i===4){
@@ -255,7 +256,7 @@ try {
         const nearValue = await page.locator('[data-target="object:main:x"]').boundingBox();
         const mainFrame = await page.locator('.frame').first().boundingBox();
         const upperBox = await page.locator('[data-target="stack"]').boundingBox();
-        const approachX = nearValue.x-64, approachY = nearValue.y+nearValue.height/2;
+        const approachX = nearValue.x-30, approachY = nearValue.y+nearValue.height/2;
         assert.ok(approachX<mainFrame.x,'Test point must be outside both the frame and value');
         await page.mouse.move(approachX,approachY);
         assert.equal(await page.locator('[data-target="object:main:x"].cue-near').count(),1);

@@ -139,9 +139,12 @@ textarea:focus-visible { outline-offset: -3px; }
 .heap-region>.drop-zone span { color: #dfc8ab; }
 .frame>.variable-zone { min-height: 60px; margin-top: 12px; border-width: 1px; }
 .frame>.variable-zone strong { font-size: 11px; }
-.frame[data-drop-target], .heap-allocation[data-drop-target] { border-style: dashed; border-width: 2px; }
 .object[data-drop-target] { cursor: pointer; }
-.drop-cue { position: relative; border-color: transparent !important; --cue-color: #94abc8; }
+.drop-cue { position: relative; --cue-color: #94abc8; }
+/* Empty New … slots draw their dashed border in SVG; real objects keep a solid border until placement begins. */
+.drop-zone.drop-cue, #memory.placing :is(.frame, .heap-allocation, .value-cell).drop-cue { border-color: transparent; }
+#memory:not(.placing) :is(.frame, .heap-allocation, .value-cell).drop-cue:not(.cue-near)>.target-outline>.target-base { visibility: hidden; }
+:is(.frame, .heap-allocation, .value-cell).drop-cue>.target-outline>:is(.target-base, .target-wave) { stroke-dasharray: none; }
 .heap-allocation.drop-cue, .heap-region>.drop-cue { --cue-color: #c3a67e; }
 .value-cell.drop-cue { --cue-color: #59789e; }
 .pointer-value.drop-cue { --cue-color: #a1bedf; }
@@ -388,4 +391,108 @@ dialog>.primary { margin-top: 10px; }
   .allocation-heading, .allocation-heading small { font-size: 12px; }
   .stage-header { align-items: flex-start; }
   .object-inspector { padding: 14px 12px; }
+}
+
+/* Code and the move panel share the left column; memory fills the height beside them. */
+.left-column { display: grid; gap: 12px; min-width: 0; align-content: start; }
+.left-column .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.move { padding: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 3px; }
+.move-heading { margin: 0; padding: 9px 14px; background: #262e3c; border-bottom: 1px solid var(--border); border-left: 3px solid #fbc091; align-items: center; }
+.move-heading h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 16px; font-weight: 600; }
+.prompt-line { font-size: 13px; color: #fbc091; font-weight: 600; }
+.prompt-code { font-size: 16px; background: #344d70; color: white; padding: 3px 9px; border-radius: 2px; }
+.prompt-part { color: #fbc091; font-size: 12px; }
+.tray-header { margin: 0; padding: 8px 14px 6px; }
+.tray-header #interaction-help { font-size: 13px; color: var(--muted); }
+#interaction-help:empty::before { content: '\00a0'; }
+.choices, .solved-note, .messages { margin-left: 14px; margin-right: 14px; }
+.move-footer { margin-top: 10px; padding: 8px 14px; }
+.move-footer #cancel-choice { margin-left: 18px; margin-right: auto; font-size: 12px; }
+.move-footer .primary { min-height: 34px; padding: 6px 14px; }
+.primary:disabled { background: transparent; border-color: var(--border); color: var(--muted); opacity: 1; font-weight: 400; }
+.subject-first .piece-title { font-size: 11px; font-weight: 400; color: var(--muted); }
+.subject-first .piece-subject code { font-size: 18px; font-weight: 600; }
+.subject-first .piece-number { width: 42px; min-height: 36px; font-size: 22px; }
+@media (min-width: 1151px) {
+  .workspace { align-items: stretch; }
+  .left-column { position: sticky; top: 12px; align-self: start; }
+  .workbench { display: flex; flex-direction: column; }
+  .memory-panel { flex: 1; display: flex; flex-direction: column; }
+  .memory-canvas { flex: 1; display: flex; flex-direction: column; }
+  .memory-regions { flex: 1; grid-template-rows: 1fr; }
+  .page-heading { margin: 12px 0; }
+  .code-lines { padding: 6px 0; }
+  .code-line { min-height: 0; padding-top: 2px; padding-bottom: 2px; }
+  .line-marker { top: 7px; }
+  /* One card format: action title, then the name and a uniform payload chip. */
+  .left-column .choices { gap: 8px; grid-auto-rows: 1fr; }
+  .left-column .choice { flex-direction: row; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 6px 8px; min-height: 74px; padding: 9px 10px; }
+  .left-column .piece-title, .left-column .subject-first .piece-title { flex: 0 0 100%; padding-right: 14px; font-size: 13px; font-weight: 600; color: #edf2f8; }
+  .left-column .piece-subject { flex: 0 1 auto; align-items: center; gap: 5px; font-size: 12px; }
+  .left-column .piece-subject code, .left-column .subject-first .piece-subject code { font-size: 14px; font-weight: 400; overflow-wrap: normal; }
+  .left-column .piece-payload { margin: 0 0 0 auto; min-height: 0; }
+  .left-column .piece-number, .left-column .subject-first .piece-number,
+  .left-column :is(.piece-pointer, .piece-alias, .piece-array) { display: flex; align-items: center; justify-content: center; gap: 5px; width: auto; min-width: 30px; height: 28px; min-height: 0; padding: 0 9px; border: 1px solid #a5bddc; background: #344d68; color: #edf2f8; font: 600 14px Consolas, 'Liberation Mono', Menlo, monospace; white-space: nowrap; }
+  .left-column :is(.piece-pointer, .piece-alias, .piece-array) :is(code, strong, span) { font: inherit; color: inherit; }
+  .left-column :is(.piece-pointer, .piece-alias)>span { display: none; }
+  .left-column .piece-pointer code::before { content: '→ '; }
+  .left-column .piece-alias code::before { content: '≡ '; }
+}
+/* Short laptop screens: slim chrome instead of hiding source lines. */
+@media (min-width: 1151px) and (max-height: 820px) {
+  .lab-top { min-height: 52px; }
+  .page-heading { margin: 8px 0; }
+  h1 { font-size: 20px; }
+  .panel-header { min-height: 36px; padding: 6px 14px; }
+  .stage-header { padding: 7px 16px; }
+  .code-line { padding-top: 1px; padding-bottom: 1px; }
+  .line-marker { top: 6px; }
+  .tray-header { padding: 6px 14px 4px; }
+  .left-column .choice { padding: 6px 10px; }
+}
+
+/* Reserved space so messages and the solved note do not reflow the panel. */
+.messages { display: flow-root; min-height: 82px; }
+.messages>:is(.feedback, .hint-text) { margin-top: 8px; padding: 6px 10px; line-height: 1.5; }
+@media (max-height: 820px) { .messages { min-height: 62px; } }
+.solved-note { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 12px 14px; background: #2d403b; border: 1px solid #6e9a8b; color: #dceee7; font-size: 13px; line-height: 1.6; }
+.solved-note strong { font-size: 14px; }
+.drop-zone.inactive { opacity: .4; cursor: default; }
+
+/* Stack and Heap as tinted columns; empty New … slots stay one line tall. */
+.memory-regions { column-gap: 16px; }
+.stack-region, .heap-region { padding: 14px 12px 16px; border-radius: 3px; }
+.stack-region { background: #1d2737; border: 1px solid #34445c; }
+.heap-region { background: #262119; border: 1px solid #4a3f30; }
+.region-header { padding-bottom: 10px; border-bottom: 1px solid #ffffff14; }
+.region-note { font-size: 12px; color: var(--muted); }
+.drop-zone { min-height: 44px; flex-direction: row; gap: 10px; padding: 8px 10px; }
+.frame>.variable-zone { min-height: 40px; }
+.path-item.done .path-number { background: #2d403b; border-color: #6e9a8b; color: #dceee7; }
+@media (max-width: 720px) { .stack-region, .heap-region { padding: 12px 10px; } .drop-zone { min-height: 44px; } }
+
+/* Completion review. */
+.review { margin-top: 14px; }
+.review-label { font-size: 12px; color: #d7e4dd; margin-bottom: 6px; }
+.review-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.review-step { min-width: 34px; min-height: 34px; border: 1px solid #6b8e83; border-radius: 3px; background: none; color: #dceee7; font-size: 13px; }
+.review-step:hover { background: #33493f; }
+.review-step.active { background: #dceee7; color: #1f2e29; border-color: #dceee7; font-weight: 600; }
+.review-explanation { font-size: 13px; color: #dceee7; margin-top: 10px; max-width: 70ch; }
+
+/* Minimum text sizes. */
+.code-line code { font-size: 14px; }
+.line-number { font-size: 12px; line-height: 1.75; }
+.line-marker { font-size: 9px; }
+.frame-heading { font-size: 13px; }
+.frame-heading small, .allocation-heading, .allocation-heading small, .stage-caption, .path-name small, footer, .rail-bottom, .progress { font-size: 12px; }
+.empty-frame, .empty-region, .drop-zone, .alias, .piece-subject, .piece-detail, .panel-header span { font-size: 12px; }
+.drop-zone strong, .frame>.variable-zone strong { font-size: 14px; }
+.piece-subject code { font-size: 13px; }
+.feedback, .hint-text { font-size: 13px; }
+.array-parent, .array-grid .object-name { font-size: 13px; }
+@media (max-width: 720px) {
+  .code-line code { font-size: 13px; }
+  .frame-heading small, .allocation-heading, .allocation-heading small, .stage-caption, .empty-region, .drop-zone, .array-note, .array-grid .object-name, .pointer-description { font-size: 12px; }
+  .drop-zone strong { font-size: 13px; }
 }

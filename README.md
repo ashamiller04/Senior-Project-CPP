@@ -25,8 +25,9 @@ npm run dev
 ## Using the game
 
 - Follow the highlighted source line and match a piece with a memory destination. Drag, or select the piece and destination in either order. Incorrect placement clears selection without changing memory or progress.
-- Nearby boxes animate as the pointer approaches. Each frame/allocation highlights at most one inner destination. Selected destinations keep a solid outline and stop animating. Escape or Cancel selection clears a selection.
+- Nearby boxes animate as the pointer approaches. Each frame/allocation highlights at most one inner destination. Selected destinations keep a solid outline and stop animating. Escape or Cancel selection clears a selection. Hints, errors, and explanations use reserved space, so the layout does not shift during a step.
 - Inspect values to compare their storage location, pointer contents, targets, or array byte ranges. Arrays use joined cells with consecutive starting addresses. Addresses and sizes come from the engine.
+- After finishing an exercise, select a step number to review memory after that step.
 - In Sandbox, edit and compile a program, then step or run it. Presets include pointer copying, lost allocations, null access, and input-driven array sizes. Source changes disable execution until recompiled.
 
 ## Share an offline copy

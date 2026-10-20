@@ -25,6 +25,7 @@ let choiceOrder = [];
 let showAddresses = true, inspectedId = null, changedObjects = new Set();
 const copyExample = 'int main() {\n  int* first = new int(5);\n  int* copy = first;\n  *copy = 9;\n  delete first;\n  return 0;\n}';
 const pathNames = ['Function frames', 'Stack & heap', 'Pointers & aliases', 'Dynamic arrays', 'Memory lifetime'];
+let reviewIndex = null, trayHeight = 0;
 const lesson = () => lessons[lessonIndex];
 const currentStep = () => lesson().steps[cursor];
 const announce = text => { $('announcement').textContent = text; };
@@ -78,7 +79,7 @@ function renderSelect() {
     $('lesson-select').value = 'current';
   }
   $('saved-progress').textContent = `${completed.size} of 5 objectives complete`;
-  $('lesson-path').innerHTML = lessons.map((item, index) => `<button class="path-item${mode === 'guided' && index === lessonIndex ? ' active' : ''}${completed.has(item.id) ? ' done' : ''}" data-lesson="${index}" aria-label="Objective ${index + 1}: ${escape(pathNames[index])}"${mode === 'guided' && index === lessonIndex ? ' aria-current="step"' : ''}><span class="path-number">${index + 1}</span><span class="path-name">${pathNames[index]}<small>${item.steps.length} steps${completed.has(item.id) ? ' · completed' : ''}</small></span></button>`).join('');
+  $('lesson-path').innerHTML = lessons.map((item, index) => `<button class="path-item${mode === 'guided' && index === lessonIndex ? ' active' : ''}${completed.has(item.id) ? ' done' : ''}" data-lesson="${index}" aria-label="Objective ${index + 1}: ${escape(pathNames[index])}"${mode === 'guided' && index === lessonIndex ? ' aria-current="step"' : ''}><span class="path-number">${completed.has(item.id) ? '✓' : index + 1}</span><span class="path-name">${pathNames[index]}<small>${item.steps.length} steps${completed.has(item.id) ? ' · completed' : ''}</small></span></button>`).join('');
 }
 
 function codeHTML(source, activeLine) {
@@ -86,14 +87,15 @@ function codeHTML(source, activeLine) {
 }
 function pieceVisual(piece) {
   if (piece.visual === 'value') return `<span class="piece-payload" aria-hidden="true"><span class="piece-number">${escape(piece.payload)}</span></span>`;
-  if (piece.visual === 'pointer' || piece.visual === 'alias') return `<span class="piece-payload piece-detail" aria-hidden="true"><span>${piece.visual === 'alias' ? 'Names' : 'Target'}</span><code>${escape(piece.payload)}</code></span>`;
-  if (piece.visual === 'array') return `<span class="piece-payload piece-detail" aria-hidden="true"><strong>${escape(piece.payload)}</strong><span>elements</span></span>`;
+  if (piece.visual === 'pointer' || piece.visual === 'alias') return `<span class="piece-payload piece-detail piece-${piece.visual}" aria-hidden="true"><span>${piece.visual === 'alias' ? 'Names' : 'Target'}</span><code>${escape(piece.payload)}</code></span>`;
+  if (piece.visual === 'array') return `<span class="piece-payload piece-detail piece-array" aria-hidden="true"><strong>${escape(piece.payload)}</strong><span>elements</span></span>`;
   return '';
 }
 function destination(target, text) {
-  if (!ready || solved || lessonComplete) return '';
+  if (!ready || lessonComplete) return '';
   const title = target === 'stack' ? 'New function' : target === 'heap' ? 'New heap object' : 'New variable';
   const caption = target === 'stack' ? 'Drop a function call here' : target === 'heap' ? 'Drop newly allocated memory here' : `Drop into ${target.slice(6)}()`;
+  if (solved) return `<div class="drop-zone inactive${target.startsWith('frame:') ? ' variable-zone' : ''}" aria-hidden="true"><strong>${title}</strong><span>${escape(caption)}</span></div>`;
   return `<button class="destination drop-zone${target.startsWith('frame:') ? ' variable-zone' : ''}" data-target="${escape(target)}" aria-label="${escape(text)}"><strong>${title}</strong><span>${escape(caption)}</span></button>`;
 }
 function objectHTML(object, target, aliases = []) {
@@ -180,11 +182,11 @@ function renderMemory() {
   const visibleFrames = state.frames.filter(frame => !frame.library);
   const visibleStatics = state.statics.filter(object => !object.library);
   const frames = [...visibleFrames].reverse().map((frame, index) => `<div class="frame${index ? ' caller' : ''}"${canPlace ? ` data-drop-target="frame:${escape(frame.name)}"` : ''}><div class="frame-heading"><span>${escape(frame.name)}()</span><small>${index === 0 ? 'Active' : 'Caller'}</small></div><div class="frame-body">${frame.objects.map(object => objectHTML(object, `object:${frame.name}:${object.name}`, frame.aliases)).join('') || '<p class="empty-frame">No variables yet.</p>'}</div>${guided ? destination(`frame:${frame.name}`, `${frame.name}() frame`) : ''}</div>`).join('');
-  const heap = state.heap.map((object, index) => `<div class="heap-allocation"${canPlace ? ` data-drop-target="heap:${index}"` : ''}><div class="allocation-heading"><span>Heap ${object.kind === 'array' ? 'array' : 'value'} ${index + 1}</span>${object.kind === 'array' ? '' : `<small>${escape(object.type)}</small>`}</div>${objectHTML(object, `heap:${index}`)}</div>`).join('');
+  const heap = state.heap.map((object, index) => `<div class="heap-allocation"${canPlace ? ` data-drop-target="heap:${index}"` : ''}><div class="allocation-heading"><span>Heap ${object.kind === 'array' ? 'array' : 'value'} ${index + 1}</span></div>${objectHTML(object, `heap:${index}`)}</div>`).join('');
   const stackIcon = '<svg class="region-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4"/></svg>';
   const heapIcon = '<svg class="region-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="8" width="7" height="7" rx="1"/><rect x="4" y="15" width="7" height="7" rx="1"/></svg>';
   $('memory').classList.toggle('placing', canPlace && chosen !== null);
-  $('memory').innerHTML = `<section class="stack-region"${canPlace ? ' data-region-target="stack"' : ''}><div class="region-header"><h3 class="region-title">${stackIcon}<span>Stack</span></h3></div>${guided ? destination('stack', 'Add a function to the stack') : ''}${frames || '<div class="empty-region"><strong>No functions on the stack</strong></div>'}</section><section class="heap-region"${canPlace ? ' data-region-target="heap"' : ''}><div class="region-header"><h3 class="region-title">${heapIcon}<span>Heap</span></h3></div>${heap || (canPlace ? '' : '<div class="empty-region"><strong>No heap memory in use</strong></div>')}${guided ? destination('heap', 'Add memory to the heap') : ''}</section>${visibleStatics.length ? `<details class="static-region"><summary>Global variables (${visibleStatics.length})</summary><p>These variables exist for the whole program.</p>${visibleStatics.map(object => objectHTML(object, `static:${object.name}`)).join('')}</details>` : ''}${state.atEnd && state.heap.length ? `<div class="leak-warning">Memory leak: ${state.heap.length} allocation${state.heap.length === 1 ? '' : 's'} remain after the program returned. Ending a frame does not free dynamic storage.</div>` : ''}`;
+  $('memory').innerHTML = `<section class="stack-region"${canPlace ? ' data-region-target="stack"' : ''}><div class="region-header"><h3 class="region-title">${stackIcon}<span>Stack</span></h3><small class="region-note">Locals end on return</small></div>${guided ? destination('stack', 'Add a function to the stack') : ''}${frames || '<div class="empty-region"><strong>No functions on the stack</strong></div>'}</section><section class="heap-region"${canPlace ? ' data-region-target="heap"' : ''}><div class="region-header"><h3 class="region-title">${heapIcon}<span>Heap</span></h3><small class="region-note">Stays until freed</small></div>${heap || (guided && ready && !lessonComplete ? '' : '<div class="empty-region"><strong>No heap memory in use</strong></div>')}${guided ? destination('heap', 'Add memory to the heap') : ''}</section>${visibleStatics.length ? `<details class="static-region"><summary>Global variables (${visibleStatics.length})</summary><p>These variables exist for the whole program.</p>${visibleStatics.map(object => objectHTML(object, `static:${object.name}`)).join('')}</details>` : ''}${state.atEnd && state.heap.length ? `<div class="leak-warning">Memory leak: ${state.heap.length} allocation${state.heap.length === 1 ? '' : 's'} remain after the program returned. Ending a frame does not free dynamic storage.</div>` : ''}`;
   $('unknown-key').hidden = !JSON.stringify([visibleFrames, state.heap, visibleStatics]).includes('"initialized":false');
   if (canPlace) {
     const targets = $('memory').querySelectorAll('.drop-zone, .frame[data-drop-target], .heap-allocation[data-drop-target], .value-cell[data-target]');
@@ -248,17 +250,32 @@ function render() {
   $('completion').hidden = !guided || !lessonComplete;
   $('code-lines').hidden = !guided && editing; $('editor').hidden = guided || !editing;
   $('edit-code').hidden = guided || editing;
-  $('code-lines').innerHTML = codeHTML(guided ? lesson().source : compiledSource || sandboxSource, guided && ready && !lessonComplete ? currentStep().line : !dirty ? memory?.line : null);
+  const reviewing = guided && lessonComplete && reviewIndex !== null;
+  $('code-lines').innerHTML = codeHTML(guided ? lesson().source : compiledSource || sandboxSource, reviewing ? lesson().steps[reviewIndex].line : guided && ready && !lessonComplete ? currentStep().line : !dirty ? memory?.line : null);
   const line = guided && !lessonComplete ? currentStep()?.line : memory?.line;
-  $('line-caption').textContent = line ? `Line ${line}` : guided && lessonComplete ? 'Complete' : '';
+  $('line-caption').textContent = reviewing ? `After step ${reviewIndex + 1}` : line ? `Line ${line}` : guided && lessonComplete ? 'Complete' : '';
+  $('review').hidden = !reviewing;
+  if (reviewing) {
+    const steps = lesson().steps;
+    $('review').innerHTML = `<p class="review-label">Review a step</p><div class="review-steps">${steps.map((_, index) => `<button class="review-step${index === reviewIndex ? ' active' : ''}" data-review="${index}" aria-pressed="${index === reviewIndex}">${index + 1}</button>`).join('')}</div><p class="review-explanation">Line ${steps[reviewIndex].line}: ${escape(steps[reviewIndex].explanation)}</p>`;
+  }
+  $('engine-status').hidden = guided;
   $('editor-note').hidden = guided || !dirty;
   $('editor-note').textContent = 'Compile to update memory.';
   if (guided) {
     const count = lessonComplete ? lesson().steps.length : cursor + (solved ? 1 : 0);
     $('progress-label').textContent = `Step ${Math.min(cursor + 1, lesson().steps.length)} of ${lesson().steps.length}${lessonComplete ? ' · complete' : ''}`;
     $('progress-bar').max = lesson().steps.length; $('progress-bar').value = count;
-    $('engine-status').textContent = !ready ? 'Loading' : lessonComplete ? 'Complete' : solved ? 'Updated' : 'Ready';
-    $('instruction').textContent = ready ? currentStep().prompt : 'Preparing your lesson…';
+    if (ready && !lessonComplete) {
+      const step = currentStep(), steps = lesson().steps;
+      let first = cursor, last = cursor;
+      while (first > 0 && steps[first - 1].line === step.line) first--;
+      while (last < steps.length - 1 && steps[last + 1].line === step.line) last++;
+      const text = lesson().source.split('\n')[step.line - 1].trim();
+      $('instruction').innerHTML = `<span class="prompt-line">Line ${step.line}</span><code class="prompt-code">${escape(text)}</code>${last > first ? `<span class="prompt-part">Part ${cursor - first + 1} of ${last - first + 1}</span>` : ''}`;
+    } else $('instruction').textContent = 'Preparing your lesson…';
+    // When every piece shares an action title, emphasize the part that differs.
+    $('choices').classList.toggle('subject-first', ready && new Set(choiceOrder.map(index => describePiece(currentStep().choices[index]).title)).size === 1);
     $('choices').innerHTML = ready ? choiceOrder.map(index => {
       const label = currentStep().choices[index];
       const piece = describePiece(label);
@@ -268,12 +285,17 @@ function render() {
     $('feedback').textContent = feedback; $('feedback').className = `feedback ${feedbackKind}`;
     $('hint').disabled = !ready || solved;
     $('choices').hidden = solved || lessonComplete;
-    document.querySelector('.tray-header').hidden = solved || lessonComplete;
-    $('interaction-help').hidden = solved || lessonComplete;
+    $('solved-note').hidden = !solved || lessonComplete;
+    if (solved && !lessonComplete) {
+      $('solved-note').style.minHeight = `${trayHeight}px`;
+      $('solved-note').innerHTML = `<strong>Correct</strong><p>${escape(currentStep().explanation)}</p>`;
+      $('feedback').textContent = ''; $('feedback').className = 'feedback';
+    }
+    document.querySelector('.tray-header').hidden = lessonComplete;
     $('next').disabled = !ready || !solved;
     $('next').textContent = cursor === lesson().steps.length - 1 ? 'Finish exercise' : 'Continue';
     $('hint-text').textContent = currentStep()?.hint || '';
-    $('interaction-help').textContent = chosen === null ? 'Drag onto the box or value it changes' : 'Move near a box or value, then drop';
+    $('interaction-help').textContent = trayHelp();
     $('transfer').textContent = lesson().transfer; $('answer').textContent = lesson().answer;
     $('next-lesson').textContent = lessonIndex === lessons.length - 1 ? 'Review exercises' : 'Next exercise';
   } else {
@@ -297,7 +319,7 @@ function render() {
 async function loadLesson(index = lessonIndex) {
   const token = ++generation;
   lessonIndex = index; mode = 'guided'; ready = false; prepared = null; cursor = 0; solved = false; chosen = null; lessonComplete = false;
-  selectedDestination = null;
+  selectedDestination = null; reviewIndex = null;
   running = false; busy = false; feedback = ''; feedbackKind = ''; memory = emptyMemory(); inspectedId = null; changedObjects.clear(); $('hint-text').hidden = true;
   choiceOrder = shuffledPieces();
   replaceEngine(); renderSelect(); render();
@@ -328,6 +350,11 @@ function selectChoice(index) {
   updateSelection();
   announce(chosen === null ? 'Selection canceled.' : `Selected ${pieceName(describePiece(currentStep().choices[chosen]))}. Choose its destination.`);
 }
+function trayHelp() {
+  if (solved) return '';
+  if (selectedDestination) return `${selectedDestination.label} selected. Choose a piece.`;
+  return chosen === null ? 'Drag or tap a piece, then tap where it goes' : 'Now tap or drop it where it goes';
+}
 function updateSelection() {
   // Preserve focus and dragged DOM nodes while updating either selection order.
   const destination = selectedDestination && document.querySelector(selectedDestination.selector);
@@ -342,7 +369,7 @@ function updateSelection() {
   });
   $('memory').classList.toggle('placing', chosen !== null || !!selectedDestination);
   $('cancel-choice').hidden = mode !== 'guided' || solved || (chosen === null && !selectedDestination);
-  $('interaction-help').textContent = selectedDestination ? `${selectedDestination.label} selected. Choose a piece.` : chosen === null ? 'Select either a piece or a destination first' : 'Move near a box or value, then drop';
+  $('interaction-help').textContent = trayHelp();
   refreshProximity();
 }
 function selectDestination(target) {
@@ -375,6 +402,7 @@ function place(target) {
     feedbackKind = 'error'; $('feedback').textContent = feedback; $('feedback').className = 'feedback error';
     resetSelection(); announce(`${feedback} Selection cleared.`); return;
   }
+  trayHeight = $('choices').offsetHeight;
   solved = true; chosen = null; selectedDestination = null; updateMemory(prepared.checkpoints[cursor]); feedback = currentStep().explanation; feedbackKind = 'success';
   $('hint-text').hidden = true; render(); $('next').focus({ preventScroll: true });
 }
@@ -394,6 +422,9 @@ function continueLesson() {
   if (mode !== 'guided' || !ready || !solved) return;
   if (cursor === lesson().steps.length - 1) {
     lessonComplete = true; completed.add(lesson().id); saveStorage('memory-mapper.completed.v2', [...completed]);
+    const live = prepared.checkpoints.findLastIndex(state => state.frames.some(frame => !frame.library));
+    reviewIndex = live < 0 ? prepared.checkpoints.length - 1 : live;
+    memory = prepared.checkpoints[reviewIndex]; changedObjects.clear();
     renderSelect(); render(); $('next-lesson').focus({ preventScroll: true }); return;
   }
   cursor++; solved = false; chosen = null; selectedDestination = null; feedback = ''; feedbackKind = ''; choiceOrder = shuffledPieces();
@@ -527,7 +558,7 @@ function refreshProximity() {
     const left = Math.max(box.left, window?.left ?? box.left), right = Math.min(box.right, window?.right ?? box.right);
     if (right <= left) return [];
     const gap = distance({ left, right, top: box.top, bottom: box.bottom });
-    return gap <= 80 ? [{ element, gap, area: (right - left) * box.height }] : [];
+    return gap <= 40 ? [{ element, gap, area: (right - left) * box.height }] : [];
   });
   // Outer boxes respond independently; inner siblings share one highlight slot per container.
   setNearbyCues(limitNestedCues(candidates));
@@ -615,6 +646,11 @@ $('lesson-select').addEventListener('change', event => {
   const source = presets[event.target.value] || lessons[Number(event.target.value)]?.source;
   if (!source) return;
   $('editor').value = source; $('editor').dispatchEvent(new Event('input')); editing = true; render();
+});
+$('completion').addEventListener('click', event => {
+  const button = event.target.closest('[data-review]');
+  if (!button) return;
+  reviewIndex = Number(button.dataset.review); memory = prepared.checkpoints[reviewIndex]; inspectedId = null; render();
 });
 const connectionResizeObserver = new ResizeObserver(() => { scheduleConnections(); refreshProximity(); });
 loadLesson();
