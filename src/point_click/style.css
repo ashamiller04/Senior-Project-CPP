@@ -1,0 +1,10 @@
+body {
+  overflow:hidden;
+}
+
+#game-canvas {
+  position: fixed;
+  top: 0px;
+  left: 0px;
+  background-color: #151922;
+}
