@@ -18,6 +18,18 @@
 </head>
 <body>
 <h1 id = "title">Game (placeholder)</h1>
-<img id="game" src="images/Gameplay.png" alt="Gaming" width="1536" height="731">
+<img id="playing" src="images/Gameplay.png" alt="Gaming" usemap= "#mailboxmap" width="1536" height="731">
+
+<map name="mailboxmap">
+  <area shape="rect" coords="0, 0, 750, 731" onclick="checkCorrect()">
+</map>
+
+<!--  -->
+
+<script>
+  function checkCorrect() {
+    alert("Matches!")
+  }
+</script>
 </body>
 </html>
