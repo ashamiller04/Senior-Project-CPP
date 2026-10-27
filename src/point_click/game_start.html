@@ -14,22 +14,37 @@
     h1 {
       color: #b5becd;
     }
+    area {
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
 <h1 id = "title">Game (placeholder)</h1>
-<img id="playing" src="images/Gameplay.png" alt="Gaming" usemap= "#mailboxmap" width="1536" height="731">
+<img id="Lesson1" src="images/game1.png" alt="G1" usemap= "#l1map" width="1536" height="731">
 
-<map name="mailboxmap">
-  <area shape="rect" coords="0, 0, 750, 731" onclick="checkCorrect()">
+<map name="l1map">
+  <area shape="rect" coords="652, 32, 946, 240" alt="chest1" onclick="checkCorrect('chest1')">
+  <area shape="rect" coords="1191, 261, 1518, 500" alt="chest2" onclick="checkCorrect('chest2')">
 </map>
 
-<!--  -->
+
 
 <script>
-  function checkCorrect() {
-    alert("Matches!")
+  function checkCorrect(chest) {
+    var correct_chest = "chest1";
+    var image = document.getElementById("game1")
+    var dir = "images/";
+
+    if (chest !== correct_chest) {
+      alert("Incorrect");
+    }
+    else {
+      document.getElementById("Lesson1").src = dir + "game1-4.png";
+    }
   }
+
+
 </script>
 </body>
 </html>

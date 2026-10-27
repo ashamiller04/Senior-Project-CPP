@@ -14,21 +14,47 @@
     h1 {
       color: #b5becd;
     }
+    .button-class {
+      background-color: #b5becd;
+      border: none;
+      color: #455065;
+      padding: 10px 20px;
+      text-align: center;
+      text-decoration: none;
+      display: inline-block;
+      font-size: 16px;
+      margin: 4px 2px;
+      cursor: pointer;
+      border-radius: 4px;
+    }
   </style>
 </head>
 <body>
 <h1 id = "title">Tutorial (placeholder)</h1>
-<img id="tutorial" src="images/Ref Tut.png" usemap= "#continuemap" width="1536" height="731">
+<img id="tutorial" src="images/tut1.png" usemap= "#continuemap" width="1536" height="731">
 <!-- This will have the story intro and tutorial (will be skippable
  and take you to game_start.html) -->
+
+
 <map name="continuemap">
-  <area shape="rect" coords="0, 0, 1536, 731" href="game_start.html" onclick="nextImg()">
+  <area shape="rect" coords="0, 0, 1536, 731" onclick="nextImg()">
 </map>
 
 <script>
-function nextImg() {
-  alert("test")
+  var dd = 3;
+  var count = 0;
+  function nextImg() {
+    var next = document.getElementById("tutorial");
+    var dir = "images/";
+    var images = ["tut2.png", "tut3.png"];
+
+    var len = images.length;
+    if (count < dd) {
+      next.src = dir + images[count];
+    }
+    count++;
 }
 </script>
+<a href="game_start.html" class="button-class">Start Game</a>
 </body>
 </html>
