@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHandler } from "../supabase/functions/game-api/handler.ts";
 import { ApiError } from "../supabase/functions/_shared/errors.ts";
 import { createGraderRegistry } from "../supabase/functions/_shared/registry.ts";
-import { FakeStore, level, request, submission, USER_A, USER_B } from "./helpers.ts";
+import { FakeStore, guidedFixture, level, request, submission, USER_A, USER_B } from "./helpers.ts";
 
 function setup() {
   const store = new FakeStore(), logs: unknown[] = [];
@@ -165,4 +165,25 @@ test("errors are sanitized and correlatable; throttle failures include retry inf
   assert.equal(limited.status, 429); assert.equal(limited.headers.get("Retry-After"), "60");
   const noLogger = createHandler({ store, allowedOrigins: ["http://localhost:5173"] });
   store.failure = new Error("failure"); assert.equal((await noLogger(request("/games"))).status, 500);
+});
+
+test("a level-specific grader key grades guided moves inside the memory-map game", async () => {
+  const { handler, store } = setup();
+  store.gradingLevel = { ...level, id: "guided-fixture", version: 2, grader_key: "guided-step", public_config: guidedFixture.config, solution: guidedFixture.solution };
+  const move = (answer: Record<string, unknown>, submissionId = crypto.randomUUID()) =>
+    handler(request("/submissions", submission({ submissionId, levelId: "guided-fixture", levelVersion: 2, answer }), "user-a"));
+  const response = await move({ stepIndex: 1, choice: "new int[7]", target: "heap" });
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.correct, false); assert.equal(body.score, 0);
+  assert.deepEqual(body.feedback, { kind: "guided-step", stepIndex: 1, stepCount: 3, status: "wrong_choice", message: "Brackets allocate an array." });
+  assert(!JSON.stringify(body).includes("errors") && !JSON.stringify(body).includes("targetError"));
+  const right = await (await move({ stepIndex: 1, choice: "new int(7)", target: "heap" })).json();
+  assert.equal(right.correct, true); assert.equal(right.score, 67); assert.equal(right.feedback.status, "correct");
+  assert.equal((await move({ stepIndex: 1, choice: "new int(7)", target: "heap", extra: 1 })).status, 422);
+  assert.equal((await move({ stepIndex: 3, choice: "delete p", target: "heap:0" })).status, 422);
+  store.gradingLevel.grader_key = "unregistered";
+  const writes = store.writes;
+  assert.equal((await move({ stepIndex: 0, choice: "x", target: "stack" })).status, 409);
+  assert.equal(store.writes, writes);
 });

@@ -12,7 +12,9 @@
     "check": "npm run typecheck && npm run test:coverage",
     "supabase:start": "supabase start",
     "db:reset": "supabase db reset --local",
-    "dev:api": "supabase functions serve game-api --env-file .env.local"
+    "dev:api": "supabase functions serve game-api --env-file .env.local",
+    "dev:local": "node --experimental-strip-types dev/local-server.ts",
+    "seed:guided": "node scripts/generate-guided-seed.mjs"
   },
   "dependencies": { "@supabase/supabase-js": "2.117.3" },
   "devDependencies": {

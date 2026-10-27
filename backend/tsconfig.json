@@ -5,5 +5,5 @@
     "strict": true, "noUncheckedIndexedAccess": true, "exactOptionalPropertyTypes": true,
     "allowImportingTsExtensions": true, "noEmit": true, "skipLibCheck": true
   },
-  "include": ["supabase/functions/**/*.ts", "tests/**/*.ts"]
+  "include": ["supabase/functions/**/*.ts", "tests/**/*.ts", "dev/**/*.ts"]
 }

@@ -1,11 +1,11 @@
 import { after, afterEach, before, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import type { GradingLevel, RecordedAttempt } from "../supabase/functions/_shared/contracts.ts";
 import { gradeMemoryMap } from "../supabase/functions/_shared/graders/memory-map.ts";
 import { createHandler } from "../supabase/functions/game-api/handler.ts";
-import { config, FakeStore, request, seed, solution, submission, USER_A, USER_B } from "./helpers.ts";
+import { config, FakeStore, guidedLevels, request, seed, solution, submission, USER_A, USER_B } from "./helpers.ts";
+import { AUTH_STUB_SQL, migrations, seedFiles } from "../dev/local-store.ts";
 
 describe("PostgreSQL migrations, real row policies, and atomic submission RPCs", () => {
   let db: PGlite;
@@ -14,20 +14,11 @@ describe("PostgreSQL migrations, real row policies, and atomic submission RPCs",
   before(async () => {
     db = new PGlite();
     // Stub Supabase Auth roles and tables in the isolated test database.
-    await db.exec(`
-      create role anon nologin; create role authenticated nologin;
-      create role service_role nologin bypassrls;
-      create schema auth;
-      create table auth.users(id uuid primary key, raw_user_meta_data jsonb default '{}'::jsonb);
-      create function auth.uid() returns uuid language sql stable as $$
-        select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
-      $$;
-      grant usage on schema auth to anon, authenticated, service_role;
-      grant execute on function auth.uid() to anon, authenticated, service_role;
-      insert into auth.users(id, raw_user_meta_data) values ('${PREEXISTING}', '{"display_name":"Existing student"}');
-    `);
-    await db.exec(readFileSync(new URL("../supabase/migrations/20261014000100_game_backend.sql", import.meta.url), "utf8"));
-    await db.exec(seed);
+    await db.exec(AUTH_STUB_SQL);
+    await db.query("insert into auth.users(id, raw_user_meta_data) values ($1, $2::jsonb)", [PREEXISTING, JSON.stringify({ display_name: "Existing student" })]);
+    for (const migration of migrations()) await db.exec(migration.sql);
+    assert.equal(seedFiles()[0]!.sql, seed);
+    for (const file of seedFiles()) await db.exec(file.sql);
     await db.query("insert into auth.users(id,raw_user_meta_data) values ($1,$2::jsonb),($3,$4::jsonb)", [
       USER_A, JSON.stringify({ display_name: "Student A", role: "admin" }), USER_B, JSON.stringify({ display_name: " " }),
     ]);
@@ -50,20 +41,23 @@ describe("PostgreSQL migrations, real row policies, and atomic submission RPCs",
     }
   }
 
-  async function definition() {
+  const versionOf = (levelId: string) => levelId === "memory-map-01" ? 1 : guidedLevels.find((level) => level.id === levelId)!.version;
+  async function definition(levelId = "memory-map-01", version = versionOf(levelId)) {
     return asRole("service_role", null, async () => (await db.query<{ value: GradingLevel }>(
-      "select public.get_grading_level('memory-map-01',1) as value",
+      "select public.get_grading_level($1,$2) as value", [levelId, version],
     )).rows[0]!.value);
   }
 
-  async function record(options: { user?: string; id?: string; hash?: string; revision?: string; score?: number; version?: number; game?: string } = {}): Promise<RecordedAttempt> {
-    const revision = options.revision ?? (await definition()).revision;
-    const score = options.score ?? 100;
+  async function record(options: { user?: string; id?: string; hash?: string; revision?: string; score?: number; correct?: boolean; version?: number; game?: string; level?: string } = {}): Promise<RecordedAttempt> {
+    const levelId = options.level ?? "memory-map-01";
+    const version = options.version ?? versionOf(levelId);
+    const revision = options.revision ?? (await definition(levelId, version)).revision;
+    const score = options.score ?? 100, correct = options.correct ?? score === 100;
     return asRole("service_role", null, async () => (await db.query<{ value: RecordedAttempt }>(
       "select public.record_attempt($1::uuid,$2::uuid,$3,$4,$5::integer,$6::uuid,$7,$8::jsonb,$9::jsonb) as value", [
-        options.user ?? USER_A, options.id ?? crypto.randomUUID(), options.game ?? "memory-map", "memory-map-01", options.version ?? 1,
+        options.user ?? USER_A, options.id ?? crypto.randomUUID(), options.game ?? "memory-map", levelId, version,
         revision, options.hash ?? "a".repeat(64), JSON.stringify(submission().answer),
-        JSON.stringify({ correct: score === 100, score, feedback: { correctCount: score === 100 ? 6 : 0, totalCount: 6, cells: [] } }),
+        JSON.stringify({ correct, score, feedback: { correctCount: score === 100 ? 6 : 0, totalCount: 6, cells: [] } }),
       ],
     )).rows[0]!.value);
   }
@@ -79,8 +73,8 @@ describe("PostgreSQL migrations, real row policies, and atomic submission RPCs",
     await db.exec("insert into public.levels(id,version,game_id,title,status,public_config) values ('draft-level',1,'memory-map','Draft','draft','{}'),('retired-level',1,'memory-map','Retired','retired','{}'),('planned-level',1,'game-2','Not ready','published','{}')");
     await asRole("anon", null, async () => {
       assert.equal((await db.query("select * from public.games")).rows.length, 3);
-      const rows = (await db.query<{ id: string }>("select id from public.levels")).rows;
-      assert.deepEqual(rows.map((row) => row.id), ["memory-map-01"]);
+      const rows = (await db.query<{ id: string }>("select id from public.levels order by sort_order")).rows;
+      assert.deepEqual(rows.map((row) => row.id), ["memory-map-01", ...guidedLevels.map((level) => level.id)]);
     });
   });
 
@@ -227,5 +221,59 @@ describe("PostgreSQL migrations, real row policies, and atomic submission RPCs",
     assert.equal(replay.status, 200); assert.equal((await replay.json()).attemptId, body.attemptId);
     const other = await handler(request("/progress", undefined, "user-b"));
     assert.deepEqual((await other.json()).progress, []);
+  });
+
+  test("guided levels are seeded with a per-level grader and private solutions", async () => {
+    for (const seeded of guidedLevels) {
+      const value = await definition(seeded.id, seeded.version);
+      assert.equal(value.grader_key, "guided-step"); assert.equal(value.game_id, "memory-map");
+      assert.deepEqual(value.public_config, seeded.config); assert.deepEqual(value.solution, seeded.solution);
+    }
+    assert.equal((await definition()).grader_key, "memory-map");
+    await asRole("anon", null, async () => {
+      const row = (await db.query<{ public_config: Record<string, unknown> }>("select public_config from public.levels where id=$1", [guidedLevels[0]!.id])).rows[0]!;
+      assert.deepEqual(Object.keys(row.public_config).sort(), ["kind", "lessonId", "stepCount", "title"]);
+    });
+    await assert.rejects(asRole("service_role", null, () => db.query("update public.levels set grader_key='Bad Key' where id=$1", [guidedLevels[0]!.id])), /check constraint/);
+  });
+
+  test("guided progress: best score is the furthest correct step and only the final step completes", async () => {
+    const level = guidedLevels[0]!.id;
+    const step = await record({ level, score: 57, correct: true });
+    assert.equal((step.attempt as unknown as { correct: boolean }).correct, true); assert.equal(step.progress.completed, false);
+    assert.equal(step.progress.best_score, 57); assert.equal(step.progress.first_completed_at, null);
+    const wrong = await record({ level, score: 0, correct: false });
+    assert.equal(wrong.progress.best_score, 57); assert.equal(wrong.progress.last_score, 0);
+    assert.equal(wrong.progress.attempt_count, 2); assert.equal(wrong.progress.completed, false);
+    const earlier = await record({ level, score: 14, correct: true });
+    assert.equal(earlier.progress.best_score, 57); assert.equal(earlier.progress.completed, false);
+    const final = await record({ level, score: 100, correct: true });
+    assert.equal(final.progress.completed, true); assert.equal(final.progress.best_score, 100);
+    assert.notEqual(final.progress.first_completed_at, null); assert.equal(final.progress.attempt_count, 4);
+    const after = await record({ level, score: 0, correct: false });
+    assert.equal(after.progress.completed, true); assert.equal(after.progress.best_score, 100);
+    assert.equal(after.progress.first_completed_at, final.progress.first_completed_at);
+  });
+
+  test("a full score must be correct, and correct partial memory-map grades no longer complete a level", async () => {
+    await assert.rejects(record({ score: 100, correct: false }), /INVALID_GRADE/);
+    await assert.rejects(asRole("service_role", null, () => db.query("insert into public.attempts(submission_id,user_id,game_id,level_id,level_version,level_revision,request_hash,answer,score,correct,result) values (gen_random_uuid(),$1,'memory-map','memory-map-01',1,gen_random_uuid(),$2,'{}',100,false,'{}')", [USER_A, "a".repeat(64)])), /attempts_full_score_correct/);
+    const partial = await record({ score: 50, correct: true });
+    assert.equal(partial.progress.completed, false); assert.equal(partial.progress.best_score, 50);
+    assert.equal((await db.query("select * from public.attempts")).rows.length, 1);
+  });
+
+  test("changing a level grader key changes its revision and rejects stale grades", async () => {
+    const old = (await definition(guidedLevels[0]!.id)).revision;
+    await db.query("update public.levels set grader_key='memory-map' where id=$1", [guidedLevels[0]!.id]);
+    const changed = await definition(guidedLevels[0]!.id);
+    assert.equal(changed.grader_key, "memory-map"); assert.notEqual(changed.revision, old);
+    await assert.rejects(record({ level: guidedLevels[0]!.id, revision: old, score: 0, correct: false }), /LEVEL_CHANGED/);
+  });
+
+  test("guided and memory-map moves share the per-user submission cap", async () => {
+    for (let i = 0; i < 15; i++) await record({ score: 0 });
+    for (let i = 0; i < 15; i++) await record({ level: guidedLevels[0]!.id, score: 0, correct: false });
+    await assert.rejects(record({ level: guidedLevels[0]!.id, score: 20, correct: true }), /SUBMISSION_RATE_LIMIT/);
   });
 });

@@ -75,3 +75,33 @@ export function request(path: string, body?: unknown, token?: string, origin?: s
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }
+
+export const guidedSeed = readFileSync(new URL("../supabase/seed-guided.sql", import.meta.url), "utf8");
+export interface GuidedSeedLevel { id: string; version: number; config: Record<string, unknown>; solution: { steps: { line: number; choice: string; target: string; errors: Record<string, string>; choices: string[]; hint: string; targetError?: string }[] } }
+// Reads the generated levels back out of the committed SQL.
+export const guidedLevels: GuidedSeedLevel[] = [...guidedSeed.matchAll(
+  /'(guided-[a-z0-9-]+)', (\d+), 'memory-map',[^\n]*\n {2}\$json\$(.+?)\$json\$::jsonb[\s\S]+?\$json\$(.+?)\$json\$::jsonb/g,
+)].map((match) => ({ id: match[1]!, version: Number(match[2]), config: JSON.parse(match[3]!), solution: JSON.parse(match[4]!) }));
+
+// Self-contained guided lesson for unit tests, independent of content/puzzles.json.
+export const guidedFixture = {
+  config: { kind: "guided-step", lessonId: "fixture", title: "Fixture lesson", stepCount: 3 },
+  solution: { steps: [
+    { line: 2, choice: "int x = 5", target: "frame:main", errors: {}, choices: ["int x = 5", "int x = 6", "delete x"], hint: "x is local." },
+    { line: 3, choice: "new int(7)", target: "heap", errors: { 1: "Brackets allocate an array.", 3: "Values are not addresses." },
+      choices: ["new int(7)", "new int[7]", "int(7)", "p = 7"], hint: "new allocates.", targetError: "Allocations do not live in a frame." },
+    { line: 4, choice: "delete p", target: "heap:0", errors: { 1: "This frees an array." }, choices: ["delete p", "delete[] p"], hint: "" },
+  ] },
+};
+// First seeded step with an authored wrong-choice message, for tests that need real content.
+export function seededStepWithError() {
+  for (const level of guidedLevels) {
+    const stepIndex = level.solution.steps.findIndex((step) => Object.keys(step.errors).length > 0);
+    if (stepIndex >= 0) {
+      const step = level.solution.steps[stepIndex]!, key = Object.keys(step.errors)[0]!;
+      return { level, stepIndex, step, wrongChoice: step.choices[Number(key)]!, wrongMessage: step.errors[key]!,
+        score: Math.round(100 * (stepIndex + 1) / level.solution.steps.length) };
+    }
+  }
+  throw new Error("No seeded guided step has an authored error message.");
+}

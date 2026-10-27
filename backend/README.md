@@ -8,6 +8,8 @@ Backend-only Supabase package for the current Memory Mapper exercise, with an ex
 - Verified Supabase user sessions on submissions and progress reads.
 - Memory-map grading for the supplied six-cell exercise at the checkpoint before `delete[] arr`.
 - Correct, misplaced, wrong-type, and missing feedback; server-calculated score and completion.
+- Per-move recording for the frontend's guided lessons (`guided-step` grader, levels `guided-<lesson.id>` generated from `content/puzzles.json`). Best score is the furthest step reached; completion requires a correct final step.
+- A Docker-free local demo server (`npm run dev:local`) running the real handler, migrations, and seeds on PGlite.
 - Independent cells may contain repeated integers or addresses. Duplicate destination cells are rejected.
 - Private grading solutions, row-level ownership policies, and client-read-only scores.
 - Transactional attempt/progress writes, per-user idempotency, definition revision checks, and a 30-new-submissions-per-60-seconds user cap.
@@ -15,11 +17,11 @@ Backend-only Supabase package for the current Memory Mapper exercise, with an ex
 - Framework-independent memory contracts for a later Lobster adapter.
 - Unit/API/transport tests, real embedded PostgreSQL migration/RLS/RPC tests, and an opt-in full local Supabase suite.
 
-This does **not** execute arbitrary C++, integrate Lobster, configure a hosted Auth provider, or connect the frontend automatically. The seeded level is identified as `authored-fixture`, version `1`, with illustrative addresses, four-byte integers, and eight-byte pointers. The optional pointer-write/deletion demonstration remains a frontend feature; this backend grades the original pre-deletion puzzle checkpoint.
+This does **not** execute arbitrary C++, integrate Lobster, or configure a hosted Auth provider. The guided-step grader compares a move with the authored lesson step; it does not run the frontend engine. The seeded level is identified as `authored-fixture`, version `1`, with illustrative addresses, four-byte integers, and eight-byte pointers. The optional pointer-write/deletion demonstration remains a frontend feature; this backend grades the original pre-deletion puzzle checkpoint.
 
 ## Architecture
 
-One Supabase Edge Function handles the HTTP API; Supabase Auth verifies sessions and PostgreSQL stores content and results. No separate application server is required. The frontend's five guided lessons are not yet mapped to the backend fixture.
+One Supabase Edge Function handles the HTTP API; Supabase Auth verifies sessions and PostgreSQL stores content and results. No separate application server is required in deployment; `dev/` holds a local-only Node demo server. Guided lessons map to backend levels as described in [API.md](API.md#guided-step-submission); `memory-map-01` remains a separate authored fixture.
 
 A new submission follows this path:
 
@@ -37,9 +39,11 @@ The handler checks for an existing submission before grading so retries can retu
 
 ### Persistence rules
 
-The [migration](supabase/migrations/20261014000100_game_backend.sql) defines public profiles, games, versioned levels, attempts, and progress. Expected answers live in `private.level_solutions`, outside the exposed API schemas. Auth signup creates a profile; account deletion cascades to that user's results.
+The [initial migration](supabase/migrations/20261014000100_game_backend.sql) defines public profiles, games, versioned levels, attempts, and progress. Expected answers live in `private.level_solutions`, outside the exposed API schemas. Auth signup creates a profile; account deletion cascades to that user's results.
 
 The `record_attempt` SQL function writes an attempt and its progress update in one transaction. It locks the user's profile to serialize submissions and holds definition locks while checking the revision, preventing duplicate retries or content edits from producing inconsistent results. A matching replay leaves attempt counts unchanged; later weaker answers preserve best score and completion.
+
+[`20261026000100_guided_step_progress.sql`](supabase/migrations/20261026000100_guided_step_progress.sql) adds an optional per-level `grader_key` (overriding the game default) and makes completion grader-driven: an attempt completes its level when it scores 100, and a full score must be marked correct. `memory-map` results are unchanged because that grader is correct exactly at 100.
 
 A level's `version` separates content releases and their progress histories. Its `revision` detects edits during grading. Publish changed exercises as a new version; once a migration has been applied, make schema changes in a new migration.
 
@@ -52,9 +56,45 @@ npm ci
 npm run check
 ```
 
-`check` runs strict TypeScript checking and the default test suite with coverage gates: 90% lines/functions and 85% V8 branches. SQL tests execute the real migration and seed in PGlite; they do not simply mock database policies. No external services are contacted by these tests. Transport tests use mocked HTTP responses for the real Supabase SDK.
+`check` runs strict TypeScript checking and the default test suite with coverage gates: 90% lines/functions and 85% V8 branches. SQL tests execute the real migrations and seeds in PGlite; they do not simply mock database policies. No external services are contacted by these tests. Transport tests use mocked HTTP responses for the real Supabase SDK.
 
 The test harness's minimal `auth` schema/roles exist only in the disposable embedded database. Production always uses Supabase Auth. Type-only contracts and the Deno startup entrypoint are excluded from runtime coverage; the entrypoint is typechecked. PostgreSQL behavior is tested separately and is not included in the TypeScript coverage percentage.
+
+## Local demo server without Docker
+
+For frontend demos when Docker/Podman is unavailable:
+
+```sh
+npm run dev:local
+```
+
+From the repository root: `npm --prefix backend run dev:local`. This starts a Node HTTP server on `http://127.0.0.1:54329` (override with `LOCAL_API_PORT`) that wraps the real `supabase/functions/game-api/handler.ts`. Its store (`dev/local-store.ts`) runs every migration plus the seed files listed in `config.toml` in PGlite, under the same `anon`/`authenticated`/`service_role` roles, row policies, and `record_attempt` RPC as the tests.
+
+- API base: `http://127.0.0.1:54329/functions/v1/game-api` (the same routes are also served without the prefix).
+- Auth: exactly `Authorization: Bearer demo-student`, mapped to one seeded demo user. This is a stub, not Supabase Auth.
+- `apikey`: any value is accepted; use `demo-anon-key` if the client needs one.
+- CORS origins: `http://127.0.0.1:4173` and `http://localhost:4173`.
+- Data is in memory and resets on restart. `LOCAL_API_PERSIST=1` keeps it in the ignored `backend/.local/pglite` directory; new migrations are applied on the next start and seeds are re-run.
+
+```sh
+curl http://127.0.0.1:54329/functions/v1/game-api/games/memory-map/levels
+curl -X POST http://127.0.0.1:54329/functions/v1/game-api/submissions \
+  -H "Authorization: Bearer demo-student" -H "Content-Type: application/json" \
+  -d '{"submissionId":"4f8e3a6e-1c1b-4d2a-9c3e-2b6a7d8e9f01","gameId":"memory-map","levelId":"guided-lifetime","levelVersion":2,"answer":{"stepIndex":5,"choice":"delete numberPtr","target":"heap:0"}}'
+curl -H "Authorization: Bearer demo-student" http://127.0.0.1:54329/functions/v1/game-api/progress
+```
+
+It is development-only: it binds to 127.0.0.1, refuses to start when `NODE_ENV=production`, and lives outside `supabase/functions/`, so the Edge Function bundle never imports it.
+
+## Regenerating guided lessons
+
+`supabase/seed-guided.sql` is generated; do not edit it by hand. After lessons change in `content/puzzles.json`:
+
+```sh
+npm run seed:guided -- ../content/puzzles.json
+```
+
+An optional second argument chooses the output path (default `supabase/seed-guided.sql`). The output is deterministic, and `tests/guided-seed.test.ts` fails if the committed seed differs from the lessons it was generated from, or is older than the repository's `content/puzzles.json`. When this branch's `content/puzzles.json` is older than the seed (the lessons were authored on another branch), the exact-match tests are skipped with a message; set `PUZZLES_JSON=<path-to-matching-puzzles.json>` to run them. Publish changed lessons under a new top-level `version`: the seed retires other published versions of guided levels, and lessons removed from the file, so each level keeps one published version. Local Supabase loads it after `seed.sql` (`[db.seed] sql_paths` in `config.toml`).
 
 ## Run the full local backend
 
@@ -117,7 +157,9 @@ The ignored `.env.supabase` contains local credentials. Never commit it. The ful
 supabase/
   config.toml
   migrations/20261014000100_game_backend.sql
-  seed.sql
+  migrations/20261026000100_guided_step_progress.sql
+  seed.sql                Authored memory-map-01 fixture
+  seed-guided.sql         Generated guided lessons
   functions/
     game-api/             HTTP handler and Deno entrypoint
     _shared/
@@ -127,12 +169,18 @@ supabase/
       registry.ts         Explicit game-grader registration
       supabase-store.ts   Auth and database access
       graders/memory-map.ts
+      graders/guided-step.ts
+dev/                      Local-only demo server and PGlite store (not deployed)
+scripts/generate-guided-seed.mjs
 tests/
   api.test.ts             HTTP routes with a controlled store
   grader.test.ts          Memory semantics and authored-content checks
   validation.test.ts     Input boundaries and canonical hashing
   store.test.ts          Real SDK transport and key/user scoping
   database.test.ts       Real PostgreSQL migration, RLS, triggers, RPCs
+  guided-step.test.ts     Guided move statuses, scoring, validation, messages
+  guided-seed.test.ts     Generated seed versus content/puzzles.json
+  local-server.test.ts    Demo server smoke test over HTTP
   live/supabase.test.ts   Opt-in full Supabase integration
 ```
 

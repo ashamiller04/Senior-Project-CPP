@@ -14,7 +14,8 @@ interface Settings {
   fetch?: typeof fetch;
 }
 
-function databaseFailure(error: { message?: string } | null): void {
+// Maps known RPC exceptions to safe API errors; anything else is a generic database failure.
+export function databaseFailure(error: { message?: string } | null): void {
   if (!error) return;
   const known: Record<string, [number, string, string]> = {
     IDEMPOTENCY_CONFLICT: [409, "IDEMPOTENCY_CONFLICT", "This submissionId was already used with different answers."],

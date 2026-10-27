@@ -131,11 +131,14 @@ export function createHandler(options: Options): (request: Request) => Promise<R
       }
       const game = await store.getGame(submission.gameId);
       if (!game) throw new ApiError(404, "GAME_NOT_FOUND", "Game not found.");
-      const grader = game.grader_key === null ? undefined : graders.get(game.grader_key);
-      if (game.status !== "active" || !grader) throw new ApiError(409, "GAME_NOT_READY", "This game's answer rules have not been configured yet.");
+      const notReady = () => new ApiError(409, "GAME_NOT_READY", "This game's answer rules have not been configured yet.");
+      if (game.status !== "active" || game.grader_key === null || !graders.has(game.grader_key)) throw notReady();
       const level = await store.getGradingLevel(submission.levelId, submission.levelVersion);
       if (!level) throw new ApiError(404, "LEVEL_NOT_FOUND", "Published exercise version not found.");
-      if (level.game_id !== game.id || level.grader_key !== grader.key) throw new ApiError(400, "LEVEL_GAME_MISMATCH", "The level does not belong to this game.");
+      if (level.game_id !== game.id) throw new ApiError(400, "LEVEL_GAME_MISMATCH", "The level does not belong to this game.");
+      // A level may override its game's default grader (for example, guided-step lessons in memory-map).
+      const grader = graders.get(level.grader_key);
+      if (!grader) throw notReady();
       const result = grader.grade(level.public_config, level.solution, submission.answer);
       const recorded = await store.recordAttempt({ userId: user.id, submission, requestHash, revision: level.revision, result });
       return json(resultDto(recorded), recorded.replayed ? 200 : 201);

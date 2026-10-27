@@ -44,6 +44,15 @@ export interface MemoryFeedback extends Record<string, unknown> {
   cells: CellFeedback[];
 }
 
+export type GuidedStepStatus = "correct" | "wrong_choice" | "wrong_target" | "unknown_choice";
+export interface GuidedStepFeedback extends Record<string, unknown> {
+  kind: "guided-step";
+  stepIndex: number;
+  stepCount: number;
+  status: GuidedStepStatus;
+  message: string;
+}
+
 export interface Grade<TFeedback extends Record<string, unknown> = Record<string, unknown>> {
   correct: boolean;
   score: number;
