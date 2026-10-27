@@ -17,7 +17,7 @@ The adapter uses `SourceFile`, `Program`, `Program.isRunnable()`, `program.notes
 
 Memory snapshots preserve object identity, type, simulated address/size, initialized/valid state, array members, pointers, reference aliases, frames, static storage, output, current source line, and runtime events. Frames and static objects also carry library-source provenance. The UI displays user frames and global variables while hiding library I/O internals; all objects remain in the underlying snapshot for simulation and reachability. The UI observes values without simulating extra program reads. References are tracked through binding/unbinding events because a frame's historical lookup table can retain aliases after their block scope ends.
 
-Pointer targets are resolved by object identity and address, preferring a pointed-to array element over the enclosing array at the same address. One-past pointers are not falsely connected to an unrelated allocation. Uninitialized values are shown as `?`, never as known random numeric answers. Class members and static storage are available for supported sandbox programs.
+Heap allocations are listed in allocation order (engine object ID), not by address; Lobster allocates heap addresses downward, so address order would label a newer allocation first. Pointer targets are resolved by object identity and address, preferring a pointed-to array element over the enclosing array at the same address. One-past pointers are not falsely connected to an unrelated allocation. Uninitialized values are shown as `?`, never as known random numeric answers. Class members and static storage are available for supported sandbox programs.
 
 ## Guided checkpoints and Sandbox stepping
 
@@ -43,7 +43,7 @@ Snapshots contain `frames`, `heap`, `statics`, `line`, `steps`, `atEnd`, `blocke
 
 ## Portable export
 
-`npm run build:portable` bundles the same adapter and compiler into an inline Blob worker and the interface into an inline script. The exported HTML can be opened directly with `file://`; it requires no external assets or network requests. The normal served build keeps its separate module worker. `npm run test:portable` runs the same complete browser journey against the HTML file with networking disabled, including all 34 puzzle steps, edited Sandbox code, diagnostics, I/O, and persistence.
+`npm run build:portable` bundles the same adapter and compiler into an inline Blob worker and the interface into an inline script. The exported HTML can be opened directly with `file://`; it requires no external assets or network requests. The normal served build keeps its separate module worker. `npm run test:portable` runs the same complete browser journey against the HTML file with networking disabled, including every guided puzzle step, edited Sandbox code, diagnostics, I/O, and persistence.
 
 ## Bounds and caveats
 

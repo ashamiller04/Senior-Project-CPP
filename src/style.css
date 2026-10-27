@@ -436,6 +436,9 @@ dialog>.primary { margin-top: 10px; }
   .left-column :is(.piece-pointer, .piece-alias, .piece-array) :is(code, strong, span) { font: inherit; color: inherit; }
   .left-column :is(.piece-pointer, .piece-alias)>span { display: none; }
   .left-column .piece-pointer code::before { content: '→ '; }
+  /* Long targets (an element name plus its address) wrap inside the card instead of overflowing it. */
+  .left-column .piece-payload { max-width: 100%; }
+  .left-column .piece-pointer { max-width: 100%; height: auto; min-height: 28px; padding: 3px 9px; white-space: normal; text-align: center; }
   .left-column .piece-alias code::before { content: '≡ '; }
 }
 /* Short laptop screens: slim chrome instead of hiding source lines. */
@@ -496,3 +499,165 @@ dialog>.primary { margin-top: 10px; }
   .frame-heading small, .allocation-heading, .allocation-heading small, .stage-caption, .empty-region, .drop-zone, .array-note, .array-grid .object-name, .pointer-description { font-size: 12px; }
   .drop-zone strong { font-size: 13px; }
 }
+
+/* ---- Memory colors: Stack in UF blue, Heap in UF orange; tiles colored by object kind. ---- */
+:root {
+  --stack-region: #14213d; --stack-edge: #2f4f8f; --stack-title: #a9c3ff;
+  --heap-region: #2a1a10; --heap-edge: #85482a; --heap-title: #ffb08a;
+  --tile-value: #c9dbff; --tile-value-text: #0b1f4d; --tile-value-edge: #e3ecff;
+  --tile-heap: #ffcdb0; --tile-heap-text: #4a1c05; --tile-heap-edge: #ffe3d3;
+  --tile-element: #f3d98b; --tile-element-text: #3a2900; --tile-element-edge: #a7862f;
+  --tile-pointer: #102a63; --tile-pointer-text: #f0f4ff; --tile-pointer-edge: #86a9ff;
+  --tile-alias: #6fd6a4;
+  --tile-dangling: #4a1820; --tile-dangling-text: #ffc6cc; --tile-dangling-edge: #ff8794;
+  --last-change: #ff9461;
+}
+.stack-region { background: var(--stack-region); border-color: var(--stack-edge); }
+.heap-region { background: var(--heap-region); border-color: var(--heap-edge); }
+.stack-region .region-title { color: var(--stack-title); }
+.heap-region .region-title { color: var(--heap-title); }
+.stack-region .region-header { border-bottom-color: #a9c3ff2e; }
+.heap-region .region-header { border-bottom-color: #ffb08a2e; }
+.frame { background: #1b2f57; border-color: #5a7cc4; }
+.frame.caller { background: #172744; border-color: #405a90; }
+.frame-heading { color: #dbe6ff; }
+.heap-allocation { background: #3b2314; border-color: #c4774a; }
+.allocation-heading, .heap-allocation .object-name, .heap-allocation .object-type { color: #ffdcc6; }
+.heap-allocation.unreachable { border-style: dashed; }
+.allocation-heading small { color: #ffc2a3; }
+.stack-region>.drop-zone, .frame>.variable-zone { background: #1d3366; }
+.heap-region>.drop-zone { background: #3a2316; }
+.heap-allocation.drop-cue, .heap-region>.drop-cue { --cue-color: #d8875a; }
+
+.object-header { gap: 6px; }
+.object-type { color: #b9c6dc; }
+.object-name { font-weight: 600; }
+.object-name.unnamed { font-weight: 400; font-style: italic; color: #b9c6dc; }
+#memory .value-cell.kind-value { background: var(--tile-value); color: var(--tile-value-text); border-color: var(--tile-value-edge); }
+#memory .value-cell.kind-heap { background: var(--tile-heap); color: var(--tile-heap-text); border-color: var(--tile-heap-edge); }
+#memory .value-cell.kind-element { background: var(--tile-element); color: var(--tile-element-text); border-color: var(--tile-element-edge); }
+#memory .value-cell.kind-pointer { background: var(--tile-pointer); color: var(--tile-pointer-text); border-color: var(--tile-pointer-edge); }
+#memory .value-cell.kind-pointer .pointer-store-label { color: #b8c9f2; }
+#memory .value-cell.kind-pointer .pointer-target-label { color: #cfdcff; }
+#memory .value-cell.invalid, #memory .value-cell.pointer-dangling { background: var(--tile-dangling); color: var(--tile-dangling-text); border-color: var(--tile-dangling-edge); border-style: dashed; }
+#memory .value-cell.pointer-dangling .pointer-target-label, #memory .value-cell.pointer-dangling .pointer-store-label { color: var(--tile-dangling-text); }
+#memory .value-cell.unknown { background: #24324f !important; color: #dbe6ff !important; border-style: dashed; border-color: #8fa9e0 !important; }
+#memory .heap-allocation .value-cell.unknown, #memory .value-cell.kind-element.unknown { background: #3b2a17 !important; color: #ffe3c2 !important; border-color: #c99a62 !important; }
+#memory .value-cell.has-alias { position: relative; border-color: var(--tile-alias); }
+#memory .value-cell.has-alias::after { content: '≡'; position: absolute; top: 1px; right: 4px; font-size: 12px; line-height: 1; color: #0d3b26; }
+.alias { color: #c9f5de; border-color: var(--tile-alias); background: #12392a; }
+.array-header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 2px; }
+.array-header .array-parent { margin-bottom: 0; }
+.array-via { font-size: 12px; color: #ffd8bf; }
+.stack-region .array-via { color: #c9d8f5; }
+.array-via code { font-size: 13px; color: #fff; }
+.array-note code { font-size: 12px; color: #f5e7d4; white-space: nowrap; }
+.array-element { font: 12px Consolas, 'Liberation Mono', Menlo, monospace; flex: 1 0 auto; width: auto; min-width: max(76px, calc(var(--label-ch, 4) * 1ch + 10px)); }
+#memory .array-grid .object-name { font-size: 12px; }
+/* Labels start at the cell's left edge so arrows can enter interior cells near the right edge. */
+#memory .array-grid .object-header { justify-content: flex-start; padding: 0 4px; }
+#memory .array-grid .address-label { justify-content: flex-start; padding: 0 4px; }
+#memory .array-grid .address-label code { font-size: 13px; }
+.array-grid .object-name { white-space: nowrap; font-weight: 600; }
+.array-grid .value-cell { position: relative; }
+/* Element byte size in the cell corner; generated content keeps the value text clean. */
+.array-grid .value-cell[data-size]::before { content: attr(data-size); position: absolute; right: 4px; bottom: 3px; font: 600 11px Arial, Helvetica, sans-serif; line-height: 1; opacity: .8; }
+.array-header .array-note { flex: 0 0 100%; margin: 0 0 4px; }
+
+/* Pointer cards: "stores <address>" on one line, the target description below. */
+#memory .value-cell.pointer-value { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; column-gap: 6px; row-gap: 2px; text-align: left; }
+.pointer-value .pointer-target-label { grid-column: 1 / -1; }
+.pointer-value .pointer-store-label { font-size: 12px; }
+
+/* Highlights: the last move's object and the code line share the orange accent. */
+.value-cell.changed { outline: 2px solid var(--last-change); outline-offset: 2px; }
+.array-parent.changed { outline: none; }
+.code-line.active.applied { box-shadow: inset 3px 0 var(--last-change); }
+.value-cell.pointer-target { outline: 3px double #9dbbff; outline-offset: 2px; }
+.stack-region>.empty-region { border-color: var(--stack-edge); }
+.heap-region>.empty-region { border-color: var(--heap-edge); }
+.connection-backing { fill: none; stroke: #0a1020; stroke-width: 5; stroke-linejoin: round; }
+.connection-line { fill: none; stroke: #9dbbff; stroke-width: 1.7; stroke-linejoin: round; }
+.connection-start { fill: #9dbbff; }
+.connection.changed { outline: none; }
+.connection.changed .connection-line { stroke: var(--last-change); }
+.connection.changed .connection-start { fill: var(--last-change); }
+.connection.emphasis .connection-line { stroke: #ffffff; stroke-width: 2.8; }
+.connection.emphasis .connection-backing { stroke-width: 6.5; }
+.connection.emphasis .connection-start { fill: #ffffff; }
+.connection.dimmed { opacity: .3; }
+
+/* Key for the kinds currently shown. */
+.memory-key { gap: 6px 16px; font-size: 12px; }
+.memory-key i { width: 12px; height: 12px; border: 1px solid #ffffff55; border-radius: 2px; }
+.key-value { background: var(--tile-value); }
+.key-heap { background: var(--tile-heap); }
+.key-element { background: var(--tile-element); }
+.key-pointer { background: var(--tile-pointer); border-color: var(--tile-pointer-edge) !important; }
+.key-alias { background: #12392a; border-color: var(--tile-alias) !important; }
+.key-dangling { background: var(--tile-dangling); border: 1px dashed var(--tile-dangling-edge) !important; }
+.key-unknown { background: #24324f; border: 1px dashed #8fa9e0 !important; }
+.key-changed { background: transparent; border: 2px solid var(--last-change) !important; }
+
+/* ---- C++ syntax colors (checked for 4.5:1 on the code panel and the active line). ---- */
+.tok-keyword { color: #ffab8a; }
+.tok-type { color: #8cc4ff; }
+.tok-number { color: #f0cf73; }
+.tok-string { color: #a8e0a3; }
+.tok-comment { color: #a9b4c6; font-style: italic; }
+.tok-preprocessor { color: #d6b0ff; }
+.tok-operator { color: #f2b6d6; }
+.tok-function { color: #7fe6d6; }
+.tok-punctuation { color: #c9d3e3; }
+.code-line.active { background: #2c4472; }
+.code-line.active code { color: #ffffff; }
+.prompt-code { background: #2c4472; }
+.code-reference { background: #4f5a33; color: #fff4cf; }
+
+/* Sandbox editor: highlighted text behind a transparent textarea with a visible caret. */
+.editor-wrap { position: relative; background: #1b212c; }
+.editor-highlight, .editor-wrap textarea { margin: 0; border: 0; padding: 14px; font: 12px/1.8 Consolas, 'Liberation Mono', Menlo, monospace; tab-size: 2; white-space: pre; overflow-wrap: normal; word-break: normal; letter-spacing: 0; }
+.editor-highlight { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: #e4ebf7; }
+.editor-wrap textarea { position: relative; background: transparent; color: transparent; -webkit-text-fill-color: transparent; caret-color: #ffffff; overflow: auto; }
+.editor-wrap textarea::selection { background: #4a6aa8; }
+
+/* ---- Step back, sync status, and a lesson list that scales to many lessons. ---- */
+.move-footer { flex-wrap: wrap; row-gap: 6px; }
+.move-footer .quiet { white-space: nowrap; }
+.move-footer #next { margin-left: auto; }
+.move-footer #step-back { margin-left: 14px; }
+.move-footer #cancel-choice { margin-left: 14px; }
+.progress { width: auto; min-width: 145px; }
+.progress-row { display: flex; justify-content: flex-end; align-items: baseline; gap: 10px; }
+.sync-status { font-size: 11px; padding: 1px 7px; border: 1px solid #5d6b82; border-radius: 9px; color: var(--muted); white-space: nowrap; }
+.sync-status[data-state="saved"] { color: #bfeedd; border-color: #6e9a8b; }
+.sync-status[data-state="failed"] { color: #ffc6cc; border-color: #bd858c; }
+.lesson-rail { gap: 22px; }
+#lesson-path { gap: 2px; }
+.path-item { min-height: 44px; padding: 6px 8px; }
+.path-name small { margin-top: 2px; }
+@media (max-width: 720px) {
+  .lesson-rail { flex-wrap: wrap; row-gap: 8px; }
+  #lesson-path { order: 3; flex: 0 0 100%; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+  .path-item { flex: 0 0 auto; width: auto; min-height: 34px; min-width: 32px; padding: 4px; justify-content: center; }
+  .progress { min-width: 0; }
+  .progress-row { flex-direction: column; align-items: flex-end; gap: 3px; }
+  .move-footer { flex-wrap: wrap; }
+  .move-footer #step-back { margin-left: 10px; }
+  .run-controls button { padding: 7px 4px; }
+}
+
+/* Frame identity: the function name is the first thing read in each stack frame. */
+.frame-heading { align-items: baseline; margin-bottom: 12px; }
+.frame-name { display: inline-flex; align-items: baseline; gap: 6px; }
+.frame-name code { font: 700 17px Consolas, monospace; color: #ffffff; letter-spacing: .01em; }
+.frame-name>span { font: 12px Arial, sans-serif; color: #b9c8e6; }
+.frame-heading .frame-status { font: 12px Arial, sans-serif; color: #b9c8e6; }
+.frame:not(.caller) { box-shadow: inset 4px 0 0 #fa4616; }
+.frame:not(.caller) .frame-status { color: #ffffff; background: #0021a5; border: 1px solid #5a7cc4; border-radius: 10px; padding: 1px 8px; font-weight: 700; }
+.frame.caller .frame-name code { color: #dbe6ff; }
+.variable-zone span code { font: 700 13px Consolas, monospace; color: #ffffff; }
+@media (max-width: 600px) { .frame-name code { font-size: 15px; } .frame-heading .frame-status { font-size: 11px; } }
+
+/* Keep a card's "at 0x…" address together when its target wraps. */
+.piece-at { white-space: nowrap; }

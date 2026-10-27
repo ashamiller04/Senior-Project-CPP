@@ -53,7 +53,8 @@ export function snapshot(sim) {
       aliases: [...refs.values()].flatMap(({ entity, target }) => target.isAlive
         ? [{ name: entity.name, target: String(target.objectId), address: target.address }] : []) };
   });
-  const heap = Object.values(sim.memory.heap.objectMap).map(object => describe(object));
+  // Lobster keys heap objects by address and allocates downward; list them in allocation order instead.
+  const heap = Object.values(sim.memory.heap.objectMap).sort((a, b) => a.objectId - b.objectId).map(object => describe(object));
   const statics = Object.values(sim.memory.staticObjects).filter(object => object.isAlive).map(object => ({ ...describe(object), library: !!object.def?.context.isLibrary }));
   const flatten = objects => objects.flatMap(object => [object, ...flatten(object.children)]);
   const roots = [...frames.flatMap(frame => flatten(frame.objects)), ...flatten(statics)];
@@ -145,7 +146,21 @@ export function meaningfulStep(sim) {
 }
 
 export function matches(state, condition) {
-  const local = (frame, name) => state.frames.find(item => item.name === frame)?.objects.find(object => object.name === name);
+  // `name[i]` selects element i of a local array.
+  const local = (frame, name) => {
+    const [, base, index] = String(name).match(/^(\w+)(?:\[(\d+)\])?$/) || [];
+    const object = state.frames.find(item => item.name === frame)?.objects.find(object => object.name === base);
+    return index === undefined ? object : object?.children[Number(index)];
+  };
+  // Pointer/alias targets: 'heap', 'heap:I', 'heap:I:J', or a local (optionally in another frame).
+  const address = (frame, target) => {
+    const heap = String(target).match(/^heap(?::(\d+))?(?::(\d+))?$/);
+    if (heap) {
+      const allocation = state.heap[Number(heap[1] || 0)];
+      return heap[2] === undefined ? allocation?.address : allocation?.children[Number(heap[2])]?.address;
+    }
+    return local(frame, target)?.address;
+  };
   if (condition.frames && JSON.stringify(state.frames.map(frame => frame.name)) !== JSON.stringify(condition.frames)) return false;
   if ('heapCount' in condition && state.heap.length !== condition.heapCount) return false;
   if (condition.local) {
@@ -165,16 +180,18 @@ export function matches(state, condition) {
     if (!object?.initialized || object.value !== value) return false;
   }
   if (condition.pointer) {
-    const [frame, name, target] = condition.pointer; const object = local(frame, name);
+    const [frame, name, target, targetFrame = frame] = condition.pointer; const object = local(frame, name);
     if (!object?.initialized || object.kind !== 'pointer') return false;
-    if (target === 'heap') { if (object.value !== state.heap[0]?.address) return false; }
-    else if (object.value !== local(frame, target)?.address) return false;
+    const expected = address(targetFrame, target);
+    if (expected === undefined || object.value !== expected) return false;
   }
   if (condition.alias) {
-    const [frame, name, target] = condition.alias;
+    const [frame, name, target, targetFrame = frame] = condition.alias;
     const alias = state.frames.find(item => item.name === frame)?.aliases.find(item => item.name === name);
-    if (!alias || alias.target !== local(frame, target)?.id) return false;
+    if (!alias || alias.target !== local(targetFrame, target)?.id) return false;
   }
+  if (condition.absent && local(...condition.absent)) return false;
+  if ('unreachableCount' in condition && state.unreachable.length !== condition.unreachableCount) return false;
   return true;
 }
 

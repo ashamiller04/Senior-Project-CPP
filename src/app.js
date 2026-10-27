@@ -2,8 +2,10 @@ import catalog from '../content/puzzles.json';
 import { describePiece, pieceName } from './pieces.js';
 import { validateMove } from './interaction.js';
 import workerURL, { workerType } from './worker-url.js';
-import { formatAddress, visibleObjects, storageRange, pointerDetails } from './memory-view.js';
+import { formatAddress, formatOffset, formatType, visibleObjects, storageRange, pointerDetails, objectLabels, valueText, rememberStorage, pointerSummary } from './memory-view.js';
 import { routeConnection, connectionPath } from './connection-layout.js';
+import { highlightLines } from './cpp-highlight.js';
+import { createApiClient, levelIdFor } from './api.js';
 
 const lessons = catalog.lessons;
 const $ = id => document.getElementById(id);
@@ -23,12 +25,20 @@ let compiledSource = '', sandboxSource = lessons[0].source, feedback = '', feedb
 let notes = [], sandboxMessage = '', fatal = false;
 let choiceOrder = [];
 let showAddresses = true, inspectedId = null, changedObjects = new Set();
+// Sandbox snapshots already received from the worker; stepping back only changes which one is shown.
+let history = [], historyIndex = -1;
+// Address → region of objects seen in this run, so a dangling pointer can say what happened.
+let storageRegions = new Map();
+let view = { objects: [], labels: new Map(), via: new Map() };
 const copyExample = 'int main() {\n  int* first = new int(5);\n  int* copy = first;\n  *copy = 9;\n  delete first;\n  return 0;\n}';
-const pathNames = ['Function frames', 'Stack & heap', 'Pointers & aliases', 'Dynamic arrays', 'Memory lifetime'];
+// Short navigation captions for the original lessons; other lessons use their own fields.
+const navCaptions = { frames: 'Function frames', placement: 'Stack & heap', aliases: 'Pointers & aliases', arrays: 'Dynamic arrays', lifetime: 'Memory lifetime' };
+const navName = item => item.navTitle || item.shortTitle || navCaptions[item.id] || item.title;
 let reviewIndex = null, trayHeight = 0;
 const lesson = () => lessons[lessonIndex];
 const currentStep = () => lesson().steps[cursor];
 const announce = text => { $('announcement').textContent = text; };
+const pad = (number, width) => String(number).padStart(width, '0');
 function shuffledPieces() {
   const order = currentStep().choices.map((_, index) => index);
   for (let i = order.length - 1; i > 0; i--) {
@@ -37,6 +47,21 @@ function shuffledPieces() {
   }
   return order;
 }
+
+// Backend recording is optional and asynchronous; local feedback never waits for it.
+const remoteProgress = new Map();
+const syncLabels = { offline: 'Offline', saving: 'Saving…', saved: 'Saved', failed: 'Not saved' };
+const syncTitles = { offline: 'Progress is stored in this browser only.', saving: 'Recording your last move.', saved: 'Your moves are recorded.', failed: 'A move could not be recorded. Your lesson continues normally.' };
+const api = createApiClient({
+  onStatus: status => {
+    const element = $('sync-status');
+    element.textContent = syncLabels[status]; element.dataset.state = status; element.title = syncTitles[status];
+  },
+  onProgress: items => {
+    for (const item of items) if (item?.levelId) remoteProgress.set(item.levelId, item);
+    if (items.length) renderSelect();
+  }
+});
 
 class EngineClient {
   constructor() {
@@ -68,104 +93,161 @@ class EngineClient {
 let engine = null;
 function replaceEngine() { engine?.destroy(); engine = new EngineClient(); }
 
+function lessonProgressNote(item) {
+  const remote = remoteProgress.get(levelIdFor(item.id));
+  if (!remote || remote.levelVersion !== catalog.version) return '';
+  if (remote.completed) return ' · saved ✓';
+  const reached = Math.round((remote.bestScore || 0) * item.steps.length / 100);
+  return reached ? ` · saved ${reached}/${item.steps.length}` : '';
+}
 function renderSelect() {
+  const width = String(lessons.length).length < 2 ? 2 : String(lessons.length).length;
   if (mode === 'guided') {
     $('select-label').textContent = 'Learning objective';
-    $('lesson-select').innerHTML = lessons.map((item, index) => `<option value="${index}">${String(index + 1).padStart(2, '0')} / 05 · ${escape(item.title)}${completed.has(item.id) ? ' ✓' : ''}</option>`).join('');
+    $('lesson-select').innerHTML = lessons.map((item, index) => `<option value="${index}">${pad(index + 1, width)} / ${pad(lessons.length, width)} · ${escape(item.title)}${completed.has(item.id) ? ' ✓' : ''}</option>`).join('');
     $('lesson-select').value = lessonIndex;
   } else {
     $('select-label').textContent = 'Example';
     $('lesson-select').innerHTML = `<option value="current">Current code</option><option value="copy">Pointer copy &amp; shared target</option>${lessons.map((item, index) => `<option value="${index}">${escape(item.title)}</option>`).join('')}<option value="leak">Lost heap address</option><option value="null">Null pointer access</option><option value="input">Runtime array size from input</option>`;
     $('lesson-select').value = 'current';
   }
-  $('saved-progress').textContent = `${completed.size} of 5 objectives complete`;
-  $('lesson-path').innerHTML = lessons.map((item, index) => `<button class="path-item${mode === 'guided' && index === lessonIndex ? ' active' : ''}${completed.has(item.id) ? ' done' : ''}" data-lesson="${index}" aria-label="Objective ${index + 1}: ${escape(pathNames[index])}"${mode === 'guided' && index === lessonIndex ? ' aria-current="step"' : ''}><span class="path-number">${completed.has(item.id) ? '✓' : index + 1}</span><span class="path-name">${pathNames[index]}<small>${item.steps.length} steps${completed.has(item.id) ? ' · completed' : ''}</small></span></button>`).join('');
+  $('saved-progress').textContent = `${completed.size} of ${lessons.length} objectives complete`;
+  $('lesson-path').innerHTML = lessons.map((item, index) => {
+    const active = mode === 'guided' && index === lessonIndex, done = completed.has(item.id), remote = lessonProgressNote(item);
+    return `<button class="path-item${active ? ' active' : ''}${done ? ' done' : ''}" data-lesson="${index}" aria-label="Objective ${index + 1}: ${escape(navName(item))}${done ? ', completed' : ''}${remote ? `, ${escape(remote.slice(3))}` : ''}"${active ? ' aria-current="step"' : ''}><span class="path-number">${done ? '✓' : index + 1}</span><span class="path-name">${escape(navName(item))}<small>${item.steps.length} steps${done ? ' · completed' : ''}${escape(remote)}</small></span></button>`;
+  }).join('');
+  // On narrow screens the list scrolls sideways; keep the active lesson in view without moving the page.
+  const path = $('lesson-path'), active = path.querySelector('.active');
+  if (active && path.scrollWidth > path.clientWidth) path.scrollLeft = Math.max(0, active.offsetLeft - path.offsetLeft - (path.clientWidth - active.offsetWidth) / 2);
 }
 
-function codeHTML(source, activeLine) {
-  return source.split('\n').map((line, index) => `<div class="code-line${index + 1 === activeLine ? ' active' : ''}" data-line="${index + 1}"${index + 1 === activeLine ? ' aria-current="step"' : ''}><span class="line-number">${index + 1}</span><code>${escape(line || ' ')}</code>${index + 1 === activeLine ? '<span class="line-marker" aria-hidden="true">▶</span>' : ''}</div>`).join('');
+function currentSource() { return mode === 'guided' ? lesson().source : compiledSource || sandboxSource; }
+// Identifiers to mark in the source: names of inspected/related objects.
+let markedNames = new Set();
+function codeHTML(source, activeLine, applied = false) {
+  const highlighted = highlightLines(source, markedNames);
+  return source.split('\n').map((line, index) => {
+    const active = index + 1 === activeLine;
+    return `<div class="code-line${active ? ' active' : ''}${active && applied ? ' applied' : ''}" data-line="${index + 1}"${active ? ' aria-current="step"' : ''}><span class="line-number">${index + 1}</span><code>${highlighted[index] || ' '}</code>${active ? '<span class="line-marker" aria-hidden="true">▶</span>' : ''}</div>`;
+  }).join('');
 }
 function pieceVisual(piece) {
   if (piece.visual === 'value') return `<span class="piece-payload" aria-hidden="true"><span class="piece-number">${escape(piece.payload)}</span></span>`;
-  if (piece.visual === 'pointer' || piece.visual === 'alias') return `<span class="piece-payload piece-detail piece-${piece.visual}" aria-hidden="true"><span>${piece.visual === 'alias' ? 'Names' : 'Target'}</span><code>${escape(piece.payload)}</code></span>`;
+  if (piece.visual === 'pointer' || piece.visual === 'alias') return `<span class="piece-payload piece-detail piece-${piece.visual}" aria-hidden="true"><span>${piece.visual === 'alias' ? 'Names' : 'Target'}</span><code>${escape(piece.payload).replace(/ at (0x[0-9a-f]+)$/, ' <span class="piece-at">at $1</span>')}</code></span>`;
   if (piece.visual === 'array') return `<span class="piece-payload piece-detail piece-array" aria-hidden="true"><strong>${escape(piece.payload)}</strong><span>elements</span></span>`;
   return '';
 }
 function destination(target, text) {
   if (!ready || lessonComplete) return '';
   const title = target === 'stack' ? 'New function' : target === 'heap' ? 'New heap object' : 'New variable';
-  const caption = target === 'stack' ? 'Drop a function call here' : target === 'heap' ? 'Drop newly allocated memory here' : `Drop into ${target.slice(6)}()`;
-  if (solved) return `<div class="drop-zone inactive${target.startsWith('frame:') ? ' variable-zone' : ''}" aria-hidden="true"><strong>${title}</strong><span>${escape(caption)}</span></div>`;
-  return `<button class="destination drop-zone${target.startsWith('frame:') ? ' variable-zone' : ''}" data-target="${escape(target)}" aria-label="${escape(text)}"><strong>${title}</strong><span>${escape(caption)}</span></button>`;
+  const caption = target === 'stack' ? 'Drop a function call here' : target === 'heap' ? 'Drop newly allocated memory here' : `Drop into <code>${escape(target.slice(6))}()</code>`;
+  if (solved) return `<div class="drop-zone inactive${target.startsWith('frame:') ? ' variable-zone' : ''}" aria-hidden="true"><strong>${title}</strong><span>${caption}</span></div>`;
+  return `<button class="destination drop-zone${target.startsWith('frame:') ? ' variable-zone' : ''}" data-target="${escape(target)}" data-label="${escape(title)}" aria-label="${escape(text)}"><strong>${title}</strong><span>${caption}</span></button>`;
 }
-function objectHTML(object, target, aliases = []) {
+// Object kinds drive tile colors; shape and text carry the same information.
+function objectKind(object, region, inArray) {
+  if (object.kind === 'pointer') return 'pointer';
+  if (object.kind === 'array') return 'array';
+  if (inArray) return 'element';
+  return region === 'heap' ? 'heap' : 'value';
+}
+function objectHTML(object, target, aliases = [], region = 'stack', inArray = false) {
   const interactive = mode === 'guided' && ready && !solved;
-  let value = object.display || `${object.children.length} members`;
-  if (object.kind === 'array') value = `${object.count} elements`;
-  if (object.initialized === false && !object.children.length) value = '?';
-  if (object.kind === 'pointer' && object.initialized) value = object.value === 0 ? 'nullptr' : hex(object.value);
-  const targetLabel = object.targetName === 'allocated object' ? 'heap value' : object.targetName || 'target';
-  const valueHTML = object.kind === 'pointer' && object.initialized
-    ? `<span class="pointer-store-label">Stores address</span><code class="pointer-number">${escape(value)}</code><span class="pointer-target-label">${object.value === 0 ? 'No target' : !object.valid ? 'Dangling / invalid' : object.onePast ? 'One past end' : `Points to ${escape(targetLabel)}`}</span>`
-    : escape(value);
-  const classes = `value-cell${interactive ? ' destination' : ''}${object.kind === 'pointer' ? ' pointer-value' : ''}${object.kind === 'array' ? ' array-parent' : ''}${object.initialized === false && !object.children.length ? ' unknown' : ''}${object.initialized && !object.valid ? ' invalid' : ''}${changedObjects.has(object.id) ? ' changed' : ''}`;
-  const binding = aliases.filter(alias => alias.target === object.id).map(alias => `<span class="alias">${escape(alias.name)} ≡ ${escape(object.name)}</span>`).join('');
-  const pointer = object.kind === 'pointer' && object.initialized && object.value !== 0 && (!object.valid || object.onePast)
-    ? `<div class="pointer-description">${!object.valid ? 'Dangling or invalid target' : 'One past end; cannot dereference'}</div>` : '';
-  const children = object.children.length ? object.kind === 'array' ? arrayHTML(object, target, aliases)
-    : `<div class="nested">${object.children.map((child, index) => objectHTML(child, `${target}:${index}`, aliases)).join('')}</div>` : '';
+  const label = view.labels.get(object.id) || (object.name === 'allocated object' ? '' : object.name);
+  const unknown = object.initialized === false && !object.children.length;
+  const value = valueText(object);
+  const type = formatType(object.type);
+  const summary = object.kind === 'pointer' && !unknown ? pointerSummary(object, view.objects, view.labels, storageRegions) : null;
+  const kind = objectKind(object, region, inArray);
+  const aliasNames = aliases.filter(alias => alias.target === object.id).map(alias => alias.name);
+  const classes = ['value-cell', `kind-${kind}`, interactive && 'destination', object.kind === 'pointer' && 'pointer-value', object.kind === 'array' && 'array-parent',
+    unknown && 'unknown', object.initialized && !object.valid && 'invalid', summary && `pointer-${summary.state}`, aliasNames.length && 'has-alias',
+    changedObjects.has(object.id) && 'changed'].filter(Boolean).join(' ');
+  const shownName = view.via.has(object.id) ? `heap ${type}` : label || 'unnamed';
+  const data = `data-object="${object.id}" data-inspect="${object.id}" data-name="${escape(object.name)}" data-address="${object.address}" data-label="${escape(shownName)}"${interactive ? ` data-target="${escape(target)}"` : ''}`;
+  const binding = aliasNames.map(name => `<span class="alias" title="Reference: another name for ${escape(shownName)}">${escape(name)} ≡ ${escape(shownName)}</span>`).join('');
+  const truncated = object.truncated ? '<p class="small muted">Display truncated; execution still uses the full object.</p>' : '';
   if (object.kind === 'array' && object.children.length) {
-    return `<div class="object array-object" data-inspect-object="${object.id}"${interactive ? ` data-drop-target="${escape(target)}"` : ''}><button class="${classes}" data-object="${object.id}" data-inspect="${object.id}"${interactive ? ` data-target="${escape(target)}"` : ''} aria-label="Inspect ${escape(object.type)} array, ${object.size} bytes">${escape(object.type)}</button>${children}${object.truncated ? '<p class="small muted">Display truncated; execution still uses the full object.</p>' : ''}</div>`;
+    const via = view.via.get(object.id);
+    const heading = `<div class="object-header array-header"><button class="${classes}" ${data} aria-label="Inspect ${escape(type)} array${label ? ` ${escape(label)}` : ''}, ${object.size} bytes, starting at ${hex(object.address)}">${escape(type)}</button>${label && !via ? `<span class="object-name">${escape(label)}</span>` : ''}${via ? `<span class="array-via">reached through <code>${escape(via)}</code></span>` : ''}${binding}${arrayNote(object)}</div>`;
+    return `<div class="object array-object" data-inspect-object="${object.id}"${interactive ? ` data-drop-target="${escape(target)}"` : ''}>${heading}${arrayHTML(object, target, aliases, region)}${truncated}</div>`;
   }
-  return `<div class="object" data-inspect-object="${object.id}"${interactive ? ` data-drop-target="${escape(target)}" data-variable="${escape(object.name)}"` : ''}><div class="object-header"><span class="object-name">${escape(object.name === 'allocated object' ? object.kind === 'array' ? 'array' : 'value' : object.name)}</span><span class="object-type">${escape(object.type)}</span>${binding}</div><button class="${classes}" data-object="${object.id}" data-inspect="${object.id}"${interactive ? ` data-target="${escape(target)}"` : ''} aria-label="${escape(object.name)}: ${escape(value === '?' ? 'uninitialized' : value)}, stored at ${hex(object.address)}">${valueHTML}</button><span class="address-label" data-location="${object.id}"><span>At</span><code>${hex(object.address)}</code><small>${object.size} B</small></span>${pointer}${children}${object.truncated ? '<p class="small muted">Display truncated; execution still uses the full object.</p>' : ''}</div>`;
+  let valueHTML = escape(value);
+  if (summary) {
+    valueHTML = `<span class="pointer-store-label">stores</span><code class="pointer-number">${hex(object.value)}</code><span class="pointer-target-label">${escape(summary.text)}</span>`;
+  }
+  const ariaValue = unknown ? 'uninitialized' : summary ? `stores ${hex(object.value)}, ${summary.text.replace('→', 'points to')}` : value;
+  const children = object.children.length ? `<div class="nested">${object.children.map((child, index) => objectHTML(child, `${target}:${index}`, aliases, region)).join('')}</div>` : '';
+  const via = view.via.get(object.id);
+  const nameHTML = label ? `<span class="object-name">${escape(label)}</span>` : via ? `<span class="array-via">reached through <code>${escape(via)}</code></span>` : '<span class="object-name unnamed">unnamed</span>';
+  const header = inArray ? `<div class="object-header">${nameHTML}</div>` : `<div class="object-header"><span class="object-type">${escape(type)}</span>${nameHTML}${binding}</div>`;
+  return `<div class="object" data-inspect-object="${object.id}"${interactive ? ` data-drop-target="${escape(target)}" data-variable="${escape(object.name)}"` : ''}>${header}<button class="${classes}" ${data} aria-label="${escape(shownName)}: ${escape(ariaValue)}, ${object.size} bytes stored at ${hex(object.address)}"${inArray ? ` data-size="${object.size} B"` : ''}>${valueHTML}</button><span class="address-label" data-location="${object.id}"><span>At</span><code>${hex(object.address)}</code><small>${object.size} B</small></span>${children}${truncated}</div>`;
 }
-function arrayHTML(array, target, aliases) {
-  const elements = array.children.map((child, index) => `<div class="array-element">${objectHTML(child, `${target}:${index}`, aliases)}</div>`).join('');
-  return `<div class="memory-window" role="region" tabindex="0" aria-label="Contiguous array elements; scroll for more elements"><div class="array-grid">${elements}</div></div><p class="array-note">${array.size} contiguous bytes${array.truncated ? ` · ${array.count - array.children.length} elements not shown` : ''}</p>`;
+function arrayHTML(array, target, aliases, region) {
+  const longest = Math.max(...array.children.map(child => (view.labels.get(child.id) || child.name).length), 4);
+  const elements = array.children.map((child, index) => `<div class="array-element">${objectHTML(child, `${target}:${index}`, aliases, region, true)}</div>`).join('');
+  return `<div class="memory-window" role="region" tabindex="0" aria-label="Contiguous array elements; scroll for more elements"><div class="array-grid" style="--label-ch:${longest}">${elements}</div></div>`;
+}
+// The contiguity caption sits above the cells, leaving the space below them free for arrows.
+function arrayNote(array) {
+  const elementSize = array.children[0]?.size;
+  const layout = elementSize && array.count ? ` (${array.count} × ${elementSize} B)` : '';
+  return `<p class="array-note">${array.size} contiguous bytes${layout}: <code>${hex(array.address)}</code>–<code>${hex(array.address + array.size - 1)}</code>${array.truncated ? ` · ${array.count - array.children.length} elements not shown` : ''}</p>`;
 }
 
+function displayName(object) {
+  if (!object) return '';
+  const label = view.labels.get(object.id);
+  const via = view.via.get(object.id);
+  if (object.name === 'allocated object') return via ? `heap ${formatType(object.type)} (through ${via})` : `heap ${formatType(object.type)}`;
+  return label || object.name;
+}
 function renderInspection() {
-  const objects = visibleObjects(memory);
+  const objects = view.objects;
   const object = objects.find(item => item.id === inspectedId);
   const panel = $('object-inspector');
   if (!object) inspectedId = null;
   panel.hidden = !object;
   const related = new Set(object ? [object.id] : []);
+  let pointerTarget = null;
   if (object) {
     const range = storageRange(object);
     const details = object.kind === 'pointer' ? pointerDetails(object, objects) : null;
-    if (details?.target) { related.add(details.target.id); details.peers.forEach(peer => related.add(peer.id)); }
-    const incoming = objects.filter(item => item.kind === 'pointer' && item.valid && item.target === object.id);
+    if (details?.target) { pointerTarget = details.target.id; related.add(details.target.id); details.peers.forEach(peer => related.add(peer.id)); }
+    const incoming = objects.filter(item => item.kind === 'pointer' && item.valid && !item.onePast && item.target === object.id);
     incoming.forEach(pointer => related.add(pointer.id));
-    let fields = `<div><dt>Stored at</dt><dd>${hex(object.address)}</dd></div><div><dt>Type / size</dt><dd>${escape(object.type)} · ${object.size} B</dd></div>`;
+    let fields = `<div><dt>Stored at</dt><dd>${hex(object.address)}</dd></div><div><dt>Type / size</dt><dd>${escape(formatType(object.type))} · ${object.size} B</dd></div>`;
     let explanation = '';
     if (details) {
-      fields += `<div><dt>Stores</dt><dd>${details.storedAddress === null ? 'Uninitialized' : details.storedAddress === 0 ? 'nullptr' : hex(details.storedAddress)}</dd></div><div><dt>Target</dt><dd>${details.target ? escape(details.target.name === 'allocated object' ? 'heap value' : details.target.name) : escape(details.state)}</dd></div>`;
+      const summary = pointerSummary(object, objects, view.labels, storageRegions);
+      fields += `<div><dt>Stores</dt><dd>${details.storedAddress === null ? 'Uninitialized' : details.storedAddress === 0 ? '0x0 (nullptr)' : hex(details.storedAddress)}</dd></div><div><dt>Target</dt><dd>${details.target ? escape(displayName(details.target)) : escape(summary.text.replace('→ ', ''))}</dd></div>`;
       if (details.target) {
-        fields += `<div><dt>Value at target</dt><dd>${escape(details.target.initialized === false ? 'Uninitialized' : details.target.display || `${details.target.children.length} members`)}</dd></div>`;
-        explanation = details.peers.length ? `${details.peers.map(peer => peer.name).join(', ')} also stores this address. These pointers refer to one object; there is no second copy of its value.` : `The pointer occupies its own storage at ${hex(object.address)}. Its stored address identifies another object.`;
+        fields += `<div><dt>Value at target</dt><dd>${escape(details.target.initialized === false ? 'Uninitialized' : valueText(details.target))}</dd></div>`;
+        explanation = details.peers.length ? `${details.peers.map(peer => peer.name).join(', ')} also stores this address. These pointers refer to one object; there is no second copy of its value.` : `The pointer occupies its own storage at ${hex(object.address)}. Its stored address, ${hex(object.value)}, is where the target begins.`;
       } else if (details.state === 'dangling or invalid') explanation = `This pointer still stores ${hex(object.value)}, but the target is no longer valid. Deleting an allocation does not set pointers to nullptr. Do not dereference it.`;
       else if (details.state === 'one past end') explanation = 'This address is just beyond the array. It is not another element and cannot be dereferenced.';
-      else if (details.state === 'null') explanation = 'nullptr represents no target. Clearing a pointer does not free an allocation.';
+      else if (details.state === 'null') explanation = 'nullptr means the pointer has no target. Setting a pointer to nullptr does not free an allocation.';
     } else {
-      fields += `<div><dt>Stored value</dt><dd>${escape(object.initialized === false ? 'Uninitialized' : object.display || `${object.count || object.children.length} elements`)}</dd></div><div><dt>Byte range</dt><dd>${hex(range.start)} – ${hex(range.end)}</dd></div>`;
+      fields += `<div><dt>Stored value</dt><dd>${escape(object.initialized === false ? 'Uninitialized' : valueText(object))}</dd></div><div><dt>Byte range</dt><dd>${hex(range.start)}–${hex(range.end)}</dd></div>`;
       const array = objects.find(item => item.kind === 'array' && item.children.some(child => child.id === object.id));
-      if (array) explanation = `${hex(array.address)} + ${array.children.findIndex(child => child.id === object.id)} × ${object.size} bytes = ${hex(object.address)}. This element occupies ${object.size} consecutive bytes.`;
-      else if (incoming.length) explanation = `${incoming.map(pointer => pointer.name).join(', ')} points here. Writing through those pointers changes this same object.`;
+      if (array) {
+        const index = array.children.findIndex(child => child.id === object.id);
+        const offset = object.address - array.address;
+        // The offset is computed in decimal, then written in hex so the sum is in one base.
+        explanation = `${hex(array.address)} + ${index} × ${object.size} B = ${hex(array.address)} + ${formatOffset(offset)} = ${hex(object.address)}. This element occupies ${object.size} consecutive bytes (${offset} bytes after the array start).`;
+      } else if (incoming.length) explanation = `${incoming.map(pointer => pointer.name).join(', ')} points here. Writing through those pointers changes this same object.`;
     }
-    panel.innerHTML = `<div class="inspector-heading"><h3>${escape(object.name === 'allocated object' ? 'Heap allocation' : object.name)}</h3><button class="quiet" data-close-inspector aria-label="Close memory details">Close</button></div><dl>${fields}</dl>${explanation ? `<p>${escape(explanation)}</p>` : ''}`;
+    panel.innerHTML = `<div class="inspector-heading"><h3>${escape(displayName(object))}</h3><button class="quiet" data-close-inspector aria-label="Close memory details">Close</button></div><dl>${fields}</dl>${explanation ? `<p>${escape(explanation)}</p>` : ''}`;
   }
   document.querySelectorAll('[data-object]').forEach(cell => {
     cell.classList.toggle('inspected', cell.dataset.object === inspectedId);
     cell.classList.toggle('related-object', related.has(cell.dataset.object) && cell.dataset.object !== inspectedId);
+    cell.classList.toggle('pointer-target', cell.dataset.object === pointerTarget);
   });
   document.querySelectorAll('[data-location]').forEach(label => label.classList.toggle('related-address', related.has(label.dataset.location)));
-  const names = new Set(objects.filter(item => related.has(item.id) && /^[a-zA-Z_]\w*$/.test(item.name)).map(item => item.name));
-  const source = mode === 'guided' ? lesson().source : compiledSource || sandboxSource;
-  document.querySelectorAll('.code-line code').forEach((line, index) => {
-    const text = source.split('\n')[index] || ' ';
-    line.innerHTML = names.size ? text.split(new RegExp(`(\\b(?:${[...names].join('|')})\\b)`, 'g')).map(part => names.has(part) ? `<mark class="code-reference">${escape(part)}</mark>` : escape(part)).join('') : escape(text);
-  });
+  markedNames = new Set(objects.filter(item => related.has(item.id) && /^[a-zA-Z_]\w*$/.test(item.name)).map(item => item.name));
+  const highlighted = highlightLines(currentSource(), markedNames);
+  document.querySelectorAll('.code-line code').forEach((line, index) => { line.innerHTML = highlighted[index] || ' '; });
   scheduleConnections();
 }
 
@@ -177,17 +259,18 @@ function inspectObject(id) {
 function renderMemory() {
   clearDropHover();
   const state = memory || emptyMemory();
+  view = { objects: visibleObjects(state), ...objectLabels(state) };
   const guided = mode === 'guided';
   const canPlace = guided && ready && !solved && !lessonComplete;
   const visibleFrames = state.frames.filter(frame => !frame.library);
   const visibleStatics = state.statics.filter(object => !object.library);
-  const frames = [...visibleFrames].reverse().map((frame, index) => `<div class="frame${index ? ' caller' : ''}"${canPlace ? ` data-drop-target="frame:${escape(frame.name)}"` : ''}><div class="frame-heading"><span>${escape(frame.name)}()</span><small>${index === 0 ? 'Active' : 'Caller'}</small></div><div class="frame-body">${frame.objects.map(object => objectHTML(object, `object:${frame.name}:${object.name}`, frame.aliases)).join('') || '<p class="empty-frame">No variables yet.</p>'}</div>${guided ? destination(`frame:${frame.name}`, `${frame.name}() frame`) : ''}</div>`).join('');
-  const heap = state.heap.map((object, index) => `<div class="heap-allocation"${canPlace ? ` data-drop-target="heap:${index}"` : ''}><div class="allocation-heading"><span>Heap ${object.kind === 'array' ? 'array' : 'value'} ${index + 1}</span></div>${objectHTML(object, `heap:${index}`)}</div>`).join('');
+  const frames = visibleFrames.map((frame, index, all) => `<div class="frame${index < all.length - 1 ? ' caller' : ''}"${canPlace ? ` data-drop-target="frame:${escape(frame.name)}"` : ''}><div class="frame-heading"><span class="frame-name"><code>${escape(frame.name)}()</code><span>frame</span></span><small class="frame-status">${index === all.length - 1 ? 'Running' : `Waiting for ${escape(all[index + 1].name)}()`}</small></div><div class="frame-body">${frame.objects.map(object => objectHTML(object, `object:${frame.name}:${object.name}`, visibleFrames.flatMap(owner => owner.aliases), 'stack')).join('') || '<p class="empty-frame">No variables yet.</p>'}</div>${guided ? destination(`frame:${frame.name}`, `${frame.name}() frame`) : ''}</div>`).join('');
+  const heap = state.heap.map((object, index) => `<div class="heap-allocation${state.unreachable?.includes(object.id) ? ' unreachable' : ''}"${canPlace ? ` data-drop-target="heap:${index}"` : ''}><div class="allocation-heading"><span>Heap ${object.kind === 'array' ? 'array' : 'value'} ${index + 1}</span>${state.unreachable?.includes(object.id) ? '<small>No pointer stores this address</small>' : ''}</div>${objectHTML(object, `heap:${index}`, [], 'heap')}</div>`).join('');
   const stackIcon = '<svg class="region-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4"/></svg>';
   const heapIcon = '<svg class="region-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="8" width="7" height="7" rx="1"/><rect x="4" y="15" width="7" height="7" rx="1"/></svg>';
   $('memory').classList.toggle('placing', canPlace && chosen !== null);
-  $('memory').innerHTML = `<section class="stack-region"${canPlace ? ' data-region-target="stack"' : ''}><div class="region-header"><h3 class="region-title">${stackIcon}<span>Stack</span></h3><small class="region-note">Locals end on return</small></div>${guided ? destination('stack', 'Add a function to the stack') : ''}${frames || '<div class="empty-region"><strong>No functions on the stack</strong></div>'}</section><section class="heap-region"${canPlace ? ' data-region-target="heap"' : ''}><div class="region-header"><h3 class="region-title">${heapIcon}<span>Heap</span></h3><small class="region-note">Stays until freed</small></div>${heap || (guided && ready && !lessonComplete ? '' : '<div class="empty-region"><strong>No heap memory in use</strong></div>')}${guided ? destination('heap', 'Add memory to the heap') : ''}</section>${visibleStatics.length ? `<details class="static-region"><summary>Global variables (${visibleStatics.length})</summary><p>These variables exist for the whole program.</p>${visibleStatics.map(object => objectHTML(object, `static:${object.name}`)).join('')}</details>` : ''}${state.atEnd && state.heap.length ? `<div class="leak-warning">Memory leak: ${state.heap.length} allocation${state.heap.length === 1 ? '' : 's'} remain after the program returned. Ending a frame does not free dynamic storage.</div>` : ''}`;
-  $('unknown-key').hidden = !JSON.stringify([visibleFrames, state.heap, visibleStatics]).includes('"initialized":false');
+  $('memory').innerHTML = `<section class="stack-region"${canPlace ? ' data-region-target="stack"' : ''}><div class="region-header"><h3 class="region-title">${stackIcon}<span>Stack</span></h3><small class="region-note">Locals end on return</small></div>${frames || '<div class="empty-region"><strong>No functions on the stack</strong></div>'}${guided ? destination('stack', 'Add a function to the stack') : ''}</section><section class="heap-region"${canPlace ? ' data-region-target="heap"' : ''}><div class="region-header"><h3 class="region-title">${heapIcon}<span>Heap</span></h3><small class="region-note">Stays until freed</small></div>${heap || (guided && ready && !lessonComplete ? '' : '<div class="empty-region"><strong>No heap memory in use</strong></div>')}${guided ? destination('heap', 'Add memory to the heap') : ''}</section>${visibleStatics.length ? `<details class="static-region"><summary>Global variables (${visibleStatics.length})</summary><p>These variables exist for the whole program.</p>${visibleStatics.map(object => objectHTML(object, `static:${object.name}`, [], 'static')).join('')}</details>` : ''}${state.atEnd && state.heap.length ? `<div class="leak-warning">Memory leak: ${state.heap.length} allocation${state.heap.length === 1 ? '' : 's'} remain after the program returned. Ending a frame does not free dynamic storage.</div>` : ''}`;
+  renderKey();
   if (canPlace) {
     const targets = $('memory').querySelectorAll('.drop-zone, .frame[data-drop-target], .heap-allocation[data-drop-target], .value-cell[data-target]');
     targets.forEach((target, index) => {
@@ -204,10 +287,28 @@ function renderMemory() {
   updateSelection();
   refreshProximity();
 }
+// A key for the object kinds currently on screen; it lists only what is visible.
+function renderKey() {
+  const cells = $('memory').querySelectorAll('.value-cell');
+  const has = selector => [...cells].some(cell => cell.matches(selector));
+  const entries = [
+    ['.kind-value', 'value', 'Stack value'], ['.kind-heap', 'heap', 'Heap value'], ['.kind-element', 'element', 'Array element'],
+    ['.kind-pointer:not(.invalid)', 'pointer', 'Pointer'], ['.has-alias', 'alias', 'Reference (alias)'], ['.invalid', 'dangling', 'Dangling pointer'],
+    ['.unknown', 'unknown', '? Uninitialized'], ['.changed', 'changed', 'Changed by last move']
+  ].filter(([selector]) => has(selector));
+  $('memory-key').hidden = !entries.length;
+  $('memory-key').innerHTML = entries.map(([, kind, text]) => `<span><i class="key-${kind}" aria-hidden="true"></i>${text}</span>`).join('');
+}
 let connectionFrame = null;
 function scheduleConnections() {
   if (connectionFrame !== null) return;
   connectionFrame = requestAnimationFrame(() => { connectionFrame = null; drawConnections(); });
+}
+function fullyVisible(element) {
+  const window = element.closest('.memory-window')?.getBoundingClientRect();
+  if (!window) return true;
+  const box = element.getBoundingClientRect();
+  return box.left >= window.left - 1 && box.right <= window.right + 1;
 }
 function drawConnections() {
   const svg = $('connections'); svg.innerHTML = '<defs><marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="context-stroke"/></marker></defs>';
@@ -220,20 +321,33 @@ function drawConnections() {
     if (right - left < 4) return null;
     return { left: left - bounds.left, right: right - bounds.left, top: box.top - bounds.top, bottom: box.bottom - bounds.top };
   };
-  const boxes = new Map([...$('memory').querySelectorAll('.value-cell, .object-name, .object-type, .alias, .address-label code, .address-label>span, .address-label small, .frame-heading>span, .frame-heading small, .allocation-heading>span, .allocation-heading small, .array-note, .region-title>span')].map(element => [element, rectangle(element)]).filter(([, box]) => box));
-  const objects = visibleObjects(memory);
-  for (const object of objects.filter(object => object.kind === 'pointer' && object.target && object.valid && !object.onePast)) {
+  const boxes = new Map([...$('memory').querySelectorAll('.value-cell, .object-name, .object-type, .alias, .array-via, .address-label code, .address-label>span, .address-label small, .frame-name, .frame-heading small, .allocation-heading>span, .allocation-heading small, .array-note, .region-title>span')].map(element => [element, rectangle(element)]).filter(([, box]) => box));
+  // Keep arrows out of each frame's left padding, where they would run along frame borders and labels.
+  const gutters = [...$('memory').querySelectorAll('.stack-region .frame')].map(frame => {
+    const box = frame.getBoundingClientRect(), region = frame.closest('.stack-region').getBoundingClientRect();
+    return { left: region.left - bounds.left, right: box.left + parseFloat(getComputedStyle(frame).paddingLeft) - 2 - bounds.left, top: box.top - bounds.top, bottom: box.bottom - bounds.top };
+  });
+  const pointers = view.objects.filter(object => object.kind === 'pointer' && object.target && object.valid && !object.onePast);
+  // Inspecting a pointer (or its target) emphasizes that arrow and quiets the others.
+  const focus = pointers.some(object => inspectedId === object.id || inspectedId === object.target);
+  for (const object of pointers) {
     const from = $('memory').querySelector(`[data-object="${object.id}"]`), to = $('memory').querySelector(`[data-object="${object.target}"]`);
     const source = boxes.get(from), target = boxes.get(to);
-    if (!source || !target) continue;
-    const points = routeConnection({ source, target, obstacles: [...boxes].filter(([element]) => element !== from && element !== to).map(([, box]) => box), width: bounds.width, height: bounds.height });
+    // A cell partly scrolled out of its array window has no real edge to attach to.
+    if (!source || !target || !fullyVisible(from) || !fullyVisible(to)) continue;
+    const points = routeConnection({ source, target, obstacles: [...[...boxes].filter(([element]) => element !== from && element !== to).map(([, box]) => box), ...gutters], width: bounds.width, height: bounds.height });
     if (!points) continue;
     const path = connectionPath(points), start = points[0];
     const highlighted = inspectedId === object.id || inspectedId === object.target;
-    svg.insertAdjacentHTML('beforeend', `<path d="${path}" fill="none" stroke="#111b2b" stroke-width="5" stroke-linejoin="round"/><path data-pointer="${object.id}" data-target-object="${object.target}" data-route="${escape(JSON.stringify(points))}" d="${path}" fill="none" stroke="${highlighted ? '#ffffff' : '#aacbff'}" stroke-width="${highlighted ? 2.8 : 1.7}" stroke-linejoin="round" marker-end="url(#arrow)"/><circle cx="${start.x}" cy="${start.y}" r="3" fill="#aacbff"/>`);
+    const state = highlighted ? ' emphasis' : focus ? ' dimmed' : changedObjects.has(object.id) ? ' changed' : '';
+    svg.insertAdjacentHTML('beforeend', `<g class="connection${state}"><path class="connection-backing" d="${path}"/><path class="connection-line" data-pointer="${object.id}" data-target-object="${object.target}" data-route="${escape(JSON.stringify(points))}" d="${path}" marker-end="url(#arrow)"/><circle class="connection-start" cx="${start.x}" cy="${start.y}" r="3"/></g>`);
   }
 }
 
+function canStepBack() {
+  if (mode === 'guided') return ready && (lessonComplete || solved || cursor > 0);
+  return !busy && historyIndex > 0;
+}
 function render() {
   const guided = mode === 'guided';
   document.body.classList.toggle('sandbox', !guided);
@@ -245,15 +359,17 @@ function render() {
   $('progress').hidden = !guided;
   $('guided-tab').classList.toggle('active', guided); $('guided-tab').setAttribute('aria-pressed', guided);
   $('sandbox-tab').classList.toggle('active', !guided); $('sandbox-tab').setAttribute('aria-pressed', !guided);
-  $('title').textContent = guided ? pathNames[lessonIndex] : 'Sandbox';
+  $('title').textContent = guided ? navName(lesson()) : 'Sandbox';
   $('sandbox-controls').hidden = guided; $('sandbox-summary').hidden = guided; $('move').hidden = !guided || lessonComplete;
   $('completion').hidden = !guided || !lessonComplete;
-  $('code-lines').hidden = !guided && editing; $('editor').hidden = guided || !editing;
+  $('code-lines').hidden = !guided && editing; $('editor-wrap').hidden = guided || !editing;
   $('edit-code').hidden = guided || editing;
+  if (!guided && editing) paintEditor();
   const reviewing = guided && lessonComplete && reviewIndex !== null;
-  $('code-lines').innerHTML = codeHTML(guided ? lesson().source : compiledSource || sandboxSource, reviewing ? lesson().steps[reviewIndex].line : guided && ready && !lessonComplete ? currentStep().line : !dirty ? memory?.line : null);
+  const viewingHistory = !guided && historyIndex >= 0 && historyIndex < history.length - 1;
+  $('code-lines').innerHTML = codeHTML(currentSource(), reviewing ? lesson().steps[reviewIndex].line : guided && ready && !lessonComplete ? currentStep().line : !dirty ? memory?.line : null, guided && solved && !lessonComplete);
   const line = guided && !lessonComplete ? currentStep()?.line : memory?.line;
-  $('line-caption').textContent = reviewing ? `After step ${reviewIndex + 1}` : line ? `Line ${line}` : guided && lessonComplete ? 'Complete' : '';
+  $('line-caption').textContent = reviewing ? `After step ${reviewIndex + 1}` : viewingHistory ? `Earlier state · line ${line ?? '—'}` : line ? `Line ${line}` : guided && lessonComplete ? 'Complete' : '';
   $('review').hidden = !reviewing;
   if (reviewing) {
     const steps = lesson().steps;
@@ -262,6 +378,7 @@ function render() {
   $('engine-status').hidden = guided;
   $('editor-note').hidden = guided || !dirty;
   $('editor-note').textContent = 'Compile to update memory.';
+  $('sync-status').hidden = !guided;
   if (guided) {
     const count = lessonComplete ? lesson().steps.length : cursor + (solved ? 1 : 0);
     $('progress-label').textContent = `Step ${Math.min(cursor + 1, lesson().steps.length)} of ${lesson().steps.length}${lessonComplete ? ' · complete' : ''}`;
@@ -272,7 +389,7 @@ function render() {
       while (first > 0 && steps[first - 1].line === step.line) first--;
       while (last < steps.length - 1 && steps[last + 1].line === step.line) last++;
       const text = lesson().source.split('\n')[step.line - 1].trim();
-      $('instruction').innerHTML = `<span class="prompt-line">Line ${step.line}</span><code class="prompt-code">${escape(text)}</code>${last > first ? `<span class="prompt-part">Part ${cursor - first + 1} of ${last - first + 1}</span>` : ''}`;
+      $('instruction').innerHTML = `<span class="prompt-line">Line ${step.line}</span><code class="prompt-code">${highlightLines(text)[0]}</code>${last > first ? `<span class="prompt-part">Part ${cursor - first + 1} of ${last - first + 1}</span>` : ''}`;
     } else $('instruction').textContent = 'Preparing your lesson…';
     // When every piece shares an action title, emphasize the part that differs.
     $('choices').classList.toggle('subject-first', ready && new Set(choiceOrder.map(index => describePiece(currentStep().choices[index]).title)).size === 1);
@@ -294,22 +411,25 @@ function render() {
     document.querySelector('.tray-header').hidden = lessonComplete;
     $('next').disabled = !ready || !solved;
     $('next').textContent = cursor === lesson().steps.length - 1 ? 'Finish exercise' : 'Continue';
+    $('step-back').disabled = !canStepBack();
     $('hint-text').textContent = currentStep()?.hint || '';
     $('interaction-help').textContent = trayHelp();
     $('transfer').textContent = lesson().transfer; $('answer').textContent = lesson().answer;
     $('next-lesson').textContent = lessonIndex === lessons.length - 1 ? 'Review exercises' : 'Next exercise';
   } else {
-    $('engine-status').textContent = busy ? running ? 'Running' : 'Working' : dirty ? 'Source changed' : fatal ? 'Stopped' : memory?.atEnd ? 'Finished' : memory?.blocked ? 'Needs input' : runnable ? 'Paused' : 'Ready to compile';
+    const atHead = historyIndex === history.length - 1;
+    $('engine-status').textContent = busy ? running ? 'Running' : 'Working' : dirty ? 'Source changed' : !atHead ? `Viewing step ${historyIndex} of ${history.length - 1}` : fatal ? 'Stopped' : memory?.atEnd ? 'Finished' : memory?.blocked ? 'Needs input' : runnable ? 'Paused' : 'Ready to compile';
     $('compile').disabled = busy;
-    $('step').disabled = busy || dirty || !runnable || fatal || memory?.atEnd || memory?.blocked;
-    $('run').disabled = !running && (busy || dirty || !runnable || fatal || memory?.atEnd || memory?.blocked);
+    $('back').disabled = !canStepBack() || dirty;
+    $('step').disabled = busy || dirty || !runnable || (atHead && (fatal || memory?.atEnd || memory?.blocked));
+    $('run').disabled = !running && (busy || dirty || !runnable || (atHead && (fatal || memory?.atEnd || memory?.blocked)));
     $('run').textContent = running ? 'Stop' : 'Run';
     $('reset-run').disabled = busy || !compiledSource;
     $('run-status').textContent = sandboxMessage;
     $('output').textContent = memory?.output || 'No output yet.';
-    $('input-form').hidden = !memory?.blocked || dirty || busy || fatal;
+    $('input-form').hidden = !memory?.blocked || dirty || busy || fatal || !atHead;
     const diagnostics = [...notes, ...(memory?.events || [])];
-    if (fatal && sandboxMessage) diagnostics.push({ kind: 'execution stopped', message: sandboxMessage });
+    if (fatal && sandboxMessage && atHead) diagnostics.push({ kind: 'execution stopped', message: sandboxMessage });
     $('diagnostics').hidden = !diagnostics.length;
     $('diagnostic-list').innerHTML = diagnostics.map(note => `<li>${note.line ? `Line ${note.line}: ` : ''}${escape(note.kind)} — ${escape(note.message)}</li>`).join('');
   }
@@ -319,14 +439,16 @@ function render() {
 async function loadLesson(index = lessonIndex) {
   const token = ++generation;
   lessonIndex = index; mode = 'guided'; ready = false; prepared = null; cursor = 0; solved = false; chosen = null; lessonComplete = false;
-  selectedDestination = null; reviewIndex = null;
+  selectedDestination = null; reviewIndex = null; storageRegions = new Map();
   running = false; busy = false; feedback = ''; feedbackKind = ''; memory = emptyMemory(); inspectedId = null; changedObjects.clear(); $('hint-text').hidden = true;
   choiceOrder = shuffledPieces();
   replaceEngine(); renderSelect(); render();
   try {
     const result = await engine.request('lesson', { lesson: lesson() });
     if (token !== generation) return;
-    prepared = result; memory = result.initial; ready = true; render();
+    prepared = result; memory = result.initial; ready = true;
+    [result.initial, ...result.checkpoints].forEach(state => rememberStorage(storageRegions, state));
+    render();
   } catch (error) {
     if (token !== generation || error.message === 'Canceled') return;
     feedback = error.message; feedbackKind = 'error'; render();
@@ -378,13 +500,17 @@ function selectDestination(target) {
     : target.matches('.heap-allocation') ? `.heap-allocation[data-drop-target="${CSS.escape(targetName(target))}"]`
     : `.drop-zone[data-target="${CSS.escape(targetName(target))}"]`;
   if (selectedDestination?.selector === selector) { cancelSelection(); return; }
-  const label = target.matches('.frame') ? `${target.querySelector('.frame-heading>span').textContent} frame`
-    : target.matches('.heap-allocation') ? target.querySelector('.allocation-heading>span').textContent
-    : target.matches('.drop-zone') ? target.querySelector('strong').textContent
-    : target.parentElement.querySelector('.object-name')?.textContent || 'Array';
+  const label = destinationLabel(target);
   selectedDestination = { selector, target: targetName(target), label };
   updateSelection();
   announce(`${label} selected. Choose a piece to place here.`);
+}
+function destinationLabel(target) {
+  if (!target) return 'That destination';
+  return target.matches('.frame') ? `${target.querySelector('.frame-name code').textContent} frame`
+    : target.matches('.heap-allocation') ? target.querySelector('.allocation-heading>span').textContent
+    : target.matches('.drop-zone') ? target.querySelector('strong').textContent
+    : target.dataset.label || 'Array';
 }
 function resetSelection() {
   chosen = null; selectedDestination = null; inspectedId = null;
@@ -393,11 +519,47 @@ function resetSelection() {
 function cancelSelection() {
   resetSelection(); announce('Selection canceled.');
 }
+// Specific feedback for a wrong destination. It explains what the chosen
+// destination means; it never names the expected destination.
+function destinationMessage(target, label) {
+  const step = currentStep();
+  const authored = step.targetErrors?.[target] ?? step.targetError;
+  if (authored) return authored;
+  const piece = describePiece(label);
+  const element = document.querySelector(`#memory [data-target="${CSS.escape(target)}"], #memory [data-drop-target="${CSS.escape(target)}"]`);
+  const where = destinationLabel(element);
+  if (target === 'stack') return `New function adds a stack frame for a function call. “${label}” does not call a function.`;
+  if (target === 'heap') return `New heap object is only for memory created with new. “${label}” does not allocate memory.`;
+  if (target.startsWith('frame:')) {
+    const name = target.slice(6);
+    if (/stack$/.test(label)) return `This action does not apply to ${name}(). Check which function the highlighted line returns from or keeps running.`;
+    return `Dropping on ${name}() creates a new local variable there. Check whether “${label}” declares a variable in that function or changes an object that already exists.`;
+  }
+  if (target.startsWith('heap:')) {
+    if (/^delete/.test(label)) return `${where} is not the allocation that ${piece.subject} stores the address of. Compare the pointer’s stored address with each allocation’s location.`;
+    return `“${label}” does not change ${where}. Compare the highlighted line with what each pointer stores.`;
+  }
+  const objectName = element?.dataset.label || where;
+  if (piece.subject?.startsWith('*') && objectName === piece.subject.slice(1)) return `Writing through ${piece.subject} changes the object ${objectName} points to, not the address stored in ${objectName}.`;
+  if (piece.visual === 'pointer' || piece.visual === 'null') return `“${label}” changes the pointer ${piece.subject}. ${objectName} is a different object.`;
+  if (/^delete/.test(label)) return `delete frees heap memory. ${objectName} is not a heap allocation that delete can free.`;
+  return `“${label}” changes ${piece.subject}, not ${objectName}. Compare the highlighted line with that object’s name.`;
+}
+function choiceMessage(index) {
+  const step = currentStep(), label = step.choices[index];
+  const authored = step.errors?.[index] ?? step.errors?.[label];
+  return authored || `“${label}” does not match line ${step.line}. Compare its effect with the highlighted code.`;
+}
 function place(target) {
-  const result = validateMove({ mode, ready, solved, choice: chosen, target, step: currentStep() });
+  const step = currentStep(), choice = chosen;
+  const result = validateMove({ mode, ready, solved, choice, target, step });
+  if (result.accepted || result.reason === 'action' || result.reason === 'destination') {
+    // Recorded after local feedback is decided; the request never delays the UI.
+    queueMicrotask(() => api.recordMove({ lessonId: lesson().id, levelVersion: catalog.version, stepIndex: cursor, choice: step.choices[choice], target }));
+  }
   if (!result.accepted) {
     if (result.reason === 'locked') return;
-    feedback = result.reason === 'selection' ? 'Select or drag a piece first.' : result.reason === 'action' ? currentStep().errors?.[chosen] || 'That piece does not match the highlighted line. Compare its effect with the code.' : 'This piece does not change that destination. Compare the code with the memory diagram.';
+    feedback = result.reason === 'selection' ? 'Select or drag a piece first.' : result.reason === 'action' ? choiceMessage(choice) : destinationMessage(target, step.choices[choice]);
     $('hint-text').hidden = true;
     feedbackKind = 'error'; $('feedback').textContent = feedback; $('feedback').className = 'feedback error';
     resetSelection(); announce(`${feedback} Selection cleared.`); return;
@@ -431,27 +593,48 @@ function continueLesson() {
   changedObjects.clear();
   $('hint-text').hidden = true; render(); document.querySelector('[data-choice]')?.focus({ preventScroll: true });
 }
+// Undo the most recent move: show the memory and line from before it. Checkpoints
+// were prepared by the worker up front, so no engine request is involved.
+function stepBack() {
+  if (mode === 'sandbox') { sandboxBack(); return; }
+  if (!canStepBack()) return;
+  if (lessonComplete) { lessonComplete = false; reviewIndex = null; cursor = lesson().steps.length - 1; }
+  else if (!solved) cursor--;
+  solved = false; chosen = null; selectedDestination = null; feedback = ''; feedbackKind = ''; inspectedId = null;
+  memory = cursor ? prepared.checkpoints[cursor - 1] : prepared.initial; changedObjects.clear();
+  choiceOrder = shuffledPieces(); $('hint-text').hidden = true;
+  render();
+  announce(`Stepped back to step ${cursor + 1}, line ${currentStep().line}. Memory shows the state before this move.`);
+}
 
 function enterSandbox(useLesson = false) {
   chosen = null; selectedDestination = null;
   ++generation; running = false; busy = false;
   if (mode === 'guided' && (useLesson || sandboxSource === lessons[0].source)) sandboxSource = lesson().source;
   mode = 'sandbox'; memory = emptyMemory(); runnable = false; fatal = false; dirty = true; editing = true; notes = [];
-  changedObjects.clear();
+  changedObjects.clear(); history = []; historyIndex = -1; storageRegions = new Map();
   sandboxMessage = 'Edit this example, then compile it to explore its memory.'; compiledSource = '';
   $('editor').value = sandboxSource;
   replaceEngine(); renderSelect(); render();
 }
+function recordSandboxState(state) {
+  history.push(state);
+  // Bounded history; older states are dropped first.
+  if (history.length > 400) history.shift();
+  historyIndex = history.length - 1;
+  rememberStorage(storageRegions, state);
+}
 async function compileSandbox(source = $('editor').value) {
   const token = ++generation;
   running = false; busy = true; runnable = false; fatal = false; notes = []; memory = emptyMemory();
-  changedObjects.clear();
+  changedObjects.clear(); history = []; historyIndex = -1; storageRegions = new Map();
   sandboxSource = source; $('editor').value = source; sandboxMessage = 'Compiling your C++ program…';
   replaceEngine(); render();
   try {
     const result = await engine.request('compile', { source });
     if (token !== generation) return;
     notes = result.notes; runnable = result.runnable; memory = result.state || emptyMemory();
+    if (result.state) recordSandboxState(result.state);
     compiledSource = result.runnable ? source : ''; dirty = !result.runnable; editing = !result.runnable;
     sandboxMessage = result.runnable ? 'Compiled. Step through execution or run to the end.' : 'Compilation failed. Fix the listed diagnostics, then compile again.';
     if (!result.runnable) $('diagnostics').open = true;
@@ -460,26 +643,48 @@ async function compileSandbox(source = $('editor').value) {
     fatal = true; sandboxMessage = error.message; dirty = true; editing = true;
   } finally { if (token === generation) { busy = false; render(); } }
 }
+function sandboxStatus() {
+  return memory.atEnd ? memory.heap.length ? 'Program finished with live heap allocations. Review the leak below.' : 'Program finished. All dynamic allocations have been freed.' : memory.blocked ? 'The program is waiting for input. Enter a value below.' : `Paused after ${memory.steps} engine operations${memory.line ? ` · next line ${memory.line}` : ''}.`;
+}
 async function execute(command, payload = {}) {
   const token = generation;
   busy = true; render();
   try {
     const result = await engine.request(command, payload);
+    // A reply for an older compile, edit, or reset is discarded.
     if (token !== generation) return false;
-    updateMemory(result.state);
+    updateMemory(result.state); recordSandboxState(result.state);
     if (memory.events.some(event => ['undefined_behavior', 'crash', 'assertion_failure'].includes(event.kind))) {
       fatal = true; running = false; sandboxMessage = 'Execution stopped: Lobster reported invalid behavior. Edit the code, then compile again.'; $('diagnostics').open = true;
-    } else sandboxMessage = memory.atEnd ? memory.heap.length ? 'Program finished with live heap allocations. Review the leak below.' : 'Program finished. All dynamic allocations have been freed.' : memory.blocked ? 'The program is waiting for input. Enter a value below.' : `Paused after ${memory.steps} engine operations${memory.line ? ` · next line ${memory.line}` : ''}.`;
+    } else sandboxMessage = sandboxStatus();
     return !memory.atEnd && !memory.blocked && !fatal;
   } catch (error) {
     if (token !== generation || error.message === 'Canceled') return false;
-    if (error.state) memory = error.state;
+    if (error.state) { memory = error.state; recordSandboxState(error.state); }
     fatal = true; running = false; sandboxMessage = error.message; $('diagnostics').open = true; return false;
   } finally { if (token === generation) { busy = false; render(); } }
 }
+// Sandbox history navigation shows stored snapshots; the worker is never rewound.
+function showHistory(index) {
+  historyIndex = index; updateMemory(history[index]);
+  sandboxMessage = index < history.length - 1 ? `Viewing an earlier state (${index} of ${history.length - 1}). Step moves forward again; Run continues from the latest state.` : fatal ? sandboxMessage : sandboxStatus();
+  render();
+}
+function sandboxBack() {
+  if (!canStepBack() || dirty) return;
+  showHistory(historyIndex - 1);
+  announce(`Showing earlier state ${historyIndex} of ${history.length - 1}${memory.line ? `, next line ${memory.line}` : ''}.`);
+}
+function sandboxStep() {
+  if (busy || dirty || !runnable) return;
+  if (historyIndex < history.length - 1) { showHistory(historyIndex + 1); return; }
+  if (!fatal) execute('step');
+}
 async function runProgram() {
   if (running) { running = false; sandboxMessage = 'Stopping at the next execution boundary…'; render(); return; }
-  if (busy || dirty || !runnable || fatal) return;
+  if (busy || dirty || !runnable) return;
+  if (historyIndex < history.length - 1) showHistory(history.length - 1);
+  if (fatal) return;
   running = true; const token = generation;
   while (running && token === generation) {
     const keepGoing = await execute('run');
@@ -487,6 +692,16 @@ async function runProgram() {
     await new Promise(resolve => setTimeout(resolve, 0));
   }
   if (token === generation) { running = false; render(); }
+}
+
+// Editor overlay: a highlighted <pre> sits behind a transparent-text textarea.
+function paintEditor() {
+  $('editor-highlight').innerHTML = `${highlightLines($('editor').value).join('\n')}\n`;
+  syncEditorScroll();
+}
+function syncEditorScroll() {
+  $('editor-highlight').scrollTop = $('editor').scrollTop;
+  $('editor-highlight').scrollLeft = $('editor').scrollLeft;
 }
 
 $('choices').addEventListener('click', event => { const button = event.target.closest('[data-choice]'); if (button) selectChoice(Number(button.dataset.choice)); });
@@ -497,13 +712,10 @@ $('choices').addEventListener('dragstart', event => {
   event.dataTransfer.setData('text/plain', `${lesson().id}:${cursor}:${chosen}`); event.dataTransfer.effectAllowed = 'move';
 });
 function placementTarget(element) {
-  const region = element.closest('[data-region-target]');
   const frame = element.closest('.frame[data-drop-target]');
   const label = chosen === null ? '' : currentStep().choices[chosen];
   const piece = describePiece(label);
   // Route by the selected piece's meaning and visible objects, never the answer.
-  if (piece.visual === 'add-frame' && region?.dataset.regionTarget === 'stack') return region.querySelector(':scope > .drop-zone');
-  if (piece.operation === 'allocate' && region?.dataset.regionTarget === 'heap') return region.querySelector(':scope > .drop-zone');
   if (/^(Remove|Keep) .* (from|on) stack$/.test(label) && frame) return frame;
   if (/^delete(?:\[\])? /.test(label)) {
     const allocation = element.closest('.heap-allocation[data-drop-target]');
@@ -514,7 +726,7 @@ function placementTarget(element) {
     if (!exists) return frame;
   }
   const target = element.closest('[data-target], [data-drop-target]');
-  return target?.matches('.object') ? target.querySelector(':scope > .value-cell') : target;
+  return target?.matches('.object') ? target.querySelector(':scope > .value-cell, :scope > .array-header > .value-cell') : target;
 }
 const targetName = element => element.dataset.target || element.dataset.dropTarget || element.dataset.regionTarget;
 let hoveredDrop = null;
@@ -604,14 +816,24 @@ document.addEventListener('dragend', clearProximity);
 document.addEventListener('pointermove', trackProximity);
 document.addEventListener('dragover', trackProximity);
 document.addEventListener('pointerout', event => { if (!event.relatedTarget) clearProximity(); });
-document.addEventListener('focusin', event => {
+document.addEventListener('focusin', () => {
   proximityPoint = null;
   refreshProximity();
 });
 window.addEventListener('blur', clearProximity);
 document.addEventListener('dragover', event => { if (!$('memory').contains(event.target)) clearDropHover(); });
-document.addEventListener('keydown', event => { if (event.key === 'Escape' && mode === 'guided' && (chosen !== null || selectedDestination) && !document.querySelector('dialog[open]')) cancelSelection(); });
+document.addEventListener('keydown', event => {
+  if (document.querySelector('dialog[open]')) return;
+  if (event.key === 'Escape' && mode === 'guided' && (chosen !== null || selectedDestination)) { cancelSelection(); return; }
+  // Ctrl/Cmd+Z steps back, except inside text fields where it keeps its usual meaning.
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'z'
+    && !event.target.closest?.('input, textarea, select, [contenteditable="true"]')) {
+    event.preventDefault(); stepBack();
+  }
+});
 $('next').addEventListener('click', continueLesson);
+$('step-back').addEventListener('click', stepBack);
+$('back').addEventListener('click', sandboxBack);
 $('lesson-path').addEventListener('click', event => { const button = event.target.closest('[data-lesson]'); if (button) { if (mode === 'sandbox') sandboxSource = $('editor').value; loadLesson(Number(button.dataset.lesson)); } });
 $('toggle-addresses').addEventListener('click', () => { showAddresses = !showAddresses; render(); });
 $('cancel-choice').addEventListener('click', cancelSelection);
@@ -626,7 +848,7 @@ $('help').addEventListener('click', () => $('help-dialog').showModal());
 $('about').addEventListener('click', () => $('about-dialog').showModal());
 document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
 $('compile').addEventListener('click', () => compileSandbox());
-$('step').addEventListener('click', () => { if (!busy && !dirty && runnable && !fatal) execute('step'); });
+$('step').addEventListener('click', sandboxStep);
 $('run').addEventListener('click', runProgram);
 $('reset-run').addEventListener('click', () => compileSandbox(compiledSource));
 $('edit-code').addEventListener('click', () => { editing = true; render(); $('editor').focus(); });
@@ -634,7 +856,8 @@ $('editor').addEventListener('input', () => {
   sandboxSource = $('editor').value; dirty = true; running = false;
   ++generation; engine?.destroy(); busy = false; sandboxMessage = 'Source changed — compile to update this memory map.'; render();
 });
-$('input-form').addEventListener('submit', event => { event.preventDefault(); if (!busy && memory?.blocked && !dirty) { execute('input', { text: $('stdin').value }); $('stdin').value = ''; } });
+$('editor').addEventListener('scroll', syncEditorScroll);
+$('input-form').addEventListener('submit', event => { event.preventDefault(); if (!busy && memory?.blocked && !dirty && historyIndex === history.length - 1) { execute('input', { text: $('stdin').value }); $('stdin').value = ''; } });
 $('lesson-select').addEventListener('change', event => {
   if (mode === 'guided') { loadLesson(Number(event.target.value)); return; }
   const presets = {
@@ -654,3 +877,4 @@ $('completion').addEventListener('click', event => {
 });
 const connectionResizeObserver = new ResizeObserver(() => { scheduleConnections(); refreshProximity(); });
 loadLesson();
+api.loadProgress();

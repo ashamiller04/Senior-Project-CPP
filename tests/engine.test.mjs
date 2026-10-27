@@ -41,10 +41,97 @@ test('Uninitialized array cells are never exposed as known random values', () =>
   state.heap[0].children.forEach(object => { assert.equal(object.initialized, false); assert.equal(object.value, null); });
 });
 test('Heap data outlives the called function and is reached by the caller', () => {
-  const state = prepareLesson(lessons.find(lesson => lesson.id === 'lifetime')).checkpoints[3];
-  assert.deepEqual(state.frames.map(frame => frame.name), ['main']);
-  assert.equal(state.heap[0].value, 7);
-  assert.equal(state.frames[0].objects[0].value, state.heap[0].address);
+  const lesson = lessons.find(lesson => lesson.id === 'lifetime');
+  const { checkpoints } = prepareLesson(lesson);
+  const returnStep = lesson.steps.findIndex(step => step.line === 3);
+  // Regression: the return on line 3 once also initialized numberPtr (line 7) and popped the frame silently.
+  assert.equal(lesson.steps[returnStep].choices[0], 'Remove createNumber() from stack');
+  assert.equal(lesson.steps[returnStep].target, 'frame:createNumber');
+  const returned = checkpoints[returnStep];
+  assert.deepEqual(returned.frames.map(frame => frame.name), ['main']);
+  assert.equal(returned.frames[0].objects.length, 0, 'numberPtr is not initialized by the return itself');
+  assert.equal(returned.heap[0].value, 7);
+  const next = lesson.steps[returnStep + 1];
+  assert.equal(next.line, 7); assert.equal(next.target, 'frame:main');
+  const caller = checkpoints[returnStep + 1].frames[0].objects.find(object => object.name === 'numberPtr');
+  assert.equal(caller.value, checkpoints[returnStep + 1].heap[0].address);
+});
+test('Lesson catalog version 2 has fifteen distinct, fully authored lessons', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../content/puzzles.json', import.meta.url)));
+  assert.equal(catalog.version, 2);
+  assert.equal(lessons.length, 15);
+  assert.equal(new Set(lessons.map(lesson => lesson.id)).size, lessons.length);
+  for (const lesson of lessons) {
+    const lines = lesson.source.split('\n');
+    assert.match(lesson.source, /return 0;\n}$/, `${lesson.id} ends main() with return 0;`);
+    for (const key of ['title', 'objective', 'transfer', 'answer']) assert.ok(lesson[key]?.trim(), `${lesson.id}.${key}`);
+    lesson.steps.forEach((step, i) => {
+      const label = `${lesson.id}/${i}`;
+      assert.ok(lines[step.line - 1]?.trim(), `${label} highlights a nonblank line`);
+      assert.equal(step.choices.length, 4, label);
+      assert.equal(new Set(step.choices).size, 4, `${label} choices are distinct`);
+      for (const key of ['hint', 'explanation', 'targetError']) assert.ok(step[key]?.trim(), `${label}.${key}`);
+      assert.deepEqual(Object.keys(step.errors).sort(), ['1', '2', '3'], `${label} explains every wrong choice`);
+      for (const text of Object.values(step.errors)) assert.ok(!text.includes(step.choices[0]), `${label} error does not quote the answer`);
+      assert.ok(/^(stack|heap|frame:\w+|heap:\d+(:\d+)?|object:\w+:\w+(:\d+)?)$/.test(step.target), `${label} target ${step.target}`);
+    });
+  }
+});
+test('Every frame push and pop in a lesson is its own explicit move', () => {
+  for (const lesson of lessons) {
+    const { initial, checkpoints } = prepareLesson(lesson);
+    lesson.steps.forEach((step, i) => {
+      const before = (i ? checkpoints[i - 1] : initial).frames.map(frame => frame.name);
+      const after = checkpoints[i].frames.map(frame => frame.name);
+      const label = `${lesson.id}/${i} (line ${step.line})`;
+      if (after.length < before.length) {
+        assert.equal(after.length, before.length - 1, `${label} pops one frame`);
+        assert.equal(step.choices[0], `Remove ${before.at(-1)}() from stack`, label);
+        assert.equal(step.target, `frame:${before.at(-1)}`, label);
+      } else if (after.length > before.length) {
+        assert.equal(after.length, before.length + 1, `${label} pushes one frame`);
+        assert.ok(step.choices[0].startsWith(`${after.at(-1)}(`), label);
+        assert.equal(step.target, 'stack', label);
+      } else assert.deepEqual(after, before, `${label} keeps the same frames`);
+    });
+  }
+});
+test('A variable that appears in an existing frame is named on the highlighted line', () => {
+  for (const lesson of lessons) {
+    const { initial, checkpoints } = prepareLesson(lesson);
+    const lines = lesson.source.split('\n');
+    lesson.steps.forEach((step, i) => {
+      const before = (i ? checkpoints[i - 1] : initial).frames;
+      checkpoints[i].frames.forEach((frame, depth) => {
+        if (before[depth]?.name !== frame.name) return;  // A new call frame starts with its parameters.
+        const names = new Set([...before[depth].objects, ...before[depth].aliases].map(object => object.name));
+        for (const object of [...frame.objects, ...frame.aliases].filter(object => !names.has(object.name))) {
+          assert.match(lines[step.line - 1], new RegExp(`\\b${object.name}\\b`), `${lesson.id}/${i}: ${object.name} appears on line ${step.line}`);
+        }
+      });
+    });
+  }
+});
+test('Heap snapshots list allocations in creation order', () => {
+  const { state } = run('int main(){int* a=new int(1); int* b=new int(2); return 0;}', state => state.heap.length === 2 && state.frames[0]?.objects.length === 2);
+  assert.deepEqual(state.heap.map(object => object.value), [1, 2]);
+  assert.ok(matches(state, { pointer: ['main', 'b', 'heap:1'] }));
+  assert.ok(!matches(state, { pointer: ['main', 'b', 'heap:0'] }));
+});
+test('Checkpoint conditions reach array elements, other frames, and ended scopes', () => {
+  const pointer = prepareLesson(lessons.find(lesson => lesson.id === 'pointer-arithmetic')).checkpoints;
+  assert.ok(matches(pointer[3], { pointer: ['main', 'cursor', 'temps[1]'] }));
+  assert.ok(!matches(pointer[3], { pointer: ['main', 'cursor', 'temps[0]'] }));
+  const parameters = prepareLesson(lessons.find(lesson => lesson.id === 'parameters')).checkpoints;
+  assert.ok(matches(parameters[4], { alias: ['addByReference', 'ref', 'score', 'main'] }));
+  assert.ok(matches(parameters[7], { pointer: ['addByPointer', 'ptr', 'score', 'main'] }));
+  assert.ok(!matches(parameters[7], { pointer: ['addByPointer', 'ptr', 'score'] }), 'Targets default to the pointer’s own frame');
+  const scope = prepareLesson(lessons.find(lesson => lesson.id === 'scope')).checkpoints;
+  assert.ok(!matches(scope[2], { absent: ['main', 'bonus'] }));
+  assert.ok(matches(scope[3], { absent: ['main', 'bonus'] }));
+  const leak = prepareLesson(lessons.find(lesson => lesson.id === 'leak')).checkpoints;
+  assert.equal(leak[3].unreachable.length, 1);
+  assert.equal(leak.at(-1).heap[0].value, 40, 'The reassigned allocation is still leaked after main() returns');
 });
 test('An inner-block reference disappears even when its original object stays alive', () => {
   const result = compile('int main(){int x=5; {int& ref=x; ref=7;} x=9; return 0;}');
@@ -128,5 +215,45 @@ test('Every input method rejects wrong actions, wrong targets, and out-of-order 
   assert.equal(validateMove(base).accepted, true);
   for (const change of [{choice:1},{choice:null},{target:'heap'},{solved:true},{ready:false},{mode:'sandbox'}]) {
     assert.equal(validateMove({...base,...change}).accepted, false);
+  }
+});
+
+// Cards show real values: a call's address argument and a pointer card's "at 0x…" come from the simulation.
+test('Address arguments in call cards match what the new frame’s pointer parameter stores', () => {
+  for (const lesson of lessons) {
+    const prepared = prepareLesson(lesson);
+    lesson.steps.forEach((step, i) => {
+      const call = step.choices[0].match(/^\w+\((.*)\)$/);
+      for (const literal of call?.[1].match(/0x[0-9a-f]+/g) || []) {
+        const objects = prepared.checkpoints[i].frames.at(-1).objects;
+        assert.ok(objects.some(object => object.kind === 'pointer' && object.value === Number(literal)),
+          `${lesson.id} step ${i + 1}: ${literal} must be the address the called function's pointer receives`);
+      }
+    });
+  }
+});
+
+test('Every pointer card names its target with that target’s simulated address', () => {
+  for (const lesson of lessons) {
+    const prepared = prepareLesson(lesson), book = new Map();
+    const add = (name, address) => book.set(name, [...(book.get(name) || []), address]);
+    for (const state of [prepared.initial, ...prepared.checkpoints]) {
+      for (const object of state.frames.flatMap(frame => frame.objects)) {
+        add(object.name, object.address);
+        if (object.kind === 'array') object.children.forEach((child, index) => add(`${object.name}[${index}]`, child.address));
+      }
+      for (const object of state.heap) {
+        const type = String(object.type).replace(/\s+/g, '');
+        add(object.kind === 'array' || object.children.length ? `heap ${type}` : `heap ${type} (${object.value})`, object.address);
+        if (object.kind === 'array') object.children.forEach((child, index) => add(`[${index}]`, child.address));
+      }
+    }
+    for (const choice of lesson.steps.flatMap(step => step.choices)) {
+      const card = choice.match(/^\w+ → (.+)$/);
+      if (!card || card[1] === 'nullptr') continue;
+      const [, name, address] = card[1].match(/^(.+) at (0x[0-9a-f]+)$/) || [];
+      assert.ok(name, `${lesson.id}: "${choice}" must show the address it stores`);
+      assert.ok(book.get(name)?.includes(Number(address)), `${lesson.id}: "${choice}" must match the simulated address of ${name}`);
+    }
   }
 });

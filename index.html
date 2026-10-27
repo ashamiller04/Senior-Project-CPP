@@ -32,7 +32,7 @@
       </header>
       <div class="page-heading">
         <h1 id="title">Loading exercise…</h1>
-        <div id="progress" class="progress"><span id="progress-label"></span><progress id="progress-bar" value="0" max="1"></progress></div>
+        <div id="progress" class="progress"><span class="progress-row"><span id="progress-label"></span><span id="sync-status" class="sync-status" role="status" data-state="offline">Offline</span></span><progress id="progress-bar" value="0" max="1"></progress></div>
       </div>
       <div class="lesson-nav" id="example-nav" hidden><label for="lesson-select" id="select-label">Example</label><select id="lesson-select"></select></div>
       <section class="workspace" id="workspace" aria-label="C++ source and memory" tabindex="-1">
@@ -40,11 +40,11 @@
           <aside class="code-panel" id="program-panel" aria-labelledby="code-title">
             <div class="panel-header"><h2 id="code-title">main.cpp</h2><span id="line-caption"></span><button class="quiet" id="edit-code" hidden>Edit</button></div>
             <div id="code-lines" class="code-lines" aria-label="C++ source"></div>
-            <label class="sr-only" for="editor">Editable C++ source</label><textarea id="editor" spellcheck="false" aria-describedby="editor-note" hidden></textarea>
+            <div class="editor-wrap" id="editor-wrap" hidden><pre class="editor-highlight" id="editor-highlight" aria-hidden="true"></pre><label class="sr-only" for="editor">Editable C++ source</label><textarea id="editor" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" aria-describedby="editor-note"></textarea></div>
             <p class="code-note" id="editor-note" hidden></p>
             <div class="sandbox-controls" id="sandbox-controls" hidden>
               <button class="primary" id="compile">Compile &amp; reset</button>
-              <div class="run-controls"><button class="secondary" id="step" disabled>Step</button><button class="secondary" id="run" disabled>Run</button><button class="secondary" id="reset-run" disabled>Reset run</button></div>
+              <div class="run-controls"><button class="secondary" id="back" disabled aria-keyshortcuts="Control+Z" title="Show the previous state (Ctrl+Z)">Back</button><button class="secondary" id="step" disabled>Step</button><button class="secondary" id="run" disabled>Run</button><button class="secondary" id="reset-run" disabled>Reset run</button></div>
             </div>
           </aside>
           <section class="move" id="move" aria-label="Drag-and-drop exercise">
@@ -53,14 +53,14 @@
             <div class="choices" id="choices" role="group" aria-label="Memory pieces to drag"></div>
             <div class="solved-note" id="solved-note" role="status" aria-live="polite" hidden></div>
             <div class="messages"><p class="hint-text" id="hint-text" hidden></p><div class="feedback" id="feedback" role="status" aria-live="polite"></div></div>
-            <div class="move-footer"><button class="quiet" id="restart">Restart</button><button class="quiet" id="cancel-choice" hidden>Cancel selection</button><button class="primary" id="next" disabled>Continue</button></div>
+            <div class="move-footer"><button class="quiet" id="restart">Restart</button><button class="quiet" id="step-back" disabled aria-keyshortcuts="Control+Z" title="Undo the last move (Ctrl+Z)">Step back</button><button class="quiet" id="cancel-choice" hidden>Cancel selection</button><button class="primary" id="next" disabled>Continue</button></div>
           </section>
         </div>
         <div class="workbench">
           <section class="memory-panel" aria-labelledby="memory-title">
             <div class="stage-header"><h2 id="memory-title">Memory</h2><div class="stage-options"><span class="state-tag" id="engine-status">Loading</span><button class="quiet" id="toggle-addresses" aria-pressed="true">Hide locations</button></div></div>
             <div class="memory-canvas" id="memory-canvas"><div class="memory-regions" id="memory"></div><svg id="connections" aria-hidden="true"></svg></div>
-            <div class="stage-caption" id="unknown-key" hidden><span>? Uninitialized</span></div>
+            <div class="stage-caption memory-key" id="memory-key" aria-label="Memory key" hidden></div>
             <section id="object-inspector" class="object-inspector" hidden aria-label="Memory object details"></section>
           </section>
           <section class="sandbox-summary" id="sandbox-summary" hidden aria-label="Execution feedback">
@@ -83,13 +83,14 @@
     <ol class="help-steps">
       <li><strong>Read the highlighted line.</strong><p>The full program stays visible. Only the highlighted step can be completed.</p></li>
       <li><strong>Match a piece with a destination.</strong><p>Drag a piece onto the box or value it changes, or select them in either order: piece then destination, or destination then piece. A solid outline marks your selection. Click it again, press Escape, or use Cancel selection to clear it. Other pieces contain common mistakes for this step.</p></li>
-      <li><strong>Check the result and continue.</strong><p>Correct placement updates memory. Incorrect placement leaves it unchanged. Use Hint if needed.</p></li>
+      <li><strong>Check the result and continue.</strong><p>Correct placement updates memory. Incorrect placement leaves it unchanged. Use Hint if needed. Step back (Ctrl+Z) undoes your last move so you can see memory before it and make it again.</p></li>
     </ol>
     <p>A function’s box on the stack is called a <strong>stack frame</strong>. It holds that function’s local variables and is removed when the function returns.</p>
     <p>In Exercises, selecting a value also shows its location, stored value, and pointer connections. Choosing a piece then places it at that destination. In Sandbox, clicking a value only inspects it.</p>
     <p>After finishing an exercise, select a step number to review memory after that step.</p>
+    <p>Colors mark object kinds: blue stack values, orange heap values, gold array elements, navy pointers, green reference names, and red dangling pointers. The key under the diagram lists what is on screen. The object changed by your last move has an orange outline.</p>
     <p>Locations are shown by default. A pointer's stored address remains visible even if you hide object locations. Joined array cells occupy consecutive addresses. Click an element for its byte range.</p>
-    <p>In Sandbox, edit the code and compile it. Try the Pointer copy example to inspect two pointers storing the same address, then step through the shared write and deletion.</p>
+    <p>In Sandbox, edit the code and compile it. Try the Pointer copy example to inspect two pointers storing the same address, then step through the shared write and deletion. Back shows earlier states again.</p>
     <button class="primary" data-close>Close</button>
   </dialog>
   <dialog id="about-dialog" aria-labelledby="about-title">

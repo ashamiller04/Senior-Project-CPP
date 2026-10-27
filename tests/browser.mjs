@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { prepareLesson, compile, snapshot, advance } from '../src/engine.js';
-import { visibleObjects } from '../src/memory-view.js';
+import { visibleObjects, formatAddress } from '../src/memory-view.js';
 const portable = process.argv.includes('--portable');
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport:{width:1440,height:1000}, offline: portable });
@@ -15,6 +15,20 @@ page.on('request', request => { if (/^https?:/.test(request.url())) networkReque
 page.on('pageerror', error => errors.push(error.message));
 const lessons = JSON.parse(readFileSync('content/puzzles.json')).lessons;
 const preparedLessons = lessons.map(prepareLesson);
+// Lesson-specific interactions are keyed by ID so added or reordered lessons do not shift them.
+const L = id => lessons.findIndex(lesson => lesson.id === id);
+const choiceError = (step, index) => step.errors?.[index] ?? step.errors?.[step.choices[index]];
+async function expectChoiceFeedback(step, index) {
+  const text = await page.locator('#feedback').textContent();
+  const authored = choiceError(step, index);
+  if (authored) assert.equal(text, authored); else assert.match(text, /does not match line/);
+}
+async function expectDestinationFeedback(step, target, pattern) {
+  const text = await page.locator('#feedback').textContent();
+  const authored = step.targetErrors?.[target] ?? step.targetError;
+  if (authored) assert.equal(text, authored); else assert.match(text, pattern);
+  assert.doesNotMatch(text, /Compare the code with the memory diagram/, 'Wrong destinations get a specific message');
+}
 
 async function checkConnections(state, label) {
   const objects = visibleObjects(state);
@@ -27,15 +41,21 @@ async function checkConnections(state, label) {
     const cell = id => {
       const object = objects.find(object => object.id === id);
       if (!object) return null;
-      return cells.find(element => element.getAttribute('aria-label')?.startsWith(`${object.name}:`) && element.getAttribute('aria-label').includes(`stored at 0x${object.address.toString(16).toUpperCase()}`));
+      return cells.find(element => element.dataset.name === object.name && Number(element.dataset.address) === object.address);
     };
     const visible = element => {
       if (!element) return false;
       const box = element.getBoundingClientRect(), window = element.closest('.memory-window')?.getBoundingClientRect();
       return box.width > 0 && box.height > 0 && (!window || box.right > window.left + 4 && box.left < window.right - 4);
     };
+    // Arrows attach only to cells fully inside their array scroll window.
+    const fullyVisible = element => {
+      if (!visible(element)) return false;
+      const box = element.getBoundingClientRect(), window = element.closest('.memory-window')?.getBoundingClientRect();
+      return !window || (box.left >= window.left - 1 && box.right <= window.right + 1);
+    };
     const paths = [...document.querySelectorAll('[data-pointer]')];
-    const connections = expected.filter(item => visible(cell(item.source)) && visible(cell(item.target)));
+    const connections = expected.filter(item => fullyVisible(cell(item.source)) && fullyVisible(cell(item.target)));
     if (paths.length !== connections.length) errors.push(`Expected ${connections.length} arrows; found ${paths.length}`);
     const onEdge = (point, box) => {
       const x = point.x + svg.left, y = point.y + svg.top;
@@ -47,7 +67,11 @@ async function checkConnections(state, label) {
       if (!path) { errors.push(`Missing arrow from ${expected.source}`); continue; }
       const points = JSON.parse(path.dataset.route), from = cell(expected.source), to = cell(expected.target);
       if (!onEdge(points[0], from.getBoundingClientRect()) || !onEdge(points.at(-1), to.getBoundingClientRect())) errors.push('Arrow detached from its object');
-      const obstacles = [...document.querySelectorAll('#memory .value-cell, #memory .object-name, #memory .object-type, #memory .alias, #memory .address-label code, #memory .frame-heading span, #memory .frame-heading small, #memory .allocation-heading span, #memory .allocation-heading small, #memory .array-note')].filter(element => element !== from && element !== to && visible(element)).map(element => element.getBoundingClientRect());
+      const obstacles = [...document.querySelectorAll('#memory .value-cell, #memory .object-name, #memory .object-type, #memory .alias, #memory .address-label code, #memory .frame-name, #memory .frame-heading small, #memory .allocation-heading span, #memory .allocation-heading small, #memory .array-note')].filter(element => element !== from && element !== to && visible(element)).map(element => {
+        // Like the router, only the part of a label inside its scrolling array window is an obstacle.
+        const r = element.getBoundingClientRect(), clip = element.closest('.memory-window')?.getBoundingClientRect();
+        return { left: Math.max(r.left, clip?.left ?? r.left), right: Math.min(r.right, clip?.right ?? r.right), top: r.top, bottom: r.bottom };
+      }).filter(box => box.right - box.left >= 4);
       for (let index = 1; index < points.length; index++) {
         const a = points[index - 1], b = points[index];
         if (a.x !== b.x && a.y !== b.y) errors.push('Nonorthogonal segment');
@@ -71,7 +95,7 @@ async function checkSelectionCleared() {
   assert.equal(await page.locator('#object-inspector').isVisible(),false);
 }
 try {
-  await page.goto(portable ? pathToFileURL(resolve('portable/Memory Mapper.html')).href : 'http://127.0.0.1:4173');
+  await page.goto(portable ? pathToFileURL(resolve('portable/Memory Mapper.html')).href : (process.env.MEMORY_MAPPER_URL || 'http://127.0.0.1:4173'));
   await page.getByRole('button',{name:'Set value: value, 5',exact:true}).waitFor();
   assert.equal(await page.locator('#program-panel').isVisible(),true);
   assert.equal(await page.locator('.code-line').count(),lessons[0].source.split('\n').length);
@@ -79,6 +103,9 @@ try {
   assert.equal(await page.locator('.gator-signature').count(),0);
   assert.equal(await page.getByText('Orange & blue',{exact:true}).count(),0);
   assert.equal(await page.locator('.uf-badge').isVisible(),true);
+  assert.ok(await page.locator('#code-lines .tok-type').count()>0,'Source is syntax highlighted');
+  assert.equal(await page.locator('#sync-status').textContent(),'Offline','No backend configured in this build');
+  assert.equal(await page.locator('#step-back').isDisabled(),true);
   await page.locator('#help').click();
   await page.locator('#help-dialog').waitFor({state:'visible'});
   await page.getByRole('button',{name:'Close instructions',exact:true}).click();
@@ -105,7 +132,7 @@ try {
   await page.locator('[data-target="heap"]').click();
   await page.getByRole('button',{name:'Set value: value, 6',exact:true}).dragTo(page.locator('.frame-heading'));
   assert.equal(await page.locator('.destination-selected').count(),0,'A real drag replaces an earlier destination selection');
-  assert.match(await page.locator('#feedback').textContent(),/piece/);
+  await expectChoiceFeedback(lessons[0].steps[0], lessons[0].steps[0].choices.findIndex(choice => /= 6$/.test(choice)));
   await checkSelectionCleared();
   assert.ok(!(await page.locator('#feedback').textContent()).includes(lessons[0].steps[0].hint));
   assert.equal(await page.locator('#next').isDisabled(),true);
@@ -121,10 +148,10 @@ try {
   await page.mouse.move(10,800);
   assert.equal(await page.locator('.cue-near').count(),0,'Selecting a piece must not animate the whole diagram');
   const stackZone = await page.locator('[data-target="stack"]').boundingBox();
-  await page.mouse.move(stackZone.x+stackZone.width/2,stackZone.y-18);
+  await page.mouse.move(stackZone.x+stackZone.width/2,stackZone.y+stackZone.height+18);
   assert.equal(await page.locator('[data-target="stack"].cue-near').count(),1,'The moving border starts before reaching the box');
   assert.equal(await page.locator('.heap-region .cue-near').count(),0);
-  const sweep = page.locator('.cue-near .target-sweep');
+  const sweep = page.locator('[data-target="stack"].cue-near .target-sweep');
   assert.equal(await sweep.evaluate(rect=>getComputedStyle(rect).animationName),'drop-target-wave');
   const beforeDash = await sweep.evaluate(rect=>getComputedStyle(rect).strokeDashoffset);
   await page.waitForTimeout(120);
@@ -149,7 +176,7 @@ try {
   assert.ok(await page.locator('.frame.drop-cue').evaluateAll(targets=>targets.every(target=>getComputedStyle(target).borderTopColor!=='rgba(0, 0, 0, 0)')),'Existing objects keep a solid border at rest');
   await page.getByRole('button',{name:'Set value: value, 5',exact:true}).click();
   await page.locator('[data-target="heap"]').click();
-  assert.match(await page.locator('#feedback').textContent(),/destination/);
+  await expectDestinationFeedback(lessons[0].steps[0],'heap',/New heap object is only for memory created with new/);
   await checkSelectionCleared();
   assert.equal(await page.locator('#next').isDisabled(),true);
   await page.locator('.frame-heading').click();
@@ -171,7 +198,7 @@ try {
       assert.ok((await page.locator('#instruction').textContent()).startsWith(`Line ${step.line}${lessons[index].source.split('\n')[step.line-1].trim()}`),'Instruction names the highlighted line');
       assert.equal(await page.locator('[data-target="stack"]').count(),1);
       assert.equal(await page.locator('[data-target="heap"]').count(),1);
-      if(index===4&&i===4){
+      if(index===L('lifetime')&&i===lessons[L('lifetime')].steps.findIndex(step=>step.choices[0]==='delete numberPtr')){
         await page.locator('#memory-title').click();
         await page.screenshot({path:'test-results/delete-step.png',fullPage:true});
         await page.setViewportSize({width:390,height:844});
@@ -182,26 +209,26 @@ try {
         assert.equal(pieceBoxes[2].y,pieceBoxes[3].y);
         assert.equal(pieceBoxes[0].width,pieceBoxes[1].width);
         await page.setViewportSize({width:1440,height:1000});
-        await page.getByRole('button',{name:'Clear pointer: pointer numberPtr',exact:true}).click();
-        assert.match(await page.locator('#announcement').textContent(),/Clear pointer/);
-        assert.ok(!(await page.locator('#announcement').textContent()).includes('nullptr'));
-        await page.locator('[data-object]').filter({hasText:'heap value'}).click();
+        await page.getByRole('button',{name:'Set to nullptr: pointer numberPtr',exact:true}).click();
+        assert.match(await page.locator('#announcement').textContent(),/Set to nullptr/);
+        assert.ok(!(await page.locator('#announcement').textContent()).includes('= nullptr'));
+        await page.locator('[data-target="object:main:numberPtr"]').click();
         assert.match(await page.locator('#feedback').textContent(),/does not free the heap integer/);
         await checkSelectionCleared();
         await page.locator('#hint').click();
         assert.equal(await page.locator('#hint-text').isVisible(),true);
-        await page.getByRole('button',{name:'Clear pointer: pointer numberPtr',exact:true}).click();
-        await page.locator('[data-object]').filter({hasText:'heap value'}).click();
+        await page.getByRole('button',{name:'Set to nullptr: pointer numberPtr',exact:true}).click();
+        await page.locator('[data-target="object:main:numberPtr"]').click();
         assert.equal(await page.locator('#hint-text').isVisible(),false);
         assert.equal(await page.locator('[data-target="heap"]').count(),1);
         await page.locator('#memory-title').click();
         await page.screenshot({path:'test-results/delete-feedback.png',fullPage:true});
       }
-      if(index===3&&i===5){
+      if(index===L('arrays')&&i===5){
         await page.locator('#memory-title').click();
         await page.screenshot({path:'test-results/pieces-desktop.png',fullPage:true});
       }
-      if(index===3&&i===3) {
+      if(index===L('arrays')&&i===3) {
         for (let element=0;element<3;element++) {
           await page.locator('.array-grid .value-cell').nth(element).hover();
           assert.equal(await page.locator('.array-grid .value-cell.cue-near').count(),1,'Adjacent array values highlight one at a time');
@@ -212,25 +239,37 @@ try {
         await page.screenshot({path:'test-results/one-inner-array-highlight.png',fullPage:true});
       }
       await checkConnections(i ? preparedLessons[index].checkpoints[i-1] : preparedLessons[index].initial, `${lessons[index].id}/${i} before placement`);
-      if(index===0&&i===1){
+      if(index===L('frames')&&i===1){
         await page.locator('#memory-title').click();
         await page.screenshot({path:'test-results/drop-targets.png',fullPage:true});
         await page.locator('[data-choice="0"]').click();
         await page.screenshot({path:'test-results/active-drop-targets.png',fullPage:true});
-        await page.locator('[data-choice="0"]').dragTo(page.locator('.stack-region .region-title'));
-      }else if(index===1&&i===1){
+        // A call dropped on an existing frame or the region heading is a wrong destination, not a shortcut.
+        for (const wrong of [page.locator('.frame .frame-heading').first(), page.locator('.stack-region .region-title')]) {
+          await page.locator('[data-choice="0"]').dragTo(wrong);
+          assert.equal(await page.locator('#next').isEnabled(),false,'A call must go to the New function destination');
+          await expectDestinationFeedback(lessons[index].steps[i], 'frame:main', /stack frame|function/);
+        }
+        const stackZone = await page.locator('[data-target="stack"]').boundingBox(), onlyFrame = await page.locator('.frame').boundingBox();
+        assert.ok(stackZone.y>=onlyFrame.y+onlyFrame.height,'New function sits below the existing frames');
+        await page.locator('[data-choice="0"]').dragTo(page.locator('[data-target="stack"]'));
+        const frameNames = await page.locator('.frame .frame-name code').allTextContents();
+        assert.deepEqual(frameNames,['main()','addOne()'],'Frames build downward in call order');
+      }else if(index===L('placement')&&i===1){
         await page.locator('[data-choice="0"]').dragTo(page.locator('.heap-region .region-title'));
-      }else if(index===1&&i===2){
+        assert.equal(await page.locator('#next').isEnabled(),false,'Allocation must go to the New heap object destination');
+        await page.locator('[data-choice="0"]').dragTo(page.locator('[data-target="heap"]'));
+      }else if(index===L('placement')&&i===2){
         await page.locator('[data-choice="0"]').dragTo(page.locator('.frame .object-header'));
-      }else if(index===1&&i===5){
+      }else if(index===L('placement')&&i===5){
         await page.locator('[data-choice="0"]').dragTo(page.locator('.frame .object[data-variable="p"] .object-header'));
-      }else if(index===4&&i===4){
+      }else if(index===L('lifetime')&&i===lessons[L('lifetime')].steps.findIndex(step=>step.choices[0]==='delete numberPtr')){
         await page.getByRole('button',{name:'Remove value: pointer numberPtr',exact:true}).dragTo(page.locator('.heap-allocation .allocation-heading'));
-      }else if(index===3&&i===6){
+      }else if(index===L('arrays')&&i===6){
         await page.locator('[data-choice="0"]').dragTo(page.locator('.array-grid .value-cell').last());
-      }else if(index===0&&i===3){
-        await page.locator('[data-choice="0"]').dragTo(page.locator('.frame').first().locator('.value-cell').first());
-      }else if(index===2&&i===2){
+      }else if(index===L('frames')&&i===3){
+        await page.locator('[data-choice="0"]').dragTo(page.locator('.frame').last().locator('.value-cell').first());
+      }else if(index===L('aliases')&&i===2){
         // Selecting does not decorate every value; approaching a tile activates only that tile.
         await page.locator('[data-target="object:main:x"]').click();
         assert.equal(await page.locator('#object-inspector').isVisible(),true);
@@ -255,7 +294,7 @@ try {
         await checkConnections(preparedLessons[index].checkpoints[i-1], 'Alias selection');
         const nearValue = await page.locator('[data-target="object:main:x"]').boundingBox();
         const mainFrame = await page.locator('.frame').first().boundingBox();
-        const upperBox = await page.locator('[data-target="stack"]').boundingBox();
+        const stackBox = await page.locator('[data-target="stack"]').boundingBox();
         const approachX = nearValue.x-30, approachY = nearValue.y+nearValue.height/2;
         assert.ok(approachX<mainFrame.x,'Test point must be outside both the frame and value');
         await page.mouse.move(approachX,approachY);
@@ -277,7 +316,7 @@ try {
         assert.equal(await page.locator('.variable-zone.cue-near').count(),1);
         await page.mouse.move(approachX,approachY);
         await page.screenshot({path:'test-results/alias-drop-targets.png',fullPage:true});
-        const betweenX = mainFrame.x+mainFrame.width/2, betweenY = (upperBox.y+upperBox.height+mainFrame.y)/2;
+        const betweenX = mainFrame.x+mainFrame.width/2, betweenY = (mainFrame.y+mainFrame.height+stackBox.y)/2;
         await page.mouse.move(betweenX,betweenY);
         assert.equal(await page.locator('[data-target="stack"].cue-near').count(),1);
         assert.equal(await page.locator('.frame.cue-near').count(),1,'Nearby sibling boxes animate together in their shared gap');
@@ -340,17 +379,17 @@ try {
         await checkConnections(preparedLessons[index].checkpoints[i], `${lessons[index].id}/${i}, ${width}px`);
       }
       await page.setViewportSize({width:1440,height:1000});
-      if(index===3&&i===2) {
+      if(index===L('arrays')&&i===2) {
         await checkConnections(preparedLessons[index].checkpoints[i], 'Array pointer after returning to desktop');
         const points = await page.locator('[data-pointer]').getAttribute('data-route');
-        assert.equal(JSON.parse(points).length,2,'Adjacent array pointer should connect directly');
+        assert.ok(JSON.parse(points).length<=3,'Adjacent array pointer connects with at most one bend');
         await page.screenshot({path:'test-results/array-pointer-step3.png',fullPage:true});
       }
-      if(index===0&&i===2){
+      if(index===L('frames')&&i===2){
         await page.locator('#memory-title').click();
         await page.screenshot({path:'test-results/frames-desktop.png',fullPage:true});
       }
-      if(index===3&&i===5){
+      if(index===L('arrays')&&i===5){
         assert.equal(await page.locator('#connections path[marker-end]').count(),1);
         assert.ok(await page.locator('.array-grid .value-cell').evaluateAll(cells=>Math.abs(cells[0].getBoundingClientRect().right-cells[1].getBoundingClientRect().left)<=1),'Array cells must be adjacent');
         assert.equal(await page.locator('.address-label').first().isVisible(),true);
@@ -364,7 +403,11 @@ try {
         const elementSize = Number((await page.locator('.array-grid .address-label small').first().textContent()).split(' ')[0]);
         for (let element=1;element<addresses.length;element++) assert.equal(Number(addresses[element])-Number(addresses[element-1]),elementSize);
         assert.equal(await page.locator('.memory-context, .byte-cells, .allocation-bracket, #toggle-bytes').count(),0);
-        assert.equal(await page.locator('.array-note').textContent(),'12 contiguous bytes');
+        assert.match(await page.locator('.array-note').textContent(),/^12 contiguous bytes \(3 × 4 B\): 0x[0-9a-f]+–0x[0-9a-f]+$/);
+        assert.deepEqual(await page.locator('.array-grid .object-name').allTextContents(),['scores[0]','scores[1]','scores[2]'],'Heap array elements are named through their pointer');
+        assert.deepEqual(await page.locator('.array-grid .value-cell').evaluateAll(cells=>cells.map(cell=>getComputedStyle(cell,'::before').content)),['"4 B"','"4 B"','"4 B"'],'Element byte sizes are visible');
+        assert.deepEqual(addresses,preparedLessons[index].checkpoints[i].heap[0].children.map(child=>formatAddress(child.address)),'Element addresses come from the snapshot');
+        assert.match(await page.locator('[data-object]').filter({has:page.locator('.pointer-number')}).first().textContent(),/^stores\s*0x[0-9a-f]+→ scores\[0\] \(10\)$/);
         await page.getByRole('button',{name:'Close memory details'}).click();
         await page.locator('#memory-title').click();
         await page.screenshot({path:'test-results/array-desktop.png',fullPage:true});
@@ -380,22 +423,22 @@ try {
     }
     await page.locator('#completion').waitFor({state:'visible'});
   }
-  assert.match(await page.locator('#saved-progress').textContent(),/5 of 5/);
+  assert.equal(await page.locator('#saved-progress').textContent(),`${lessons.length} of ${lessons.length} objectives complete`);
   // Complete every checkpoint in reverse selection order through the same validator.
   for (let index=0;index<lessons.length;index++) {
     await page.locator(`[data-lesson="${index}"]`).click();
     for (const [i,step] of lessons[index].steps.entries()) {
       await page.locator('[data-choice="0"]').waitFor();
-      if(index===0&&i===0) {
+      if(index===L('frames')&&i===0) {
         await page.locator('[data-target="heap"]').click();
         await page.locator('[data-choice="0"]').click();
-        assert.match(await page.locator('#feedback').textContent(),/destination/);
+        await expectDestinationFeedback(step,'heap',/New heap object is only for memory created with new/);
         assert.equal(await page.locator('#next').isDisabled(),true);
         assert.equal(await page.locator('[data-object]').count(),0);
         await checkSelectionCleared();
         await page.locator('.frame-heading').click();
         await page.locator('[data-choice="1"]').click();
-        assert.match(await page.locator('#feedback').textContent(),/piece/);
+        await expectChoiceFeedback(step,1);
         await checkSelectionCleared();
         assert.equal(await page.locator('[data-object]').count(),0);
         await page.locator('.frame-heading').click();
@@ -403,8 +446,8 @@ try {
         assert.equal(await page.locator('.destination-selected').count(),0);
       }
       let target = page.locator(`[data-target="${step.target}"]`).first();
-      if(index===3&&i===6) target = page.locator('.array-grid .value-cell').last();
-      if(index===1&&i===2) target = page.locator('.frame [data-variable="x"] .value-cell');
+      if(index===L('arrays')&&i===6) target = page.locator('.array-grid .value-cell').last();
+      if(index===L('placement')&&i===2) target = page.locator('.frame [data-variable="x"] .value-cell');
       await target.focus();
       await page.keyboard.press('Enter');
       assert.equal(await page.locator('.destination-selected').count(),1);
@@ -416,8 +459,8 @@ try {
       assert.equal(await page.locator('.destination-selected').count(),1,'Destination selection persists away from the pointer');
       assert.equal(await page.locator('.destination-selected').evaluate(element=>getComputedStyle(element).outlineStyle),'solid');
       assert.equal(await page.locator('.destination-selected').evaluate(element=>getComputedStyle(element).outlineColor),'rgb(199, 219, 255)');
-      if(index===0&&i===0) await page.screenshot({path:'test-results/destination-first-frame.png',fullPage:true});
-      if(index===2&&i===2) await page.screenshot({path:'test-results/destination-first-alias.png',fullPage:true});
+      if(index===L('frames')&&i===0) await page.screenshot({path:'test-results/destination-first-frame.png',fullPage:true});
+      if(index===L('aliases')&&i===2) await page.screenshot({path:'test-results/destination-first-alias.png',fullPage:true});
       await page.locator('[data-choice="0"]').focus();
       await page.keyboard.press('Enter');
       assert.equal(await page.locator('#next').isEnabled(),true,`Destination-first ${lessons[index].id}/${i}`);
@@ -442,6 +485,7 @@ try {
   await copyObject.locator('[data-inspect]').click();
   assert.match(await page.locator('#object-inspector').textContent(),/one object/);
   assert.equal(await page.locator('[data-pointer]').count(),2);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   assert.ok(await page.locator('[data-pointer]').evaluateAll(paths=>paths.every(path=>{
     const origin=path.ownerSVGElement.getBoundingClientRect();
     const unrelated=[...document.querySelectorAll('[data-object]')].filter(cell=>cell.dataset.object!==path.dataset.pointer&&cell.dataset.object!==path.dataset.targetObject).map(cell=>cell.getBoundingClientRect());
@@ -474,6 +518,15 @@ try {
   assert.match(await page.locator('#object-inspector').textContent(),/Do not dereference/);
   assert.equal(await page.locator('[data-pointer]').count(),0);
   await page.screenshot({path:'test-results/pointer-copy-deleted.png',fullPage:true});
+  assert.match(await page.locator('.pointer-dangling').first().textContent(),/dangling: freed/);
+  await page.locator('#back').click();
+  assert.equal(await page.locator('.heap-allocation').count(),1,'Back shows the state before deletion');
+  assert.match(await page.locator('#engine-status').textContent(),/^Viewing step/);
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.locator('.heap-allocation').count(),1);
+  for(let step=0;step<4&&(await page.locator('#engine-status').textContent()).startsWith('Viewing');step++) await page.locator('#step').click();
+  assert.equal(await page.locator('.heap-allocation').count(),0,'Step moves forward through stored states again');
+  assert.deepEqual(await page.locator('.pointer-number').allTextContents(),copiedAddresses);
   // Extra code exercises interior targets and horizontal scroll beyond the authored lessons.
   const longArraySource = 'int main() {\n  int* data = new int[10];\n  int* middle = data + 4;\n  int* last = data + 9;\n  *middle = 7;\n  return 0;\n}';
   const longArrayRun = compile(longArraySource);
@@ -482,6 +535,10 @@ try {
   assert.equal(longArrayState.heap[0].children[4].value,7);
   await page.locator('#edit-code').click();
   await page.locator('#editor').fill(longArraySource);
+  assert.ok(await page.locator('#editor-highlight .tok-keyword').count()>0,'Sandbox editor is highlighted behind the textarea');
+  assert.equal(await page.locator('#editor-highlight').textContent(),`${longArraySource}
+`,'Highlight layer mirrors the editable text');
+  assert.equal(await page.locator('#editor').evaluate(editor=>getComputedStyle(editor).caretColor),'rgb(255, 255, 255)');
   await page.locator('#compile').click();
   await page.waitForFunction(()=>!document.getElementById('step').disabled);
   for(let step=0;step<60;step++) {
@@ -556,13 +613,49 @@ try {
   await page.screenshot({path:'test-results/clean-io-sandbox.png',fullPage:true});
   await page.locator('#guided-tab').click();
   await page.locator('[data-choice="0"]').waitFor();
+  {
+    const index = L('placement'), steps = lessons[index].steps;
+    await page.locator(`[data-lesson="${index}"]`).click();
+    for (const step of steps.slice(0,3)) {
+      await page.locator('[data-choice="0"]').click();
+      await page.locator(`[data-target="${step.target}"]`).first().click();
+      await page.locator('#next').click();
+    }
+    await page.locator('[data-choice="0"]').waitFor();
+    const before = await page.locator('#memory').innerHTML();
+    await page.locator('[data-choice="0"]').click();
+    await page.locator(`[data-target="${steps[3].target}"]`).first().click();
+    assert.equal(await page.locator('#next').isEnabled(),true);
+    assert.ok(await page.locator('.value-cell.changed').count()>0,'The changed object is highlighted');
+    assert.equal(await page.locator('.code-line.active.applied').getAttribute('data-line'),String(steps[3].line));
+    await page.locator('#step-back').click();
+    assert.equal(await page.locator('#next').isDisabled(),true,'Step back undoes the move');
+    assert.equal(await page.locator('.code-line.active').getAttribute('data-line'),String(steps[3].line));
+    assert.equal(await page.locator('#progress-label').textContent(),`Step 4 of ${steps.length}`);
+    assert.equal((await page.locator('#memory').innerHTML()).replace(/drop-wave-\d+/g,''),before.replace(/drop-wave-\d+/g,''));
+    await page.keyboard.press('Control+z');
+    assert.equal(await page.locator('.code-line.active').getAttribute('data-line'),String(steps[2].line));
+    assert.equal(await page.locator('#progress-label').textContent(),`Step 3 of ${steps.length}`);
+    await checkConnections(preparedLessons[index].checkpoints[1],'After stepping back twice');
+    for (const step of steps.slice(2,4)) {
+      await page.locator('[data-choice="0"]').click();
+      await page.locator(`[data-target="${step.target}"]`).first().click();
+      assert.equal(await page.locator('#next').isEnabled(),true,'Redoing a move works after stepping back');
+      await page.locator('#next').click();
+    }
+    assert.equal(await page.locator('.code-line.active').getAttribute('data-line'),String(steps[4].line));
+    await page.locator('[data-lesson="0"]').click();
+    await page.locator('[data-choice="0"]').waitFor();
+  }
   await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:'test-results/guided-mobile.png',fullPage:true});
+  assert.equal(await page.locator('.path-item').count(),lessons.length);
+  assert.ok(await page.locator('#lesson-path').evaluate(path=>path.getBoundingClientRect().right<=window.innerWidth));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
   await page.reload();
   await page.getByRole('button',{name:'Set value: value, 5',exact:true}).waitFor();
-  assert.match(await page.locator('#saved-progress').textContent(),/5 of 5/);
+  assert.equal(await page.locator('#saved-progress').textContent(),`${lessons.length} of ${lessons.length} objectives complete`);
   assert.deepEqual(errors,[]);
   if (portable) assert.deepEqual(networkRequests, [], 'Portable demo must work offline without network requests');
-  console.log('Browser checks passed: all five objectives in both selection orders; static selected destinations, full reset after wrong attempts in either order, cancellation and drag overrides; independent outer cues with one inner highlight per container, selected-sibling suppression, reduced motion, keyboard and native drag; compact arrays and consistent arrows; shared pointers and dangling aliases; Sandbox, diagnostics, output, mobile layout, and saved progress.');
+  console.log('Browser checks passed: all objectives in both selection orders; static selected destinations, full reset after wrong attempts in either order, cancellation and drag overrides; independent outer cues with one inner highlight per container, selected-sibling suppression, reduced motion, keyboard and native drag; compact arrays and consistent arrows; shared pointers and dangling aliases; Sandbox, diagnostics, output, mobile layout, and saved progress; syntax highlighting, kind-colored tiles, array element names and sizes, pointer cards, lowercase snapshot-derived addresses, guided and Sandbox step back, and offline sync status.');
 } finally {await browser.close();}

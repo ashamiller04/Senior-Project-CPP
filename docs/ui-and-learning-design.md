@@ -7,16 +7,28 @@ The activity asks students to translate a C++ statement into a memory change. So
 | Lesson | Concept | Moves |
 | --- | --- | --- |
 | A function’s workspace | Locals, parameters, call frames, return | 5 |
+| Calls inside calls | Nested calls, return values, last-in first-out frames | 10 |
+| A variable’s scope ends at its brace | Block scope ending inside a running function | 6 |
 | Two places, one allocation | Local pointer versus heap pointee, writes, delete | 7 |
+| One pointer, two targets | nullptr, &, reassigning one pointer between targets | 9 |
 | One value, three ways to reach it | Pointer writes and reference aliases | 6 |
+| A reference stays bound | References cannot be rebound; assignment copies | 6 |
+| Copy, reference, or pointer? | Pass by value, by reference, and by pointer | 11 |
+| Two pointers, one target | Copied pointers share one pointee; one delete leaves both dangling | 8 |
+| An object on the heap | new on a struct, -> member access, delete | 8 |
 | Room for three scores | Runtime-sized contiguous arrays and delete[] | 9 |
-| What survives a return? | Dynamic lifetime, dangling pointers, lost allocations | 7 |
+| Walking an array with a pointer | Stack array, pointer + 1, indexing from a pointer | 7 |
+| Passing an array and its size | Passing an array as pointer plus count | 10 |
+| What survives a return? | Heap data outliving the frame that created it | 8 |
+| Losing a heap address | Leaking by overwriting the only pointer | 7 |
+
+The 15 lessons are ordered by difficulty and draw on the COP3503 M3 lectures (call stack, stack/heap, pointers and references, dynamic memory). Every frame push or pop is its own move; a function's return and the caller's use of its result are separate moves. Every distractor has an authored `errors` message that explains why it does not fit the line without naming the answer, and each step carries a `targetError` describing what the right kind of destination is. These are functional checks of the content, not measured student outcomes.
 
 One C++ statement can span multiple teaching moves, such as allocating an object and then storing its address. Each displayed state is a compiled engine checkpoint, not an authored diagram.
 
 ## Memory conventions
 
-- Stack frames show call order, with the active function above its caller. This does not assert a physical direction of address growth.
+- Stack frames build downward in call order: main() at the top, each new call below its caller, and the New function destination last. Heap allocations likewise append above the New heap object destination. This does not assert a physical direction of address growth.
 - Heap allocations have separate lifetimes. Adjacent heap boxes do not imply contiguous storage.
 - Array cells touch, share one allocation, and show indexed starting addresses. A single byte-count caption communicates contiguity; inspection provides the element range and offset calculation. Long arrays scroll instead of shrinking address text.
 - A pointer has its own storage location and separately displays the address it contains. A static arrow connects it to a live target. Null, dangling, and one-past states remain distinct. Deleting an allocation does not clear surviving pointers.

@@ -5,7 +5,9 @@ import { readFile, writeFile, mkdir, cp } from 'node:fs/promises';
 const worker = await build({ entryPoints: ['src/worker.js'], bundle: true,
   format: 'iife', target: ['es2022'], minify: true, write: false, legalComments: 'inline' });
 const workerCode = worker.outputFiles[0].text;
-const app = await build({ entryPoints: ['src/app.js'], bundle: true,
+// The portable demo is always offline: backend constants are empty, so no requests are made.
+const offline = { __MEMORY_MAPPER_API__: '""', __MEMORY_MAPPER_ANON_KEY__: '""', __MEMORY_MAPPER_TOKEN__: '""' };
+const app = await build({ entryPoints: ['src/app.js'], bundle: true, define: offline,
   format: 'iife', target: ['es2022'], minify: true, write: false, legalComments: 'inline',
   plugins: [{ name: 'embedded-worker', setup(builder) {
     builder.onResolve({ filter: /worker-url\.js$/ }, () => ({ path: 'embedded-worker', namespace: 'portable' }));
@@ -29,7 +31,7 @@ await writeFile('portable/START HERE.txt', `Memory Mapper — portable demo
 1. Download and extract the ZIP (if using the ZIP).
 2. Open "Memory Mapper.html" in a current desktop browser, such as Chrome or Edge.
    Double-click it, or drag it into a browser window.
-3. The five exercises and editable Sandbox work offline. No installation,
+3. The exercises and editable Sandbox work offline. No installation,
    Node.js, terminal, account, or local server is needed.
 
 For Discord: send the ZIP or the HTML file. The recipient should download it

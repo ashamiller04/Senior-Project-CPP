@@ -1,11 +1,12 @@
 {
-  "version": 1,
+  "version": 2,
   "lessons": [
     {
       "id": "frames",
       "title": "A function’s workspace",
+      "navTitle": "Function frames",
       "objective": "Track local variables and function frames as calls begin and return.",
-      "source": "void addOne(int number) {\n  int local = number + 1;\n}\n\nint main() {\n  int value = 5;\n  addOne(value);\n  return 0;\n}",
+      "source": "void addOne(int number) {\n  int result = number + 1;\n}\n\nint main() {\n  int value = 5;\n  addOne(value);\n  return 0;\n}",
       "steps": [
         {
           "line": 6,
@@ -24,8 +25,14 @@
               5
             ]
           },
-          "hint": "value is declared inside main(). Place it in the main() stack box.",
-          "explanation": "value is stored in main()’s stack box, also called its stack frame."
+          "hint": "value is declared inside main(). Place it in the main() frame.",
+          "explanation": "value is stored in main()’s stack frame.",
+          "errors": {
+            "1": "6 is the result addOne() computes later. This declaration stores only the initializer written on line 6.",
+            "2": "Nothing is subtracted on this line. Read the initializer after the = sign.",
+            "3": "value has an initializer on this line, so it does not start at 0."
+          },
+          "targetError": "value is a local variable of the function that contains line 6. Place it in that function’s frame."
         },
         {
           "line": 7,
@@ -44,28 +51,40 @@
               5
             ]
           },
-          "hint": "Calling addOne creates a new stack box. Its number parameter starts with a copy of value.",
-          "explanation": "addOne() has its own stack box. number is a copy of main()’s value."
+          "hint": "Calling addOne creates a new frame. Its number parameter starts with a copy of value.",
+          "explanation": "addOne() has its own frame. number is a copy of main()’s value.",
+          "errors": {
+            "1": "The argument is copied before addOne() runs. Nothing has been added yet when the call begins.",
+            "2": "number receives a copy of the argument’s current value; it is not reset to 0.",
+            "3": "main() is already running. Line 7 calls a different function."
+          },
+          "targetError": "A call pushes a new frame onto the stack. It does not go inside a frame that already exists."
         },
         {
           "line": 2,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "local = 6",
-            "local = 5",
-            "local = 1",
+            "result = 6",
+            "result = 5",
+            "result = 1",
             "number = 6"
           ],
           "target": "frame:addOne",
           "when": {
             "local": [
               "addOne",
-              "local",
+              "result",
               6
             ]
           },
-          "hint": "number is 5; add one. local belongs to addOne.",
-          "explanation": "local is 6. main’s value is still 5."
+          "hint": "number is 5; add one. result belongs to addOne().",
+          "explanation": "result is 6. main()’s value is still 5.",
+          "errors": {
+            "1": "This copies number without the + 1 on line 2.",
+            "2": "This keeps only the + 1. Line 2 adds 1 to number’s value.",
+            "3": "Line 2 declares a new variable. The parameter number keeps its copied value."
+          },
+          "targetError": "result is declared inside addOne(). Place it in the frame of the function that is running."
         },
         {
           "line": 3,
@@ -73,7 +92,7 @@
           "choices": [
             "Remove addOne() from stack",
             "Remove main() from stack",
-            "delete local",
+            "delete result",
             "Keep addOne() on stack"
           ],
           "target": "frame:addOne",
@@ -82,8 +101,14 @@
               "main"
             ]
           },
-          "hint": "The addOne() box holds number and local. Both disappear when addOne() finishes; main() continues.",
-          "explanation": "The addOne() stack box is removed along with number and local. main() continues."
+          "hint": "The addOne() frame holds number and result. Both disappear when addOne() finishes; main() continues.",
+          "explanation": "The addOne() frame is removed along with number and result. main() continues at line 8.",
+          "errors": {
+            "1": "main() still has line 8 to run, so its frame stays on the stack.",
+            "2": "result is an automatic local, not memory created with new. Its storage ends with the frame; delete would be undefined behavior.",
+            "3": "The closing brace ends addOne(). A function that has finished does not keep its frame."
+          },
+          "targetError": "Removing a frame applies to the frame of the function that is finishing. Check which function contains line 3."
         },
         {
           "line": 8,
@@ -98,16 +123,448 @@
           "when": {
             "frames": []
           },
-          "hint": "Each function has a box on the stack for its local variables. Returning from main() removes its box. No delete is needed for those variables.",
-          "explanation": "main() has returned, so its stack box and local variables are removed."
+          "hint": "Each function has a frame on the stack for its local variables. Returning from main() removes its frame. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack frame and local variables are removed.",
+          "errors": {
+            "1": "return 0; ends main(). A function that has returned does not keep its frame.",
+            "2": "value is an automatic local, not memory created with new. Its storage ends with the frame; delete would be undefined behavior.",
+            "3": "delete[] frees an array created with new[]. value is a single automatic int."
+          },
+          "targetError": "Returning removes the frame of the function that is returning. Drop the operation on that frame."
         }
       ],
       "transfer": "Does changing number inside addOne change value in main?",
       "answer": "No. This parameter is passed by value, so it has its own object."
     },
     {
+      "id": "calls",
+      "title": "Calls inside calls",
+      "navTitle": "Nested calls",
+      "objective": "Follow the call stack as one function calls another, and see each return value reach its caller.",
+      "source": "int square(int side) {\n  return side * side;\n}\n\nint sumOfSquares(int a, int b) {\n  int first = square(a);\n  int second = square(b);\n  return first + second;\n}\n\nint main() {\n  int result = sumOfSquares(2, 3);\n  return 0;\n}",
+      "steps": [
+        {
+          "line": 12,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "sumOfSquares(2, 3)",
+            "sumOfSquares(3, 2)",
+            "square(2)",
+            "result = 13"
+          ],
+          "target": "stack",
+          "when": {
+            "local": [
+              "sumOfSquares",
+              "b",
+              3
+            ]
+          },
+          "hint": "Calling a function pushes a new frame. Its parameters a and b receive copies of the arguments.",
+          "explanation": "sumOfSquares() has its own frame below main(). a is 2 and b is 3. result does not exist until the call returns.",
+          "errors": {
+            "1": "Arguments are matched to parameters by position. Compare the order of 2 and 3 with the order of a and b.",
+            "2": "main() calls sumOfSquares() directly. square() is called only from inside sumOfSquares().",
+            "3": "result can be initialized only after sumOfSquares() returns. The call has to run first."
+          },
+          "targetError": "A call pushes a new frame onto the stack rather than placing a variable in an existing frame."
+        },
+        {
+          "line": 6,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "square(2)",
+            "square(3)",
+            "square(4)",
+            "first = 4"
+          ],
+          "target": "stack",
+          "when": {
+            "local": [
+              "square",
+              "side",
+              2
+            ]
+          },
+          "hint": "Line 6 calls square(a). sumOfSquares() waits while a new square() frame runs.",
+          "explanation": "square() is the newest frame on the stack. Its side parameter is a copy of a. sumOfSquares() and main() wait above it.",
+          "errors": {
+            "1": "Line 6 passes a, not b. Check which value a holds.",
+            "2": "4 is what square() will return, not the argument it receives.",
+            "3": "first can be initialized only after square() returns. The call has to run first."
+          },
+          "targetError": "A call pushes a new frame onto the stack. The caller’s frame stays where it is."
+        },
+        {
+          "line": 2,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove square() from stack",
+            "Remove sumOfSquares() from stack",
+            "Keep square() on stack",
+            "side = 4"
+          ],
+          "target": "frame:square",
+          "when": {
+            "frames": [
+              "main",
+              "sumOfSquares"
+            ]
+          },
+          "hint": "return computes side * side and ends square(). The value goes back to the caller.",
+          "explanation": "square() returned 4 and its frame, including side, is gone. sumOfSquares() continues on line 6.",
+          "errors": {
+            "1": "sumOfSquares() is waiting for this result and still has lines 6 to 8 to finish.",
+            "2": "return ends square(). A function that has returned does not keep its frame.",
+            "3": "The return statement computes side * side for the caller. It does not change side."
+          },
+          "targetError": "Removing a frame applies to the frame of the function that is returning. Check which function contains line 2."
+        },
+        {
+          "line": 6,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "first = 4",
+            "first = 2",
+            "first = 9",
+            "side = 4"
+          ],
+          "target": "frame:sumOfSquares",
+          "when": {
+            "local": [
+              "sumOfSquares",
+              "first",
+              4
+            ]
+          },
+          "hint": "The value square() returned initializes first in the calling function.",
+          "explanation": "first stores the returned 4 in sumOfSquares()’s frame.",
+          "errors": {
+            "1": "2 is the argument that was passed in. first stores what square() returned.",
+            "2": "9 comes from the second call on line 7, which has not run yet.",
+            "3": "side belonged to square(), whose frame is gone. The returned value is stored in a variable of the caller."
+          },
+          "targetError": "first is a local variable of the function that called square(). Place it in that function’s frame."
+        },
+        {
+          "line": 7,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "square(3)",
+            "square(2)",
+            "square(9)",
+            "Remove sumOfSquares() from stack"
+          ],
+          "target": "stack",
+          "when": {
+            "local": [
+              "square",
+              "side",
+              3
+            ]
+          },
+          "hint": "Line 7 calls square() again. Each call gets a new frame.",
+          "explanation": "A new square() frame is pushed. Its side is a copy of b; the earlier side no longer exists.",
+          "errors": {
+            "1": "Line 7 passes b, not a. Check which value b holds.",
+            "2": "9 is what this call will return, not the argument it receives.",
+            "3": "sumOfSquares() has not reached its return statement; line 7 still needs a result."
+          },
+          "targetError": "A call pushes a new frame onto the stack. The caller’s frame stays where it is."
+        },
+        {
+          "line": 2,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove square() from stack",
+            "Remove main() from stack",
+            "Keep square() on stack",
+            "delete side"
+          ],
+          "target": "frame:square",
+          "when": {
+            "frames": [
+              "main",
+              "sumOfSquares"
+            ]
+          },
+          "hint": "This square() call also ends at its return statement.",
+          "explanation": "square() returned 9 and its frame is gone. sumOfSquares() continues on line 7.",
+          "errors": {
+            "1": "main() is still waiting for sumOfSquares() to return, so its frame stays.",
+            "2": "Each call’s frame is removed when that call returns, even if the same function ran before.",
+            "3": "side is an automatic local, not memory created with new. Its storage ends with the frame; delete would be undefined behavior."
+          },
+          "targetError": "Removing a frame applies to the frame of the function that is returning. Check which function contains line 2."
+        },
+        {
+          "line": 7,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "second = 9",
+            "second = 3",
+            "second = 4",
+            "first = 9"
+          ],
+          "target": "frame:sumOfSquares",
+          "when": {
+            "local": [
+              "sumOfSquares",
+              "second",
+              9
+            ]
+          },
+          "hint": "The second returned value initializes second.",
+          "explanation": "second stores 9. first still holds 4.",
+          "errors": {
+            "1": "3 is the argument that was passed. second stores the value square() returned.",
+            "2": "4 came from the first call and is already stored in first.",
+            "3": "Line 7 declares a new variable. first keeps the value from line 6."
+          },
+          "targetError": "second is a local variable of the function that called square(). Place it in that function’s frame."
+        },
+        {
+          "line": 8,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove sumOfSquares() from stack",
+            "Keep sumOfSquares() on stack",
+            "Remove main() from stack",
+            "delete first"
+          ],
+          "target": "frame:sumOfSquares",
+          "when": {
+            "frames": [
+              "main"
+            ]
+          },
+          "hint": "return first + second ends sumOfSquares() and hands 13 back to main().",
+          "explanation": "sumOfSquares() returned 13. Its frame, with a, b, first, and second, is gone.",
+          "errors": {
+            "1": "return ends sumOfSquares(). A function that has returned does not keep its frame.",
+            "2": "main() still has to store the returned value and run return 0;.",
+            "3": "first is an automatic local, not memory created with new. Its storage ends with the frame; delete would be undefined behavior."
+          },
+          "targetError": "Removing a frame applies to the frame of the function that is returning. Check which function contains line 8."
+        },
+        {
+          "line": 12,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "result = 13",
+            "result = 4",
+            "result = 9",
+            "second = 13"
+          ],
+          "target": "frame:main",
+          "when": {
+            "local": [
+              "main",
+              "result",
+              13
+            ]
+          },
+          "hint": "sumOfSquares() returned first + second. The returned value initializes result in main().",
+          "explanation": "result in main() is 13. Only main()’s frame remains.",
+          "errors": {
+            "1": "4 is only the first square. sumOfSquares() returned first + second.",
+            "2": "9 is only the second square. sumOfSquares() returned first + second.",
+            "3": "second ended with the sumOfSquares() frame. The returned value goes into a variable of main()."
+          },
+          "targetError": "result is declared in main(). Place it in main()’s frame."
+        },
+        {
+          "line": 13,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove main() from stack",
+            "Keep main() on stack",
+            "delete result",
+            "Remove sumOfSquares() from stack"
+          ],
+          "target": "frame:main",
+          "when": {
+            "frames": []
+          },
+          "hint": "Each function has a frame on the stack for its local variables. Returning from main() removes its frame. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack frame and local variables are removed.",
+          "errors": {
+            "1": "return 0; ends main(). A function that has returned does not keep its frame.",
+            "2": "result is an automatic local, not memory created with new. Its storage ends with the frame; delete would be undefined behavior.",
+            "3": "sumOfSquares() already returned on line 8. Its frame is no longer on the stack."
+          },
+          "targetError": "Returning removes the frame of the function that is returning. Drop the operation on that frame."
+        }
+      ],
+      "transfer": "When square() is called the second time, is the first square() frame still on the stack?",
+      "answer": "No. The first frame was removed when it returned. The second call gets a new frame with its own side."
+    },
+    {
+      "id": "scope",
+      "title": "A variable’s scope ends at its brace",
+      "navTitle": "Block scope",
+      "objective": "See an automatic variable end at the close of its block while its function keeps running.",
+      "source": "int main() {\n  int total = 10;\n  {\n    int bonus = 5;\n    total = total + bonus;\n  }\n  total = total * 2;\n  return 0;\n}",
+      "steps": [
+        {
+          "line": 2,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "total = 10",
+            "total = 15",
+            "total = 5",
+            "total = 20"
+          ],
+          "target": "frame:main",
+          "when": {
+            "local": [
+              "main",
+              "total",
+              10
+            ]
+          },
+          "hint": "total is declared in main()’s outer block.",
+          "explanation": "total is stored in main()’s frame.",
+          "errors": {
+            "1": "15 is the value after line 5 runs. Line 2 stores only its initializer.",
+            "2": "5 is bonus’s initializer on line 4.",
+            "3": "20 would come from doubling, which happens on line 7."
+          },
+          "targetError": "total is a local variable of main(). Place it in main()’s frame."
+        },
+        {
+          "line": 4,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "bonus = 5",
+            "bonus = 10",
+            "total = 5",
+            "new int(5)"
+          ],
+          "target": "frame:main",
+          "when": {
+            "local": [
+              "main",
+              "bonus",
+              5
+            ]
+          },
+          "hint": "bonus is declared inside the inner braces. It is still an automatic variable in main()’s frame.",
+          "explanation": "bonus exists inside the inner block. It shares main()’s frame with total.",
+          "errors": {
+            "1": "10 belongs to total. bonus has its own initializer.",
+            "2": "Line 4 declares a new variable. total keeps its value.",
+            "3": "There is no new on line 4. bonus is an automatic local, not a heap allocation."
+          },
+          "targetError": "bonus is an automatic local of the function that is running. Place it in that function’s frame."
+        },
+        {
+          "line": 5,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "total = 15",
+            "bonus = 15",
+            "total = 5",
+            "total = 10"
+          ],
+          "target": "object:main:total",
+          "when": {
+            "local": [
+              "main",
+              "total",
+              15
+            ]
+          },
+          "hint": "The inner block can use variables declared outside it.",
+          "explanation": "total is now 15. The inner block changed a variable declared outside it.",
+          "errors": {
+            "1": "Line 5 assigns to total. bonus keeps its value.",
+            "2": "total + bonus adds both values; total does not become bonus alone.",
+            "3": "10 is the value before this line. Line 5 assigns a new value."
+          },
+          "targetError": "Line 5 assigns to an existing variable. Change that variable where it is stored."
+        },
+        {
+          "line": 6,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "bonus goes out of scope",
+            "Remove main() from stack",
+            "delete bonus",
+            "total goes out of scope"
+          ],
+          "target": "object:main:bonus",
+          "when": {
+            "absent": [
+              "main",
+              "bonus"
+            ]
+          },
+          "hint": "The closing brace on line 6 ends the inner block. Variables declared inside that block end here.",
+          "explanation": "bonus is gone. Its scope ended at the brace, but main() keeps running and total survives.",
+          "errors": {
+            "1": "Line 6 closes the inner block, not main(). main() still has lines 7 and 8 to run.",
+            "2": "bonus is an automatic local, not memory created with new. Its storage ends with the frame; delete would be undefined behavior.",
+            "3": "total was declared outside these braces, so its scope continues after line 6."
+          },
+          "targetError": "Ending a scope removes the variable declared inside that block. Find that variable."
+        },
+        {
+          "line": 7,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "total = 30",
+            "total = 20",
+            "total = 15",
+            "bonus = 30"
+          ],
+          "target": "object:main:total",
+          "when": {
+            "local": [
+              "main",
+              "total",
+              30
+            ]
+          },
+          "hint": "total kept its value from line 5.",
+          "explanation": "total is 30. The change made inside the block remained after bonus ended.",
+          "errors": {
+            "1": "20 would double the original 10. total was changed on line 5.",
+            "2": "15 is the value before this line. Line 7 assigns a new value.",
+            "3": "bonus no longer exists after line 6. It cannot be used here."
+          },
+          "targetError": "Line 7 assigns to an existing variable. Change that variable where it is stored."
+        },
+        {
+          "line": 8,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove main() from stack",
+            "Keep main() on stack",
+            "delete total",
+            "bonus goes out of scope"
+          ],
+          "target": "frame:main",
+          "when": {
+            "frames": []
+          },
+          "hint": "Each function has a frame on the stack for its local variables. Returning from main() removes its frame. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack frame and local variables are removed.",
+          "errors": {
+            "1": "return 0; ends main(). A function that has returned does not keep its frame.",
+            "2": "total is an automatic local, not memory created with new. Its storage ends with the frame; delete would be undefined behavior.",
+            "3": "bonus already ended on line 6."
+          },
+          "targetError": "Returning removes the frame of the function that is returning. Drop the operation on that frame."
+        }
+      ],
+      "transfer": "Could line 7 use bonus instead of total?",
+      "answer": "No. bonus is in scope only between the braces on lines 3 and 6. Using it on line 7 is a compiler error."
+    },
+    {
       "id": "placement",
       "title": "Two places, one allocation",
+      "navTitle": "Stack & heap",
       "objective": "Distinguish a local pointer from the dynamic object it points to.",
       "source": "int main() {\n  int x = 5;\n  int* p = new int(8);\n  *p = 11;\n  delete p;\n  p = nullptr;\n  return 0;\n}",
       "steps": [
@@ -129,7 +586,13 @@
             ]
           },
           "hint": "There is no new in this declaration.",
-          "explanation": "x lives in main’s automatic storage."
+          "explanation": "x lives in main()’s frame, in automatic storage.",
+          "errors": {
+            "1": "8 initializes the heap int on line 3, not x.",
+            "2": "11 is written through p on line 4. x’s initializer is on line 2.",
+            "3": "x has an initializer on this line, so it does not start at 0."
+          },
+          "targetError": "x is declared without new, so it is an automatic local of main()."
         },
         {
           "line": 3,
@@ -148,15 +611,21 @@
             ]
           },
           "hint": "new creates the int in dynamic storage.",
-          "explanation": "The pointee lives on the heap. The declaration also needs a pointer."
+          "explanation": "The pointee lives on the heap. The declaration also needs a pointer.",
+          "errors": {
+            "1": "5 belongs to x. The value inside new int(...) initializes the new heap int.",
+            "2": "11 is assigned later on line 4. The allocation starts with the value in its parentheses.",
+            "3": "Square brackets would allocate an array of 8 ints. Parentheses create one int with an initial value."
+          },
+          "targetError": "new creates an object in dynamic storage, not in a function’s frame."
         },
         {
           "line": 3,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "p → heap value",
+            "p → heap int (8) at 0x1869c",
             "p = 8",
-            "p → x",
+            "p → x at 0x2710",
             "p → nullptr"
           ],
           "target": "frame:main",
@@ -168,7 +637,13 @@
             ]
           },
           "hint": "p is a local variable even though it points to the heap.",
-          "explanation": "p stores the allocation’s address in main’s frame."
+          "explanation": "p stores the allocation’s address in main()’s frame.",
+          "errors": {
+            "1": "p is a pointer. It stores an address; 8 is the value stored at that address.",
+            "2": "p is initialized with the result of new, not with &x.",
+            "3": "new returns the address of the allocation, so p is not null."
+          },
+          "targetError": "p is declared in main(), even though its pointee is on the heap. Place p where main()’s locals live."
         },
         {
           "line": 4,
@@ -187,7 +662,13 @@
             ]
           },
           "hint": "Dereferencing changes the pointee, not the address in p.",
-          "explanation": "The heap int becomes 11; p still holds the same address."
+          "explanation": "The heap int becomes 11; p still holds the same address.",
+          "errors": {
+            "1": "Without *, this would change the address stored in p. The * on line 4 writes to the pointee.",
+            "2": "p does not point to x. Follow p’s stored address to find the object being changed.",
+            "3": "8 is the value before this line. Line 4 assigns a new value."
+          },
+          "targetError": "*p changes the object p points to, not p itself. Follow p’s arrow."
         },
         {
           "line": 5,
@@ -202,13 +683,14 @@
           "when": {
             "heapCount": 0
           },
-          "hint": "delete p frees the heap integer that p points to. Drag that action onto the heap box.",
+          "hint": "delete p frees the heap integer that p points to. Drop that action on the heap allocation.",
           "explanation": "The heap integer is freed. The pointer p remains on the stack with its old address; this is called a dangling pointer.",
           "errors": {
             "1": "This action frees an array. Check whether the object is a single value or an array.",
             "2": "p = nullptr changes the pointer to point to nothing. It does not free the heap integer.",
-            "3": "The highlighted line does not finish main(). Its stack box is still needed."
-          }
+            "3": "The highlighted line does not finish main(). Its frame is still needed."
+          },
+          "targetError": "delete p frees the object p points to. The pointer p itself is not freed."
         },
         {
           "line": 6,
@@ -227,8 +709,14 @@
               0
             ]
           },
-          "hint": "Drop p = nullptr onto the p pointer in the stack box. This changes the pointer, not a heap value.",
-          "explanation": "p now points to nothing. The earlier delete freed the heap memory."
+          "hint": "Drop p = nullptr on the p pointer in the frame. This changes the pointer, not a heap value.",
+          "explanation": "p now points to nothing. The earlier delete freed the heap memory.",
+          "errors": {
+            "1": "p is dangling; writing through it is undefined behavior. Line 6 changes the pointer itself.",
+            "2": "Line 6 does not use new; nothing is allocated.",
+            "3": "The allocation was already freed on line 5, and it was a single int, not an array."
+          },
+          "targetError": "Line 6 assigns to the pointer variable p, not to heap memory. Find where p is stored."
         },
         {
           "line": 7,
@@ -243,16 +731,264 @@
           "when": {
             "frames": []
           },
-          "hint": "Each function has a box on the stack for its local variables. Returning from main() removes its box. No delete is needed for those variables.",
-          "explanation": "main() has returned, so its stack box and local variables are removed."
+          "hint": "Each function has a frame on the stack for its local variables. Returning from main() removes its frame. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack frame and local variables are removed.",
+          "errors": {
+            "1": "return 0; ends main(). A function that has returned does not keep its frame.",
+            "2": "x is an automatic local, not memory created with new. Its storage ends with the frame; delete would be undefined behavior.",
+            "3": "p is nullptr and its allocation was freed on line 5. Line 7 is a return, not a deallocation."
+          },
+          "targetError": "Returning removes the frame of the function that is returning. Drop the operation on that frame."
         }
       ],
       "transfer": "Which object does delete p remove: p or its pointee?",
       "answer": "The dynamically allocated pointee. The local pointer p survives until its scope ends."
     },
     {
+      "id": "retarget",
+      "title": "One pointer, two targets",
+      "navTitle": "Changing a pointer",
+      "objective": "Point one pointer at different variables in turn, and write through whichever address it holds.",
+      "source": "int main() {\n  int x = 5;\n  int y = 12;\n  int* ptr = nullptr;\n  ptr = &x;\n  *ptr = 6;\n  ptr = &y;\n  *ptr = 13;\n  ptr = nullptr;\n  return 0;\n}",
+      "steps": [
+        {
+          "line": 2,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "x = 5",
+            "x = 6",
+            "x = 12",
+            "x = 0"
+          ],
+          "target": "frame:main",
+          "when": {
+            "local": [
+              "main",
+              "x",
+              5
+            ]
+          },
+          "hint": "x is an int, not an address.",
+          "explanation": "x is stored in main()’s frame.",
+          "errors": {
+            "1": "6 is written later through ptr on line 6.",
+            "2": "12 is y’s initializer on line 3.",
+            "3": "x has an initializer on this line, so it does not start at 0."
+          },
+          "targetError": "x is an automatic local of main(). Place it in main()’s frame."
+        },
+        {
+          "line": 3,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "y = 12",
+            "y = 13",
+            "y = 5",
+            "x = 12"
+          ],
+          "target": "frame:main",
+          "when": {
+            "local": [
+              "main",
+              "y",
+              12
+            ]
+          },
+          "hint": "y is a separate int with its own storage.",
+          "explanation": "x and y are two separate ints in main()’s frame.",
+          "errors": {
+            "1": "13 is written later through ptr on line 8.",
+            "2": "5 is x’s initializer. y has its own.",
+            "3": "Line 3 declares a new variable. x keeps its value."
+          },
+          "targetError": "y is an automatic local of main(). Place it in main()’s frame."
+        },
+        {
+          "line": 4,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "ptr = nullptr",
+            "ptr → x at 0x2710",
+            "ptr → y at 0x2714",
+            "new int(0)"
+          ],
+          "target": "frame:main",
+          "when": {
+            "local": [
+              "main",
+              "ptr",
+              0
+            ]
+          },
+          "hint": "nullptr is a pointer value that points to nothing.",
+          "explanation": "ptr exists in main()’s frame and holds nullptr. It has no target yet.",
+          "errors": {
+            "1": "Line 4 has no &x, so ptr does not receive x’s address.",
+            "2": "Line 4 has no &y, so ptr does not receive y’s address.",
+            "3": "There is no new on line 4. Declaring a pointer does not allocate a pointee."
+          },
+          "targetError": "ptr is an automatic local of main(). Place it in main()’s frame."
+        },
+        {
+          "line": 5,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "ptr → x at 0x2710",
+            "ptr → y at 0x2714",
+            "ptr = 5",
+            "x = 5"
+          ],
+          "target": "object:main:ptr",
+          "when": {
+            "pointer": [
+              "main",
+              "ptr",
+              "x"
+            ]
+          },
+          "hint": "&x is the address of x. Assigning it to ptr changes what ptr stores.",
+          "explanation": "ptr now stores the address of x. x itself did not change.",
+          "errors": {
+            "1": "&x takes the address of x. Read the variable after the &.",
+            "2": "ptr stores an address. 5 is the value stored at that address.",
+            "3": "Line 5 assigns to ptr. x keeps its value."
+          },
+          "targetError": "Line 5 assigns to the pointer variable ptr. Find where ptr is stored."
+        },
+        {
+          "line": 6,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "x = 6",
+            "ptr = 6",
+            "y = 6",
+            "x = 5"
+          ],
+          "target": "object:main:x",
+          "when": {
+            "local": [
+              "main",
+              "x",
+              6
+            ]
+          },
+          "hint": "*ptr reaches whatever ptr points to right now.",
+          "explanation": "x is 6. ptr still stores the same address.",
+          "errors": {
+            "1": "*ptr writes to the pointee. The address stored in ptr does not change.",
+            "2": "ptr does not point to y yet. Follow its arrow.",
+            "3": "5 is the value before this line. Line 6 assigns a new value."
+          },
+          "targetError": "*ptr changes the object ptr points to now. Follow ptr’s arrow."
+        },
+        {
+          "line": 7,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "ptr → y at 0x2714",
+            "ptr → x at 0x2710",
+            "y = 6",
+            "ptr → nullptr"
+          ],
+          "target": "object:main:ptr",
+          "when": {
+            "pointer": [
+              "main",
+              "ptr",
+              "y"
+            ]
+          },
+          "hint": "A pointer can be reassigned. The old target is not affected.",
+          "explanation": "ptr now stores the address of y. x keeps the 6 written through ptr earlier.",
+          "errors": {
+            "1": "Line 7 assigns a different address. Read the variable after the &.",
+            "2": "Line 7 copies an address into ptr. It does not copy x’s value into y.",
+            "3": "&y is the address of a live variable, so it is not null."
+          },
+          "targetError": "Line 7 assigns to the pointer variable ptr. Find where ptr is stored."
+        },
+        {
+          "line": 8,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "y = 13",
+            "x = 13",
+            "ptr = 13",
+            "y = 12"
+          ],
+          "target": "object:main:y",
+          "when": {
+            "local": [
+              "main",
+              "y",
+              13
+            ]
+          },
+          "hint": "The same *ptr expression now reaches a different object.",
+          "explanation": "y is 13. The same expression *ptr changed a different variable because ptr’s stored address changed.",
+          "errors": {
+            "1": "ptr no longer points to x. Follow its current arrow.",
+            "2": "*ptr writes to the pointee. The address stored in ptr does not change.",
+            "3": "12 is the value before this line. Line 8 assigns a new value."
+          },
+          "targetError": "*ptr changes the object ptr points to now. Follow ptr’s arrow."
+        },
+        {
+          "line": 9,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "ptr = nullptr",
+            "y = 0",
+            "delete ptr",
+            "x = 0"
+          ],
+          "target": "object:main:ptr",
+          "when": {
+            "local": [
+              "main",
+              "ptr",
+              0
+            ]
+          },
+          "hint": "Assigning nullptr changes only the pointer.",
+          "explanation": "ptr points to nothing again. x and y keep their values.",
+          "errors": {
+            "1": "There is no * on line 9. The pointee is not changed.",
+            "2": "ptr points to y, an automatic variable. delete may only free memory created with new.",
+            "3": "Line 9 has no *, and ptr no longer points to x."
+          },
+          "targetError": "Line 9 assigns to the pointer variable ptr. Find where ptr is stored."
+        },
+        {
+          "line": 10,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove main() from stack",
+            "Keep main() on stack",
+            "delete ptr",
+            "delete x"
+          ],
+          "target": "frame:main",
+          "when": {
+            "frames": []
+          },
+          "hint": "Each function has a frame on the stack for its local variables. Returning from main() removes its frame. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack frame and local variables are removed.",
+          "errors": {
+            "1": "return 0; ends main(). A function that has returned does not keep its frame.",
+            "2": "ptr is nullptr and never pointed to memory from new. Line 10 is a return, not a deallocation.",
+            "3": "x is an automatic local, not memory created with new. Its storage ends with the frame; delete would be undefined behavior."
+          },
+          "targetError": "Returning removes the frame of the function that is returning. Drop the operation on that frame."
+        }
+      ],
+      "transfer": "After line 7, does x go back to 5?",
+      "answer": "No. Reassigning ptr changes only the address it stores. x keeps the 6 that was written through ptr."
+    },
+    {
       "id": "aliases",
       "title": "One value, three ways to reach it",
+      "navTitle": "Pointers & aliases",
       "objective": "Trace pointer and reference writes to one original object.",
       "source": "int main() {\n  int x = 5;\n  int* p = &x;\n  int& alias = x;\n  *p = 9;\n  alias = 12;\n  return 0;\n}",
       "steps": [
@@ -274,13 +1010,19 @@
             ]
           },
           "hint": "x is an integer, not an address.",
-          "explanation": "x is the original object in main’s frame."
+          "explanation": "x is the original object in main()’s frame.",
+          "errors": {
+            "1": "9 is written later through p on line 5.",
+            "2": "12 is assigned later through alias on line 6.",
+            "3": "x has an initializer on this line, so it does not start at 0."
+          },
+          "targetError": "x is an automatic local of main(). Place it in main()’s frame."
         },
         {
           "line": 3,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "p → x",
+            "p → x at 0x2710",
             "p = 5",
             "p → nullptr",
             "new int(5)"
@@ -294,7 +1036,13 @@
             ]
           },
           "hint": "&x means the address of x, which is on the stack here.",
-          "explanation": "A pointer can point to an automatic object; it does not require new."
+          "explanation": "A pointer can point to an automatic object; it does not require new.",
+          "errors": {
+            "1": "&x is an address. p stores where x is, not x’s value.",
+            "2": "&x is the address of a live variable, so p is not null.",
+            "3": "There is no new on line 3. A pointer can hold the address of an existing stack variable."
+          },
+          "targetError": "p is a new local pointer declared in main(). Place it where main()’s locals live."
         },
         {
           "line": 4,
@@ -314,7 +1062,13 @@
             ]
           },
           "hint": "A reference is another name for an existing object.",
-          "explanation": "alias names x. It is shown as an alias, not a copied int."
+          "explanation": "alias names x. It is shown as an alias, not a copied int.",
+          "errors": {
+            "1": "int& does not create a separate int holding a copy. A reference is another name for an existing object.",
+            "2": "alias is initialized with x, not p. Its type is int&, so it names an int.",
+            "3": "Binding a reference allocates nothing. There is no new on line 4."
+          },
+          "targetError": "A reference has no separate int of its own here. Attach it to the object it names."
         },
         {
           "line": 5,
@@ -334,7 +1088,13 @@
             ]
           },
           "hint": "*p reaches x. The address stored in p stays the same.",
-          "explanation": "x and alias both show 9 because they name the same object."
+          "explanation": "x and alias both show 9 because they name the same object.",
+          "errors": {
+            "1": "*p = 9 writes through p. The address stored in p does not change.",
+            "2": "5 is the old value. Line 5 assigns a new one.",
+            "3": "12 is assigned on line 6, which has not run yet."
+          },
+          "targetError": "*p changes the object whose address p stores. Follow p’s arrow."
         },
         {
           "line": 6,
@@ -354,7 +1114,13 @@
             ]
           },
           "hint": "Assigning to a reference modifies its original object.",
-          "explanation": "The reference stays bound to x, whose value is now 12."
+          "explanation": "The reference stays bound to x, whose value is now 12.",
+          "errors": {
+            "1": "9 is the value before this line. Line 6 assigns a new value.",
+            "2": "alias names x, not p. Assigning to alias does not change any pointer.",
+            "3": "Assigning through a reference never allocates memory."
+          },
+          "targetError": "alias is another name for an existing object. Change that object."
         },
         {
           "line": 7,
@@ -369,16 +1135,891 @@
           "when": {
             "frames": []
           },
-          "hint": "Each function has a box on the stack for its local variables. Returning from main() removes its box. No delete is needed for those variables.",
-          "explanation": "main() has returned, so its stack box and local variables are removed."
+          "hint": "Each function has a frame on the stack for its local variables. Returning from main() removes its frame. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack frame and local variables are removed.",
+          "errors": {
+            "1": "x is an automatic local, not memory created with new. Its storage ends with the frame; delete would be undefined behavior.",
+            "2": "p holds the address of x, which is on the stack. delete may only free memory created with new.",
+            "3": "return 0; ends main(). A function that has returned does not keep its frame."
+          },
+          "targetError": "Returning removes the frame of the function that is returning. Drop the operation on that frame."
         }
       ],
       "transfer": "Does alias = 12 create or bind a new object?",
       "answer": "No. It assigns 12 to x. A reference cannot be rebound."
     },
     {
+      "id": "rebinding",
+      "title": "A reference stays bound",
+      "navTitle": "Reference binding",
+      "objective": "Show that assigning to a reference copies a value into its original object; it never rebinds the reference.",
+      "source": "int main() {\n  int a = 10;\n  int b = 20;\n  int& ref = a;\n  ref = b;\n  b = 30;\n  return 0;\n}",
+      "steps": [
+        {
+          "line": 2,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "a = 10",
+            "a = 20",
+            "a = 30",
+            "a = 0"
+          ],
+          "target": "frame:main",
+          "when": {
+            "local": [
+              "main",
+              "a",
+              10
+            ]
+          },
+          "hint": "a is an ordinary int in main().",
+          "explanation": "a is stored in main()’s frame.",
+          "errors": {
+            "1": "20 is b’s initializer on line 3.",
+            "2": "30 is assigned to b on line 6.",
+            "3": "a has an initializer on this line, so it does not start at 0."
+          },
+          "targetError": "a is an automatic local of main(). Place it in main()’s frame."
+        },
+        {
+          "line": 3,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "b = 20",
+            "b = 10",
+            "b = 30",
+            "a = 20"
+          ],
+          "target": "frame:main",
+          "when": {
+            "local": [
+              "main",
+              "b",
+              20
+            ]
+          },
+          "hint": "b is a separate int.",
+          "explanation": "a and b are separate ints in main()’s frame.",
+          "errors": {
+            "1": "10 is a’s initializer. b has its own.",
+            "2": "30 is assigned later on line 6.",
+            "3": "Line 3 declares a new variable. a keeps its value."
+          },
+          "targetError": "b is an automatic local of main(). Place it in main()’s frame."
+        },
+        {
+          "line": 4,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "ref names a",
+            "ref names b",
+            "ref = 10",
+            "new int(10)"
+          ],
+          "target": "object:main:a",
+          "when": {
+            "alias": [
+              "main",
+              "ref",
+              "a"
+            ]
+          },
+          "hint": "A reference must be bound when it is declared, and it is bound to the object named in its initializer.",
+          "explanation": "ref is another name for a. It has no int of its own.",
+          "errors": {
+            "1": "Read the initializer after the = sign on line 4.",
+            "2": "int& does not create a separate int holding a copy of 10.",
+            "3": "Binding a reference allocates nothing. There is no new on line 4."
+          },
+          "targetError": "A reference has no separate int of its own. Attach it to the object it names."
+        },
+        {
+          "line": 5,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "a = 20",
+            "ref names b",
+            "b = 10",
+            "a = 10"
+          ],
+          "target": "object:main:a",
+          "when": {
+            "local": [
+              "main",
+              "a",
+              20
+            ]
+          },
+          "hint": "After initialization, using ref is the same as using a.",
+          "explanation": "a is now 20. ref still names a; the assignment copied b’s value into a.",
+          "errors": {
+            "1": "A reference cannot be rebound after its declaration. An assignment through it copies a value.",
+            "2": "The assignment copies from b into ref’s object. b is only read.",
+            "3": "10 is a’s value before this line. Line 5 assigns a new value."
+          },
+          "targetError": "ref is another name for an existing object. Change that object."
+        },
+        {
+          "line": 6,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "b = 30",
+            "a = 30",
+            "b = 20",
+            "ref names b"
+          ],
+          "target": "object:main:b",
+          "when": {
+            "local": [
+              "main",
+              "b",
+              30
+            ]
+          },
+          "hint": "ref still names a. Changing b does not reach ref.",
+          "explanation": "b is 30, but a and ref stay 20. They are not connected to b.",
+          "errors": {
+            "1": "ref was never bound to b, so changing b does not change a.",
+            "2": "20 is b’s value before this line. Line 6 assigns a new value.",
+            "3": "Line 6 assigns to b. No reference is created or rebound."
+          },
+          "targetError": "Line 6 assigns to b directly. Change b where it is stored."
+        },
+        {
+          "line": 7,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove main() from stack",
+            "Keep main() on stack",
+            "delete a",
+            "ref names b"
+          ],
+          "target": "frame:main",
+          "when": {
+            "frames": []
+          },
+          "hint": "Each function has a frame on the stack for its local variables. Returning from main() removes its frame. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack frame and local variables are removed.",
+          "errors": {
+            "1": "return 0; ends main(). A function that has returned does not keep its frame.",
+            "2": "a is an automatic local, not memory created with new. Its storage ends with the frame; delete would be undefined behavior.",
+            "3": "A reference cannot be rebound, and line 7 does not use ref."
+          },
+          "targetError": "Returning removes the frame of the function that is returning. Drop the operation on that frame."
+        }
+      ],
+      "transfer": "If ref were an int* that pointed to a, how would you make it refer to b instead?",
+      "answer": "Assign a new address: ptr = &b;. A pointer can be reassigned to another target; a reference cannot."
+    },
+    {
+      "id": "parameters",
+      "title": "Copy, reference, or pointer?",
+      "navTitle": "Passing arguments",
+      "objective": "Compare pass by value, pass by reference, and pass by pointer for the same caller variable.",
+      "source": "void addByValue(int copy) {\n  copy = copy + 10;\n}\n\nvoid addByReference(int& ref) {\n  ref = ref + 10;\n}\n\nvoid addByPointer(int* ptr) {\n  *ptr = *ptr + 10;\n}\n\nint main() {\n  int score = 50;\n  addByValue(score);\n  addByReference(score);\n  addByPointer(&score);\n  return 0;\n}",
+      "steps": [
+        {
+          "line": 14,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "score = 50",
+            "score = 60",
+            "score = 10",
+            "score = 0"
+          ],
+          "target": "frame:main",
+          "when": {
+            "local": [
+              "main",
+              "score",
+              50
+            ]
+          },
+          "hint": "score is a local of main().",
+          "explanation": "score is stored in main()’s frame.",
+          "errors": {
+            "1": "60 would need a + 10 that has not run. Line 14 stores only its initializer.",
+            "2": "10 is the amount the functions add later, not score’s initializer.",
+            "3": "score has an initializer on this line, so it does not start at 0."
+          },
+          "targetError": "score is an automatic local of main(). Place it in main()’s frame."
+        },
+        {
+          "line": 15,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "addByValue(50)",
+            "addByValue(60)",
+            "addByValue(0)",
+            "addByReference(50)"
+          ],
+          "target": "stack",
+          "when": {
+            "local": [
+              "addByValue",
+              "copy",
+              50
+            ]
+          },
+          "hint": "An int parameter is a new int initialized with a copy of the argument.",
+          "explanation": "addByValue() has its own frame. copy is a separate int holding 50.",
+          "errors": {
+            "1": "The parameter receives score as it is now. Nothing has been added yet.",
+            "2": "An int parameter is initialized from the argument, not set to 0.",
+            "3": "Line 15 calls addByValue(). Check the function name."
+          },
+          "targetError": "A call pushes a new frame onto the stack."
+        },
+        {
+          "line": 2,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "copy = 60",
+            "score = 60",
+            "copy = 50",
+            "copy = 10"
+          ],
+          "target": "object:addByValue:copy",
+          "when": {
+            "local": [
+              "addByValue",
+              "copy",
+              60
+            ]
+          },
+          "hint": "copy is the function’s own int.",
+          "explanation": "copy is 60. score in main() is still 50.",
+          "errors": {
+            "1": "copy is a separate int in addByValue()’s frame. Changing it does not reach score.",
+            "2": "50 is the value before this line. Line 2 assigns a new value.",
+            "3": "Line 2 adds 10 to copy’s current value; it does not assign 10 alone."
+          },
+          "targetError": "Line 2 changes the parameter of the running function. Find it in that function’s frame."
+        },
+        {
+          "line": 3,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove addByValue() from stack",
+            "Keep addByValue() on stack",
+            "Remove main() from stack",
+            "score = 60"
+          ],
+          "target": "frame:addByValue",
+          "when": {
+            "frames": [
+              "main"
+            ]
+          },
+          "hint": "The closing brace ends addByValue().",
+          "explanation": "addByValue() and its copy are gone. score was never changed.",
+          "errors": {
+            "1": "The closing brace ends addByValue(). A function that has finished does not keep its frame.",
+            "2": "main() still has lines 16 to 18 to run.",
+            "3": "Returning does not copy a value parameter back to the caller."
+          },
+          "targetError": "Removing a frame applies to the frame of the function that is finishing."
+        },
+        {
+          "line": 16,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "addByReference(50)",
+            "addByReference(60)",
+            "addByReference(0)",
+            "addByValue(50)"
+          ],
+          "target": "stack",
+          "when": {
+            "alias": [
+              "addByReference",
+              "ref",
+              "score",
+              "main"
+            ]
+          },
+          "hint": "score still holds 50 when line 16 runs. A reference parameter is bound to score itself; it does not make a copy.",
+          "explanation": "addByReference() has a new frame, but ref has no int of its own. ref names score in main().",
+          "errors": {
+            "1": "score is still 50. addByValue() changed only its own copy, not score.",
+            "2": "score was set to 50 on line 14, and nothing has changed it since.",
+            "3": "Line 16 calls addByReference(). Check the function name."
+          },
+          "targetError": "A call pushes a new frame onto the stack."
+        },
+        {
+          "line": 6,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "score = 60",
+            "score = 50",
+            "score = 70",
+            "new int(60)"
+          ],
+          "target": "object:main:score",
+          "when": {
+            "local": [
+              "main",
+              "score",
+              60
+            ]
+          },
+          "hint": "ref names score, so assigning to ref changes score.",
+          "explanation": "score in main() is 60. The function changed the caller’s variable through the reference.",
+          "errors": {
+            "1": "Line 6 assigns a new value through ref; score does not keep 50.",
+            "2": "70 would add 10 twice. score is 50 before this line.",
+            "3": "Assigning through a reference never allocates memory."
+          },
+          "targetError": "ref has no storage of its own. Change the object that ref names."
+        },
+        {
+          "line": 7,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove addByReference() from stack",
+            "Keep addByReference() on stack",
+            "score = 50",
+            "Remove main() from stack"
+          ],
+          "target": "frame:addByReference",
+          "when": {
+            "frames": [
+              "main"
+            ]
+          },
+          "hint": "The reference ends with its function; its object does not.",
+          "explanation": "addByReference() is gone. score keeps 60.",
+          "errors": {
+            "1": "The closing brace ends addByReference(). A function that has finished does not keep its frame.",
+            "2": "Ending the function ends the name ref, not the change it made. score is not restored.",
+            "3": "main() still has lines 17 and 18 to run."
+          },
+          "targetError": "Removing a frame applies to the frame of the function that is finishing."
+        },
+        {
+          "line": 17,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "addByPointer(0x2710)",
+            "addByPointer(60)",
+            "addByPointer(0x2714)",
+            "addByReference(60)"
+          ],
+          "target": "stack",
+          "when": {
+            "pointer": [
+              "addByPointer",
+              "ptr",
+              "score",
+              "main"
+            ]
+          },
+          "hint": "&score evaluates to the address of score. Find where score is stored in main().",
+          "explanation": "ptr has its own storage in addByPointer()’s frame. It stores the address of score in main().",
+          "errors": {
+            "1": "ptr is an int*. It is initialized with an address, not with the number stored at that address.",
+            "2": "0x2714 is where the new parameter ptr will be stored. &score is the address of score, not the location of ptr.",
+            "3": "Line 17 calls addByPointer(). Check the function name."
+          },
+          "targetError": "A call pushes a new frame onto the stack."
+        },
+        {
+          "line": 10,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "score = 70",
+            "ptr = 70",
+            "score = 60",
+            "score = 80"
+          ],
+          "target": "object:main:score",
+          "when": {
+            "local": [
+              "main",
+              "score",
+              70
+            ]
+          },
+          "hint": "*ptr reaches the caller’s variable.",
+          "explanation": "score is 70. ptr still stores the same address.",
+          "errors": {
+            "1": "*ptr changes the pointee. The address stored in ptr does not change.",
+            "2": "60 is the value before this line. Line 10 assigns a new value.",
+            "3": "Line 10 adds 10 once to the current value."
+          },
+          "targetError": "*ptr changes the object whose address ptr stores. Follow ptr’s arrow."
+        },
+        {
+          "line": 11,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove addByPointer() from stack",
+            "Keep addByPointer() on stack",
+            "delete ptr",
+            "Remove main() from stack"
+          ],
+          "target": "frame:addByPointer",
+          "when": {
+            "frames": [
+              "main"
+            ]
+          },
+          "hint": "ptr ends with its frame. Its pointee is main()’s score.",
+          "explanation": "addByPointer() and ptr are gone. score keeps 70.",
+          "errors": {
+            "1": "The closing brace ends addByPointer(). A function that has finished does not keep its frame.",
+            "2": "ptr points to score, an automatic variable. delete may only free memory created with new.",
+            "3": "main() still has return 0; to run."
+          },
+          "targetError": "Removing a frame applies to the frame of the function that is finishing."
+        },
+        {
+          "line": 18,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove main() from stack",
+            "Keep main() on stack",
+            "delete score",
+            "Remove addByPointer() from stack"
+          ],
+          "target": "frame:main",
+          "when": {
+            "frames": []
+          },
+          "hint": "Each function has a frame on the stack for its local variables. Returning from main() removes its frame. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack frame and local variables are removed.",
+          "errors": {
+            "1": "return 0; ends main(). A function that has returned does not keep its frame.",
+            "2": "score is an automatic local, not memory created with new. Its storage ends with the frame; delete would be undefined behavior.",
+            "3": "addByPointer() already returned on line 11. Its frame is no longer on the stack."
+          },
+          "targetError": "Returning removes the frame of the function that is returning. Drop the operation on that frame."
+        }
+      ],
+      "transfer": "Which of the three calls could change score, and why?",
+      "answer": "addByReference() and addByPointer(). ref names score, and ptr stores score’s address. addByValue() changed only its own copy."
+    },
+    {
+      "id": "pointer-copy",
+      "title": "Two pointers, one target",
+      "navTitle": "Pointer copies",
+      "objective": "Copy a pointer, write through the copy, and see that one delete leaves both pointers dangling.",
+      "source": "int main() {\n  int* first = new int(5);\n  int* second = first;\n  *second = 9;\n  delete first;\n  first = nullptr;\n  second = nullptr;\n  return 0;\n}",
+      "steps": [
+        {
+          "line": 2,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "new int(5)",
+            "new int(9)",
+            "new int[5]",
+            "new int(0)"
+          ],
+          "target": "heap",
+          "when": {
+            "heapValue": [
+              0,
+              5
+            ]
+          },
+          "hint": "new creates one int in dynamic storage.",
+          "explanation": "One heap int holds 5. The declaration also needs a pointer.",
+          "errors": {
+            "1": "9 is written later through second. The allocation starts with the value in its parentheses.",
+            "2": "Square brackets would allocate an array of 5 ints. Parentheses create one int.",
+            "3": "The value in parentheses initializes the new int."
+          },
+          "targetError": "new creates an object in dynamic storage, not in a function’s frame."
+        },
+        {
+          "line": 2,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "first → heap int (5) at 0x1869c",
+            "first = 5",
+            "second → heap int (5) at 0x1869c",
+            "first → nullptr"
+          ],
+          "target": "frame:main",
+          "when": {
+            "pointer": [
+              "main",
+              "first",
+              "heap"
+            ]
+          },
+          "hint": "first is a local pointer; its pointee is on the heap.",
+          "explanation": "first stores the allocation’s address in main()’s frame.",
+          "errors": {
+            "1": "first is a pointer. It stores the allocation’s address; 5 is stored at that address.",
+            "2": "Line 2 declares first. second is declared on line 3.",
+            "3": "new returns the address of the allocation, so first is not null."
+          },
+          "targetError": "first is declared in main(). Place it where main()’s locals live."
+        },
+        {
+          "line": 3,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "second → heap int (5) at 0x1869c",
+            "second → first at 0x2710",
+            "new int(5)",
+            "second = 5"
+          ],
+          "target": "frame:main",
+          "when": {
+            "pointer": [
+              "main",
+              "second",
+              "heap"
+            ]
+          },
+          "hint": "first holds an address. Line 3 copies that address into a new pointer; no second int is created.",
+          "explanation": "second is a separate pointer with its own location. It stores the same address as first, so both point to one heap int.",
+          "errors": {
+            "1": "second is an int*, so it points to an int. Copying first copies the address first stores, not first’s own location.",
+            "2": "Copying a pointer does not allocate. There is no new on line 3.",
+            "3": "second stores an address copied from first, not the int value 5."
+          },
+          "targetError": "second is a new local pointer declared in main(). Place it where main()’s locals live."
+        },
+        {
+          "line": 4,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "*second = 9",
+            "second = 9",
+            "*second = 5",
+            "new int(9)"
+          ],
+          "target": "heap:0",
+          "when": {
+            "heapValue": [
+              0,
+              9
+            ]
+          },
+          "hint": "Writing through either pointer reaches the same heap int.",
+          "explanation": "The single heap int is now 9. first and second still store the same address, so *first is also 9.",
+          "errors": {
+            "1": "Without *, this would change the address stored in second. Line 4 writes to the pointee.",
+            "2": "5 is the value before this line. Line 4 assigns a new value.",
+            "3": "Line 4 writes to existing memory. It does not allocate."
+          },
+          "targetError": "*second changes the object second points to, not second itself. Follow second’s arrow."
+        },
+        {
+          "line": 5,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "delete first",
+            "delete[] first",
+            "first = nullptr",
+            "Remove main() from stack"
+          ],
+          "target": "heap:0",
+          "when": {
+            "heapCount": 0
+          },
+          "hint": "delete first frees the int that first points to. second points to the same int.",
+          "explanation": "The heap int is freed. first and second both still store its old address, so both are dangling pointers.",
+          "errors": {
+            "1": "delete[] is for memory from new[]. This allocation is a single int.",
+            "2": "Setting a pointer to nullptr does not free its allocation.",
+            "3": "Line 5 does not end main(). Its frame is still needed."
+          },
+          "targetError": "delete frees the object first points to. The pointer first itself is not freed."
+        },
+        {
+          "line": 6,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "first = nullptr",
+            "*first = 0",
+            "delete second",
+            "second = nullptr"
+          ],
+          "target": "object:main:first",
+          "when": {
+            "local": [
+              "main",
+              "first",
+              0
+            ]
+          },
+          "hint": "Setting one pointer to nullptr does not change its copy.",
+          "explanation": "first is null. second still stores the freed address and is still dangling.",
+          "errors": {
+            "1": "first is dangling; writing through it is undefined behavior. Line 6 changes the pointer itself.",
+            "2": "The int was already freed through first on line 5. Deleting it again through second would be a double delete.",
+            "3": "Line 6 assigns to first. second is changed on line 7."
+          },
+          "targetError": "Line 6 assigns to the pointer variable first. Find where first is stored."
+        },
+        {
+          "line": 7,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "second = nullptr",
+            "*second = 0",
+            "new int(0)",
+            "first = nullptr"
+          ],
+          "target": "object:main:second",
+          "when": {
+            "local": [
+              "main",
+              "second",
+              0
+            ]
+          },
+          "hint": "Each pointer holding that address has to be set to nullptr separately.",
+          "explanation": "Both pointers are null. Neither can be used to reach the freed memory.",
+          "errors": {
+            "1": "second is dangling; writing through it is undefined behavior.",
+            "2": "Line 7 does not use new; nothing is allocated.",
+            "3": "first was already set to nullptr on line 6. Line 7 assigns to a different pointer."
+          },
+          "targetError": "Line 7 assigns to the pointer variable second. Find where second is stored."
+        },
+        {
+          "line": 8,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove main() from stack",
+            "Keep main() on stack",
+            "delete second",
+            "delete[] first"
+          ],
+          "target": "frame:main",
+          "when": {
+            "frames": []
+          },
+          "hint": "Each function has a frame on the stack for its local variables. Returning from main() removes its frame. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack frame and local variables are removed.",
+          "errors": {
+            "1": "return 0; ends main(). A function that has returned does not keep its frame.",
+            "2": "second is nullptr and the int was already freed on line 5. Line 8 is a return, not a deallocation.",
+            "3": "There is no array, and the only allocation was already freed on line 5."
+          },
+          "targetError": "Returning removes the frame of the function that is returning. Drop the operation on that frame."
+        }
+      ],
+      "transfer": "After delete first, is it safe to read *second?",
+      "answer": "No. second stores the address of the freed int. Copying a pointer copies its address, so one delete leaves every copy dangling."
+    },
+    {
+      "id": "heap-object",
+      "title": "An object on the heap",
+      "navTitle": "Heap objects",
+      "objective": "Allocate a struct with new, set its members through a pointer with ->, and free it with delete.",
+      "source": "struct Hero {\n  int hitpoints;\n  int money;\n};\n\nint main() {\n  Hero* hero = new Hero;\n  hero->hitpoints = 100;\n  hero->money = 25;\n  hero->hitpoints = hero->hitpoints - 30;\n  delete hero;\n  hero = nullptr;\n  return 0;\n}",
+      "steps": [
+        {
+          "line": 7,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "new Hero",
+            "new int(100)",
+            "new int[2]",
+            "hero = 100"
+          ],
+          "target": "heap",
+          "when": {
+            "heapCount": 1
+          },
+          "hint": "new Hero allocates one Hero object with both of its members in dynamic storage.",
+          "explanation": "One Hero object is on the heap. Its members have no initializers yet, so they are unknown.",
+          "errors": {
+            "1": "The type after new on line 7 is Hero, a whole object, not a single int member.",
+            "2": "A Hero is one object with two named members, not an array of two ints.",
+            "3": "hero is a pointer. It will store an address, not a hitpoints value."
+          },
+          "targetError": "new creates an object in dynamic storage, not in a function’s frame."
+        },
+        {
+          "line": 7,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "hero → heap Hero at 0x18698",
+            "hero → nullptr",
+            "hero = 100",
+            "new int(100)"
+          ],
+          "target": "frame:main",
+          "when": {
+            "pointer": [
+              "main",
+              "hero",
+              "heap"
+            ]
+          },
+          "hint": "hero is a local pointer that stores the new object’s address.",
+          "explanation": "hero is in main()’s frame and stores the address of the Hero on the heap.",
+          "errors": {
+            "1": "new returns the address of the allocation, so hero is not null.",
+            "2": "hero is a pointer. It stores an address, not a member value.",
+            "3": "Line 7 allocates one Hero with new Hero. This part of the line stores its address in hero."
+          },
+          "targetError": "hero is declared in main(). Place it where main()’s locals live."
+        },
+        {
+          "line": 8,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "hitpoints = 100",
+            "money = 100",
+            "hero = 100",
+            "hitpoints = 70"
+          ],
+          "target": "heap:0:0",
+          "when": {
+            "element": [
+              0,
+              0,
+              100
+            ]
+          },
+          "hint": "hero->hitpoints follows the pointer and selects one member. It is the same as (*hero).hitpoints.",
+          "explanation": "hitpoints in the heap object is 100. money is still unknown.",
+          "errors": {
+            "1": "Line 8 names the hitpoints member. Read the name after ->.",
+            "2": "-> selects a member of the pointee. The address stored in hero does not change.",
+            "3": "70 is the value after line 10. Line 8 stores its own value."
+          },
+          "targetError": "hero->hitpoints writes a member of the object hero points to. Follow hero’s arrow to that member."
+        },
+        {
+          "line": 9,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "money = 25",
+            "hitpoints = 25",
+            "hero = 25",
+            "money = 100"
+          ],
+          "target": "heap:0:1",
+          "when": {
+            "element": [
+              0,
+              1,
+              25
+            ]
+          },
+          "hint": "Each member has its own storage inside the object.",
+          "explanation": "money is 25. Both members of the heap object now have values.",
+          "errors": {
+            "1": "Line 9 names the money member. Read the name after ->.",
+            "2": "-> selects a member of the pointee. The address stored in hero does not change.",
+            "3": "100 belongs to hitpoints. Line 9 stores a different value."
+          },
+          "targetError": "hero->money writes a member of the object hero points to. Follow hero’s arrow to that member."
+        },
+        {
+          "line": 10,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "hitpoints = 70",
+            "hitpoints = 30",
+            "money = 70",
+            "hitpoints = 130"
+          ],
+          "target": "heap:0:0",
+          "when": {
+            "element": [
+              0,
+              0,
+              70
+            ]
+          },
+          "hint": "The right side reads the current hitpoints, then the result is stored back into the same member.",
+          "explanation": "hitpoints is 70. money is unchanged.",
+          "errors": {
+            "1": "30 is the amount subtracted, not the result.",
+            "2": "Both sides of line 10 use hitpoints. money is not involved.",
+            "3": "Line 10 subtracts 30; it does not add."
+          },
+          "targetError": "Line 10 writes a member of the object hero points to. Follow hero’s arrow to that member."
+        },
+        {
+          "line": 11,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "delete hero",
+            "delete[] hero",
+            "hero = nullptr",
+            "Remove main() from stack"
+          ],
+          "target": "heap:0",
+          "when": {
+            "heapCount": 0
+          },
+          "hint": "delete hero frees the whole Hero object, including both members.",
+          "explanation": "The Hero object is freed. hero still stores its old address, so it is a dangling pointer.",
+          "errors": {
+            "1": "delete[] is for memory from new[]. This allocation is a single Hero object.",
+            "2": "Setting a pointer to nullptr does not free its allocation.",
+            "3": "Line 11 does not end main(). Its frame is still needed."
+          },
+          "targetError": "delete frees the whole object hero points to, not one member and not hero itself."
+        },
+        {
+          "line": 12,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "hero = nullptr",
+            "hitpoints = 0",
+            "delete hero",
+            "new Hero"
+          ],
+          "target": "object:main:hero",
+          "when": {
+            "local": [
+              "main",
+              "hero",
+              0
+            ]
+          },
+          "hint": "Set the pointer to nullptr so it no longer stores a freed address.",
+          "explanation": "hero now points to nothing.",
+          "errors": {
+            "1": "The object was freed on line 11. Writing to its members is undefined behavior.",
+            "2": "The object was already freed on line 11. Deleting it again would be a double delete.",
+            "3": "Line 12 does not use new; nothing is allocated."
+          },
+          "targetError": "Line 12 assigns to the pointer variable hero. Find where hero is stored."
+        },
+        {
+          "line": 13,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove main() from stack",
+            "Keep main() on stack",
+            "delete hero",
+            "hitpoints = 0"
+          ],
+          "target": "frame:main",
+          "when": {
+            "frames": []
+          },
+          "hint": "Each function has a frame on the stack for its local variables. Returning from main() removes its frame. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack frame and local variables are removed.",
+          "errors": {
+            "1": "return 0; ends main(). A function that has returned does not keep its frame.",
+            "2": "hero is nullptr and the object was already freed on line 11. Line 13 is a return, not a deallocation.",
+            "3": "The Hero object no longer exists. Line 13 is a return."
+          },
+          "targetError": "Returning removes the frame of the function that is returning. Drop the operation on that frame."
+        }
+      ],
+      "transfer": "Why does line 8 use hero->hitpoints instead of hero.hitpoints?",
+      "answer": "hero is a pointer, not a Hero. -> dereferences the pointer and then selects the member, like (*hero).hitpoints."
+    },
+    {
       "id": "arrays",
       "title": "Room for three scores",
+      "navTitle": "Dynamic arrays",
       "objective": "Allocate a runtime-sized contiguous array and match new[] with delete[].",
       "source": "int main() {\n  int count = 3;\n  int* scores = new int[count];\n  scores[0] = 10;\n  scores[1] = 20;\n  scores[2] = 30;\n  delete[] scores;\n  scores = nullptr;\n  return 0;\n}",
       "steps": [
@@ -400,7 +2041,13 @@
             ]
           },
           "hint": "The local count determines the size at runtime.",
-          "explanation": "count lives on the stack; it requests three elements."
+          "explanation": "count lives on the stack; it requests three elements.",
+          "errors": {
+            "1": "10 is written later into the first array element.",
+            "2": "2 is the last valid index, not count’s initializer.",
+            "3": "30 is written later into the last element."
+          },
+          "targetError": "count is an automatic local of main(). Place it in main()’s frame."
         },
         {
           "line": 3,
@@ -419,16 +2066,22 @@
             ]
           },
           "hint": "new int[count] reserves count adjacent int elements.",
-          "explanation": "Three contiguous elements are reserved. They are uninitialized until written."
+          "explanation": "Three contiguous elements are reserved. They are uninitialized until written.",
+          "errors": {
+            "1": "new int[count] allocates count elements, not one int.",
+            "2": "Indexes run up to count - 1, but the number of elements equals count.",
+            "3": "count is 3. Nothing adds an extra element."
+          },
+          "targetError": "new[] creates the array in dynamic storage, not in a frame."
         },
         {
           "line": 3,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "scores → [0]",
+            "scores → [0] at 0x18694",
             "scores = 3",
-            "scores → [1]",
-            "scores → [2]"
+            "scores → [1] at 0x18698",
+            "scores → [2] at 0x1869c"
           ],
           "target": "frame:main",
           "when": {
@@ -439,16 +2092,22 @@
             ]
           },
           "hint": "The array’s address is stored in a local pointer.",
-          "explanation": "scores points at the first element; the count is tracked separately."
+          "explanation": "scores points at the first element; the count is tracked separately.",
+          "errors": {
+            "1": "scores stores an address. The element count is not stored in the pointer.",
+            "2": "new[] returns the address where the array begins.",
+            "3": "new[] returns the address where the array begins, not the address of a later element."
+          },
+          "targetError": "scores is declared in main(), even though it points into the heap. Place it where main()’s locals live."
         },
         {
           "line": 4,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "[0] = 10",
-            "[1] = 10",
-            "[0] = 20",
-            "[0] = 3"
+            "scores[0] = 10",
+            "scores[1] = 10",
+            "scores[0] = 20",
+            "scores[0] = 3"
           ],
           "target": "heap:0:0",
           "when": {
@@ -459,16 +2118,22 @@
             ]
           },
           "hint": "C++ indexes begin at zero.",
-          "explanation": "Only element 0 has been initialized."
+          "explanation": "Only element 0 has been initialized.",
+          "errors": {
+            "1": "scores[0] uses index 0. Index 1 is the second element.",
+            "2": "20 is written on line 5.",
+            "3": "3 is the element count, not the value stored here."
+          },
+          "targetError": "scores[0] writes one element of the heap array. Find the element with that index."
         },
         {
           "line": 5,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "[1] = 20",
-            "[2] = 20",
-            "[1] = 10",
-            "[1] = 30"
+            "scores[1] = 20",
+            "scores[2] = 20",
+            "scores[1] = 10",
+            "scores[1] = 30"
           ],
           "target": "heap:0:1",
           "when": {
@@ -479,16 +2144,22 @@
             ]
           },
           "hint": "Index 1 is the second element.",
-          "explanation": "Element 1 is adjacent to element 0."
+          "explanation": "Element 1 is adjacent to element 0.",
+          "errors": {
+            "1": "Indexes begin at 0, so index 2 is the third element.",
+            "2": "10 was written to index 0 on line 4. Line 5 writes a different value.",
+            "3": "30 is written on line 6."
+          },
+          "targetError": "scores[1] writes one element of the heap array. Find the element with that index."
         },
         {
           "line": 6,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "[2] = 30",
-            "[3] = 30",
-            "[2] = 20",
-            "[2] = 3"
+            "scores[2] = 30",
+            "scores[3] = 30",
+            "scores[2] = 20",
+            "scores[2] = 3"
           ],
           "target": "heap:0:2",
           "when": {
@@ -499,7 +2170,13 @@
             ]
           },
           "hint": "The last valid index for three elements is 2.",
-          "explanation": "All three elements are initialized: 10, 20, 30."
+          "explanation": "All three elements are initialized: 10, 20, 30.",
+          "errors": {
+            "1": "Three elements have indexes 0, 1, and 2. Index 3 is past the end of the array.",
+            "2": "20 is index 1’s value from line 5. Line 6 writes a different value.",
+            "3": "3 is the element count, not the value written on line 6."
+          },
+          "targetError": "scores[2] writes one element of the heap array. Find the element with that index."
         },
         {
           "line": 7,
@@ -514,20 +2191,21 @@
           "when": {
             "heapCount": 0
           },
-          "hint": "delete[] scores frees the heap array that scores points to. Drag that action onto the heap box.",
+          "hint": "delete[] scores frees the heap array that scores points to. Drop that action on the heap allocation.",
           "explanation": "The heap array is freed. The pointer scores remains on the stack with its old address; this is called a dangling pointer.",
           "errors": {
             "1": "This action frees one value. Check whether the object is a single value or an array.",
             "2": "scores = nullptr changes the pointer to point to nothing. It does not free the heap array.",
-            "3": "The highlighted line does not finish main(). Its stack box is still needed."
-          }
+            "3": "The highlighted line does not finish main(). Its frame is still needed."
+          },
+          "targetError": "delete[] frees the whole array scores points to, not one element and not scores itself."
         },
         {
           "line": 8,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
             "scores = nullptr",
-            "scores = 0x3",
+            "scores → [0] at 0x18694",
             "*scores = 0",
             "new int[3]"
           ],
@@ -539,15 +2217,21 @@
               0
             ]
           },
-          "hint": "Drop scores = nullptr onto the scores pointer in the stack box. This changes the pointer, not a heap value.",
-          "explanation": "scores now points to nothing. The earlier delete freed the heap memory."
+          "hint": "Drop scores = nullptr on the scores pointer in the frame. This changes the pointer, not a heap value.",
+          "explanation": "scores now points to nothing. The earlier delete freed the heap memory.",
+          "errors": {
+            "1": "That address was freed on line 7. Line 8 replaces the address scores stores with nullptr.",
+            "2": "scores is dangling; writing through it is undefined behavior. Line 8 changes the pointer itself.",
+            "3": "Line 8 does not use new; nothing is allocated."
+          },
+          "targetError": "Line 8 assigns to the pointer variable scores. Find where scores is stored."
         },
         {
           "line": 9,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
             "Remove main() from stack",
-            "keep count",
+            "Keep main() on stack",
             "delete count",
             "delete scores"
           ],
@@ -555,16 +2239,477 @@
           "when": {
             "frames": []
           },
-          "hint": "Each function has a box on the stack for its local variables. Returning from main() removes its box. No delete is needed for those variables.",
-          "explanation": "main() has returned, so its stack box and local variables are removed."
+          "hint": "Each function has a frame on the stack for its local variables. Returning from main() removes its frame. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack frame and local variables are removed.",
+          "errors": {
+            "1": "return 0; ends main(). A function that has returned does not keep its frame.",
+            "2": "count is an automatic local, not memory created with new. Its storage ends with the frame; delete would be undefined behavior.",
+            "3": "scores is nullptr and the array was already freed on line 7. Line 9 is a return, not a deallocation."
+          },
+          "targetError": "Returning removes the frame of the function that is returning. Drop the operation on that frame."
         }
       ],
       "transfer": "Is scores[3] valid for this allocation?",
       "answer": "No. Three elements have indexes 0, 1, and 2. Index 3 is outside the array."
     },
     {
+      "id": "pointer-arithmetic",
+      "title": "Walking an array with a pointer",
+      "navTitle": "Pointer arithmetic",
+      "objective": "Point into a contiguous stack array, move the pointer one element at a time, and index from where it points.",
+      "source": "int main() {\n  int temps[3] = {70, 75, 80};\n  int* cursor = temps;\n  *cursor = 68;\n  cursor = cursor + 1;\n  *cursor = 74;\n  cursor[1] = 82;\n  return 0;\n}",
+      "steps": [
+        {
+          "line": 2,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "temps = {70, 75, 80}",
+            "temps = {80, 75, 70}",
+            "temps = {70}",
+            "new int[3]"
+          ],
+          "target": "frame:main",
+          "when": {
+            "local": [
+              "main",
+              "temps[2]",
+              80
+            ]
+          },
+          "hint": "An automatic array lives in its function’s frame. Its three ints are contiguous.",
+          "explanation": "temps is three contiguous ints in main()’s frame, not on the heap.",
+          "errors": {
+            "1": "Initializer values fill the elements in order, starting at index 0.",
+            "2": "temps[3] declares three elements, and the braces give a value for each one.",
+            "3": "There is no new on this line. temps is an automatic array stored in a frame."
+          },
+          "targetError": "temps is declared without new, so it is an automatic local of main()."
+        },
+        {
+          "line": 3,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "cursor → temps[0] at 0x2710",
+            "cursor → temps[2] at 0x2718",
+            "cursor = 70",
+            "cursor = 3"
+          ],
+          "target": "frame:main",
+          "when": {
+            "pointer": [
+              "main",
+              "cursor",
+              "temps[0]"
+            ]
+          },
+          "hint": "Using temps as a value gives the address where the array begins.",
+          "explanation": "cursor has its own storage in main(). It stores the address of temps[0].",
+          "errors": {
+            "1": "An array name converts to the address where the array begins, not the address of its last element.",
+            "2": "cursor is a pointer. It stores an address; 70 is the value stored at that address.",
+            "3": "cursor stores an address. The array’s length is not stored in the pointer."
+          },
+          "targetError": "cursor is a new local pointer declared in main(). Place it where main()’s locals live."
+        },
+        {
+          "line": 4,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "temps[0] = 68",
+            "cursor = 68",
+            "temps[1] = 68",
+            "temps[0] = 70"
+          ],
+          "target": "object:main:temps:0",
+          "when": {
+            "local": [
+              "main",
+              "temps[0]",
+              68
+            ]
+          },
+          "hint": "*cursor reaches the element cursor points to.",
+          "explanation": "temps[0] is 68. cursor still stores the same address.",
+          "errors": {
+            "1": "Without *, this would change the address stored in cursor. Line 4 writes to the pointee.",
+            "2": "cursor has not moved yet. Follow its arrow to see which element it points to.",
+            "3": "70 is the value before this line. Line 4 assigns a new value."
+          },
+          "targetError": "*cursor writes the element cursor points to. Follow cursor’s arrow."
+        },
+        {
+          "line": 5,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "cursor → temps[1] at 0x2714",
+            "temps[0] = 69",
+            "cursor → temps[2] at 0x2718",
+            "cursor = 1"
+          ],
+          "target": "object:main:cursor",
+          "when": {
+            "pointer": [
+              "main",
+              "cursor",
+              "temps[1]"
+            ]
+          },
+          "hint": "Adding 1 to an int* moves it by one int, to the next element, not by one byte.",
+          "explanation": "cursor now stores the address of temps[1]. Its stored address grew by the size of one int, not by 1.",
+          "errors": {
+            "1": "There is no * on line 5. Adding 1 to cursor changes the pointer, not an element.",
+            "2": "Adding 1 moves the pointer by a single element. Check where cursor points before this line.",
+            "3": "cursor + 1 is pointer arithmetic on the stored address; the result is not the plain number 1."
+          },
+          "targetError": "Line 5 assigns a new address to cursor itself. Find where cursor is stored."
+        },
+        {
+          "line": 6,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "temps[1] = 74",
+            "temps[0] = 74",
+            "temps[1] = 75",
+            "cursor = 74"
+          ],
+          "target": "object:main:temps:1",
+          "when": {
+            "local": [
+              "main",
+              "temps[1]",
+              74
+            ]
+          },
+          "hint": "The same *cursor expression now reaches a different element.",
+          "explanation": "temps[1] is 74. temps[0] keeps 68.",
+          "errors": {
+            "1": "cursor moved on line 5. Follow its current arrow before writing.",
+            "2": "75 is the value before this line. Line 6 assigns a new value.",
+            "3": "Without *, this would change the address stored in cursor."
+          },
+          "targetError": "*cursor writes the element cursor points to now. Follow cursor’s arrow."
+        },
+        {
+          "line": 7,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "temps[2] = 82",
+            "temps[1] = 82",
+            "temps[0] = 82",
+            "cursor → temps[2] at 0x2718"
+          ],
+          "target": "object:main:temps:2",
+          "when": {
+            "local": [
+              "main",
+              "temps[2]",
+              82
+            ]
+          },
+          "hint": "cursor[1] is the same as *(cursor + 1). Count from where cursor points now.",
+          "explanation": "cursor[1] wrote 82 into temps[2]. cursor itself still points to temps[1].",
+          "errors": {
+            "1": "cursor[1] means *(cursor + 1): one element past cursor’s target, not the target itself.",
+            "2": "Indexing from cursor starts at cursor’s current position, not at the start of temps.",
+            "3": "cursor[1] reads or writes an element. It does not change the address stored in cursor."
+          },
+          "targetError": "cursor[1] writes an array element. Count one element past cursor’s current target."
+        },
+        {
+          "line": 8,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove main() from stack",
+            "Keep main() on stack",
+            "delete[] temps",
+            "delete cursor"
+          ],
+          "target": "frame:main",
+          "when": {
+            "frames": []
+          },
+          "hint": "Each function has a frame on the stack for its local variables. Returning from main() removes its frame. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack frame and local variables are removed.",
+          "errors": {
+            "1": "return 0; ends main(). A function that has returned does not keep its frame.",
+            "2": "temps is an automatic array, not memory from new[]. It ends with main()’s frame.",
+            "3": "cursor points into an automatic array. delete may only free memory created with new."
+          },
+          "targetError": "Returning removes the frame of the function that is returning. Drop the operation on that frame."
+        }
+      ],
+      "transfer": "After line 5, which element does cursor[-1] refer to?",
+      "answer": "temps[0]. cursor points to temps[1], and indexing from a pointer counts from where it points."
+    },
+    {
+      "id": "array-parameter",
+      "title": "Passing an array and its size",
+      "navTitle": "Array parameters",
+      "objective": "Pass a heap array to a function as a pointer plus an element count, and let the function fill the caller’s elements.",
+      "source": "void fillScores(int* scores, int count) {\n  for (int i = 0; i < count; i++) {\n    scores[i] = (i + 1) * 10;\n  }\n}\n\nint main() {\n  int size = 3;\n  int* results = new int[size];\n  fillScores(results, size);\n  delete[] results;\n  return 0;\n}",
+      "steps": [
+        {
+          "line": 8,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "size = 3",
+            "size = 10",
+            "size = 2",
+            "size = 30"
+          ],
+          "target": "frame:main",
+          "when": {
+            "local": [
+              "main",
+              "size",
+              3
+            ]
+          },
+          "hint": "size will set both the allocation and the loop limit.",
+          "explanation": "size is stored in main()’s frame.",
+          "errors": {
+            "1": "10 is the first value the function writes, not size’s initializer.",
+            "2": "2 is the last valid index, not the element count.",
+            "3": "30 is the last value the function writes."
+          },
+          "targetError": "size is an automatic local of main(). Place it in main()’s frame."
+        },
+        {
+          "line": 9,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "int[3]",
+            "int[1]",
+            "int[2]",
+            "new int(3)"
+          ],
+          "target": "heap",
+          "when": {
+            "arraySize": [
+              0,
+              3
+            ]
+          },
+          "hint": "new int[size] reserves size adjacent ints.",
+          "explanation": "Three contiguous, uninitialized ints are on the heap.",
+          "errors": {
+            "1": "new int[size] allocates size elements, not one int.",
+            "2": "Indexes run up to size - 1, but the number of elements equals size.",
+            "3": "Parentheses would create one int holding 3. Square brackets create an array."
+          },
+          "targetError": "new[] creates the array in dynamic storage, not in a frame."
+        },
+        {
+          "line": 9,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "results → [0] at 0x18694",
+            "results = 3",
+            "results → [2] at 0x1869c",
+            "results → nullptr"
+          ],
+          "target": "frame:main",
+          "when": {
+            "pointer": [
+              "main",
+              "results",
+              "heap"
+            ]
+          },
+          "hint": "results stores where the array begins. It does not store the count.",
+          "explanation": "results is in main()’s frame and points to element 0 of the heap array.",
+          "errors": {
+            "1": "results stores an address. The element count is not stored in the pointer.",
+            "2": "new[] returns the address where the array begins, not the address of its last element.",
+            "3": "new[] returns the address of the allocation, so results is not null."
+          },
+          "targetError": "results is declared in main(). Place it where main()’s locals live."
+        },
+        {
+          "line": 10,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "fillScores(0x18694, 3)",
+            "fillScores(0x2714, 3)",
+            "fillScores(3, 0x18694)",
+            "Remove main() from stack"
+          ],
+          "target": "stack",
+          "when": {
+            "pointer": [
+              "fillScores",
+              "scores",
+              "heap"
+            ],
+            "local": [
+              "fillScores",
+              "count",
+              3
+            ]
+          },
+          "hint": "scores receives a copy of the address stored in results, and count receives a copy of size. The array itself is not copied.",
+          "explanation": "fillScores() has its own frame. scores is a separate pointer holding the same address as results; count is 3.",
+          "errors": {
+            "1": "0x2714 is where the pointer results is stored. The argument is the address results holds, which is the array’s first element.",
+            "2": "Arguments are matched to parameters by position: the first parameter is an int*, the second an int.",
+            "3": "Line 10 calls a function. main() is not finished."
+          },
+          "targetError": "A call pushes a new frame onto the stack."
+        },
+        {
+          "line": 3,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "scores[0] = 10",
+            "scores[0] = 0",
+            "scores[1] = 10",
+            "i = 10"
+          ],
+          "target": "heap:0:0",
+          "when": {
+            "element": [
+              0,
+              0,
+              10
+            ]
+          },
+          "hint": "On the first pass i is 0, so (i + 1) * 10 is 10. scores[i] is element i of the caller’s array.",
+          "explanation": "The function wrote into main()’s heap array through scores. The loop variable i lives in fillScores()’s frame.",
+          "errors": {
+            "1": "The value is (i + 1) * 10, not i alone.",
+            "2": "On the first pass i is 0, so scores[i] is the first element.",
+            "3": "Line 3 writes an array element. i is changed only by i++ on line 2."
+          },
+          "targetError": "scores[i] writes one element of the array scores points to. Follow scores’ arrow and find index i."
+        },
+        {
+          "line": 3,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "scores[1] = 20",
+            "scores[1] = 10",
+            "scores[2] = 20",
+            "i = 20"
+          ],
+          "target": "heap:0:1",
+          "when": {
+            "element": [
+              0,
+              1,
+              20
+            ]
+          },
+          "hint": "i++ ran, so i is now 1.",
+          "explanation": "Element 1 is 20. Each pass writes the next contiguous element.",
+          "errors": {
+            "1": "Use the current i: (i + 1) * 10 with i equal to 1.",
+            "2": "i is 1 on this pass, so scores[i] is the second element.",
+            "3": "Line 3 writes an array element. i is changed only by i++ on line 2."
+          },
+          "targetError": "scores[i] writes one element of the array scores points to. Find index i."
+        },
+        {
+          "line": 3,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "scores[2] = 30",
+            "scores[3] = 30",
+            "scores[2] = 20",
+            "i = 30"
+          ],
+          "target": "heap:0:2",
+          "when": {
+            "element": [
+              0,
+              2,
+              30
+            ]
+          },
+          "hint": "i is 2, the last index where i < count holds.",
+          "explanation": "All three elements are filled. The next i++ makes i equal count, so the loop stops.",
+          "errors": {
+            "1": "Three elements have indexes 0, 1, and 2. Index 3 is past the end of the array.",
+            "2": "Use the current i: (i + 1) * 10 with i equal to 2.",
+            "3": "Line 3 writes an array element. i is changed only by i++ on line 2."
+          },
+          "targetError": "scores[i] writes one element of the array scores points to. Find index i."
+        },
+        {
+          "line": 5,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove fillScores() from stack",
+            "Keep fillScores() on stack",
+            "delete[] scores",
+            "Remove main() from stack"
+          ],
+          "target": "frame:fillScores",
+          "when": {
+            "frames": [
+              "main"
+            ]
+          },
+          "hint": "The function ends. Its parameters and i end with its frame; the heap array does not.",
+          "explanation": "fillScores() is gone, but the values it wrote remain in the heap array that results points to.",
+          "errors": {
+            "1": "The closing brace ends fillScores(). A function that has finished does not keep its frame.",
+            "2": "main() still uses the array. fillScores() did not allocate it and does not free it here.",
+            "3": "main() still has lines 11 and 12 to run."
+          },
+          "targetError": "Removing a frame applies to the frame of the function that is finishing."
+        },
+        {
+          "line": 11,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "delete[] results",
+            "delete results",
+            "Remove main() from stack",
+            "delete[] scores"
+          ],
+          "target": "heap:0",
+          "when": {
+            "heapCount": 0
+          },
+          "hint": "Memory from new[] is released with delete[].",
+          "explanation": "The heap array is freed. results still stores its old address until main() returns.",
+          "errors": {
+            "1": "This action frees one value. Check whether the object is a single value or an array.",
+            "2": "Line 11 does not end main(). Its frame is still needed.",
+            "3": "scores ended with fillScores()’s frame. Line 11 uses main()’s pointer."
+          },
+          "targetError": "delete[] frees the whole array results points to, not one element and not results itself."
+        },
+        {
+          "line": 12,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove main() from stack",
+            "Keep main() on stack",
+            "delete[] results",
+            "delete size"
+          ],
+          "target": "frame:main",
+          "when": {
+            "frames": []
+          },
+          "hint": "Each function has a frame on the stack for its local variables. Returning from main() removes its frame. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack frame and local variables are removed.",
+          "errors": {
+            "1": "return 0; ends main(). A function that has returned does not keep its frame.",
+            "2": "The array was already freed on line 11. Deleting it again would be a double delete.",
+            "3": "size is an automatic local, not memory created with new. Its storage ends with the frame; delete would be undefined behavior."
+          },
+          "targetError": "Returning removes the frame of the function that is returning. Drop the operation on that frame."
+        }
+      ],
+      "transfer": "Why does fillScores() need the count parameter?",
+      "answer": "scores stores only the address of the first element. Nothing in the pointer records how many elements the array has."
+    },
+    {
       "id": "lifetime",
       "title": "What survives a return?",
+      "navTitle": "Memory lifetime",
       "objective": "Keep dynamic data across a function return, then free it before losing its address.",
       "source": "int* createNumber() {\n  int* localPtr = new int(7);\n  return localPtr;\n}\n\nint main() {\n  int* numberPtr = createNumber();\n  delete numberPtr;\n  numberPtr = nullptr;\n  return 0;\n}",
       "steps": [
@@ -572,10 +2717,10 @@
           "line": 7,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "Start createNumber()",
-            "Remove main() from stack",
-            "Start main()",
-            "delete numberPtr"
+            "createNumber()",
+            "main()",
+            "numberPtr → heap int (7) at 0x1869c",
+            "Remove main() from stack"
           ],
           "target": "stack",
           "when": {
@@ -584,17 +2729,23 @@
               "createNumber"
             ]
           },
-          "hint": "Calling createNumber() creates a new stack box while main() waits.",
-          "explanation": "The createNumber() stack box is added above main()."
+          "hint": "Calling createNumber() creates a new frame while main() waits.",
+          "explanation": "The createNumber() frame is added below main(). numberPtr does not exist until the call returns.",
+          "errors": {
+            "1": "main() is already running. Line 7 calls a different function.",
+            "2": "numberPtr can be initialized only after the called function returns an address. The call runs first.",
+            "3": "Line 7 does not end main(). It calls another function and waits for it."
+          },
+          "targetError": "A call pushes a new frame onto the stack."
         },
         {
           "line": 2,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
             "new int(7)",
-            "new int(0)",
             "new int[7]",
-            "new int(1)"
+            "new int(0)",
+            "localPtr = 7"
           ],
           "target": "heap",
           "when": {
@@ -604,16 +2755,22 @@
             ]
           },
           "hint": "new reserves data independently of the current frame.",
-          "explanation": "The heap int can outlive createNumber."
+          "explanation": "The heap int can outlive createNumber().",
+          "errors": {
+            "1": "Square brackets would allocate an array of 7 ints. Parentheses create one int.",
+            "2": "The value in parentheses initializes the new int.",
+            "3": "localPtr is a pointer; it will store an address, not the value 7."
+          },
+          "targetError": "new creates an object in dynamic storage, not in a function’s frame."
         },
         {
           "line": 2,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "localPtr → heap value",
+            "localPtr → heap int (7) at 0x1869c",
             "localPtr = 7",
             "localPtr → nullptr",
-            "numberPtr → heap value"
+            "numberPtr → heap int (7) at 0x1869c"
           ],
           "target": "frame:createNumber",
           "when": {
@@ -624,16 +2781,47 @@
             ]
           },
           "hint": "localPtr is a local pointer; its pointee is dynamic.",
-          "explanation": "The pointer is in createNumber’s frame, and its target is on the heap."
+          "explanation": "The pointer is in createNumber()’s frame, and its target is on the heap.",
+          "errors": {
+            "1": "localPtr stores the allocation’s address; 7 is the value stored there.",
+            "2": "new returns the address of the allocation, so localPtr is not null.",
+            "3": "Line 2 declares localPtr in createNumber(). numberPtr in main() is initialized later."
+          },
+          "targetError": "localPtr is declared in createNumber(). Place it where that function’s locals live."
         },
         {
           "line": 3,
           "prompt": "Update memory for the highlighted line.",
           "choices": [
-            "numberPtr → heap value",
+            "Remove createNumber() from stack",
             "delete localPtr",
+            "Keep createNumber() on stack",
+            "Remove main() from stack"
+          ],
+          "target": "frame:createNumber",
+          "when": {
+            "frames": [
+              "main"
+            ],
+            "heapCount": 1
+          },
+          "hint": "return ends createNumber() and hands back the address stored in localPtr. Its frame and localPtr go away; the heap int does not.",
+          "explanation": "createNumber()’s frame and localPtr are gone. The heap int is still allocated, and its address is the value returned to line 7.",
+          "errors": {
+            "1": "return copies the address stored in localPtr; it does not free the heap int.",
+            "2": "return ends createNumber(). A function that has returned does not keep its frame.",
+            "3": "main() is waiting on line 7 for the returned address. Its frame stays."
+          },
+          "targetError": "Removing a frame applies to the frame of the function that is returning. Check which function contains line 3."
+        },
+        {
+          "line": 7,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "numberPtr → heap int (7) at 0x1869c",
+            "numberPtr → nullptr",
             "numberPtr = 7",
-            "Keep createNumber() on stack"
+            "localPtr → heap int (7) at 0x1869c"
           ],
           "target": "frame:main",
           "when": {
@@ -641,13 +2829,16 @@
               "main",
               "numberPtr",
               "heap"
-            ],
-            "frames": [
-              "main"
             ]
           },
-          "hint": "Return copies the heap address into numberPtr in main(). The createNumber() stack box disappears, but its heap integer stays.",
-          "explanation": "createNumber() has returned. Its stack box is gone, but numberPtr in main() still points to the heap integer."
+          "hint": "The call on line 7 has finished. The returned address initializes numberPtr in main().",
+          "explanation": "numberPtr in main() stores the address localPtr held. The heap int outlived the frame that created it.",
+          "errors": {
+            "1": "The returned address belongs to a live allocation, so numberPtr is not null.",
+            "2": "createNumber() returns a pointer. numberPtr stores the address; 7 is stored at that address.",
+            "3": "localPtr ended with createNumber()’s frame. The returned address goes into a variable of main()."
+          },
+          "targetError": "numberPtr is a new local pointer declared in main(). Place it where main()’s locals live."
         },
         {
           "line": 8,
@@ -662,13 +2853,14 @@
           "when": {
             "heapCount": 0
           },
-          "hint": "delete numberPtr frees the heap integer that numberPtr points to. Drag that action onto the heap box.",
+          "hint": "delete numberPtr frees the heap integer that numberPtr points to. Drop that action on the heap allocation.",
           "explanation": "The heap integer is freed. The pointer numberPtr remains on the stack with its old address; this is called a dangling pointer.",
           "errors": {
             "1": "This action frees an array. Check whether the object is a single value or an array.",
             "2": "numberPtr = nullptr changes the pointer to point to nothing. It does not free the heap integer.",
-            "3": "The highlighted line does not finish main(). Its stack box is still needed."
-          }
+            "3": "The highlighted line does not finish main(). Its frame is still needed."
+          },
+          "targetError": "delete numberPtr frees the object numberPtr points to. The pointer itself stays in main()."
         },
         {
           "line": 9,
@@ -687,8 +2879,14 @@
               0
             ]
           },
-          "hint": "Drop numberPtr = nullptr onto the numberPtr pointer in the stack box. This changes the pointer, not a heap value.",
-          "explanation": "numberPtr now points to nothing. The earlier delete freed the heap memory."
+          "hint": "Drop numberPtr = nullptr on the numberPtr pointer in the frame. This changes the pointer, not a heap value.",
+          "explanation": "numberPtr now points to nothing. The earlier delete freed the heap memory.",
+          "errors": {
+            "1": "numberPtr is dangling; writing through it is undefined behavior. Line 9 changes the pointer itself.",
+            "2": "Line 9 does not use new; nothing is allocated.",
+            "3": "The allocation was already freed on line 8, and it was a single int, not an array."
+          },
+          "targetError": "Line 9 assigns to the pointer variable numberPtr. Find where numberPtr is stored."
         },
         {
           "line": 10,
@@ -703,12 +2901,207 @@
           "when": {
             "frames": []
           },
-          "hint": "Each function has a box on the stack for its local variables. Returning from main() removes its box. No delete is needed for those variables.",
-          "explanation": "main() has returned, so its stack box and local variables are removed."
+          "hint": "Each function has a frame on the stack for its local variables. Returning from main() removes its frame. No delete is needed for those variables.",
+          "explanation": "main() has returned, so its stack frame and local variables are removed.",
+          "errors": {
+            "1": "return 0; ends main(). A function that has returned does not keep its frame.",
+            "2": "numberPtr is nullptr and the allocation was already freed on line 8. Line 10 is a return, not a deallocation.",
+            "3": "localPtr ended with createNumber()’s frame on line 3. It is not in scope in main()."
+          },
+          "targetError": "Returning removes the frame of the function that is returning. Drop the operation on that frame."
         }
       ],
       "transfer": "What if numberPtr = nullptr executes before delete numberPtr?",
       "answer": "The original allocation remains reserved and its address is lost. delete nullptr is allowed, but it cannot free that lost allocation."
+    },
+    {
+      "id": "leak",
+      "title": "Losing a heap address",
+      "navTitle": "Memory leaks",
+      "objective": "See how reassigning the only pointer to an allocation leaks it, and that delete frees only the current pointee.",
+      "source": "int main() {\n  int* reading = new int(40);\n  reading = new int(45);\n  delete reading;\n  reading = nullptr;\n  return 0;\n}",
+      "steps": [
+        {
+          "line": 2,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "new int(40)",
+            "new int(45)",
+            "new int[40]",
+            "reading = 40"
+          ],
+          "target": "heap",
+          "when": {
+            "heapValue": [
+              0,
+              40
+            ]
+          },
+          "hint": "new creates one int in dynamic storage.",
+          "explanation": "One heap int holds 40.",
+          "errors": {
+            "1": "45 is allocated on line 3.",
+            "2": "Square brackets would allocate an array of 40 ints. Parentheses create one int.",
+            "3": "reading is a pointer. It stores an address, not the value 40."
+          },
+          "targetError": "new creates an object in dynamic storage, not in a function’s frame."
+        },
+        {
+          "line": 2,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "reading → heap int (40) at 0x1869c",
+            "reading = 40",
+            "reading → nullptr",
+            "reading → heap int (45) at 0x18698"
+          ],
+          "target": "frame:main",
+          "when": {
+            "pointer": [
+              "main",
+              "reading",
+              "heap:0"
+            ]
+          },
+          "hint": "reading is the only variable that stores this allocation’s address.",
+          "explanation": "reading stores the address of the heap int holding 40.",
+          "errors": {
+            "1": "reading stores the allocation’s address; 40 is stored at that address.",
+            "2": "new returns the address of the allocation, so reading is not null.",
+            "3": "Only one allocation exists so far."
+          },
+          "targetError": "reading is declared in main(). Place it where main()’s locals live."
+        },
+        {
+          "line": 3,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "new int(45)",
+            "reading = 45",
+            "*reading = 45",
+            "delete reading"
+          ],
+          "target": "heap",
+          "when": {
+            "heapCount": 2,
+            "heapValue": [
+              1,
+              45
+            ]
+          },
+          "hint": "new always creates a separate allocation. The first int stays where it is.",
+          "explanation": "A second heap int holds 45. The first allocation still holds 40; nothing freed it.",
+          "errors": {
+            "1": "reading is a pointer; line 3 assigns it an address from new, not the int 45.",
+            "2": "*reading = 45 would overwrite the existing int. Line 3 has new, so it creates a second int.",
+            "3": "There is no delete on line 3. The first allocation is not freed."
+          },
+          "targetError": "new creates an object in dynamic storage, not in a function’s frame."
+        },
+        {
+          "line": 3,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "reading → heap int (45) at 0x18698",
+            "reading → heap int (40) at 0x1869c",
+            "delete reading",
+            "reading = 45"
+          ],
+          "target": "object:main:reading",
+          "when": {
+            "pointer": [
+              "main",
+              "reading",
+              "heap:1"
+            ],
+            "unreachableCount": 1
+          },
+          "hint": "reading can store only one address. Assigning the new address overwrites the old one.",
+          "explanation": "reading now points to the 45. No variable stores the address of the 40, so it can never be freed: a memory leak.",
+          "errors": {
+            "1": "Assignment replaces the address reading stores. It does not keep the old one.",
+            "2": "Assignment does not free anything. The old allocation is not deleted on line 3.",
+            "3": "reading stores an address. 45 is the value stored at the new allocation."
+          },
+          "targetError": "The assignment changes the pointer variable reading. Find where reading is stored."
+        },
+        {
+          "line": 4,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "delete reading",
+            "delete[] reading",
+            "reading = nullptr",
+            "Remove main() from stack"
+          ],
+          "target": "heap:1",
+          "when": {
+            "heapCount": 1,
+            "heapValue": [
+              0,
+              40
+            ]
+          },
+          "hint": "delete reading frees whatever reading points to now.",
+          "explanation": "The 45 is freed. delete reading freed only its current pointee; the leaked 40 is still allocated.",
+          "errors": {
+            "1": "delete[] is for memory from new[]. reading points to a single int.",
+            "2": "Setting a pointer to nullptr does not free its allocation.",
+            "3": "Line 4 does not end main(). Its frame is still needed."
+          },
+          "targetError": "delete frees the allocation whose address reading stores now. Follow reading’s arrow."
+        },
+        {
+          "line": 5,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "reading = nullptr",
+            "delete reading",
+            "*reading = 0",
+            "reading → heap int (40) at 0x1869c"
+          ],
+          "target": "object:main:reading",
+          "when": {
+            "local": [
+              "main",
+              "reading",
+              0
+            ]
+          },
+          "hint": "Setting reading to nullptr prevents use of the freed address. It cannot recover the lost one.",
+          "explanation": "reading is null. The 40 is still allocated with no pointer to it.",
+          "errors": {
+            "1": "The int reading pointed to was freed on line 4. Deleting it again would be a double delete.",
+            "2": "reading is dangling; writing through it is undefined behavior.",
+            "3": "Line 5 assigns nullptr. The 40’s address was overwritten on line 3 and is not stored anywhere."
+          },
+          "targetError": "Line 5 assigns to the pointer variable reading. Find where reading is stored."
+        },
+        {
+          "line": 6,
+          "prompt": "Update memory for the highlighted line.",
+          "choices": [
+            "Remove main() from stack",
+            "Keep main() on stack",
+            "delete reading",
+            "reading → heap int (40) at 0x1869c"
+          ],
+          "target": "frame:main",
+          "when": {
+            "frames": []
+          },
+          "hint": "Returning from main() removes its frame. Dynamic storage is not freed by a return.",
+          "explanation": "main() has returned, but the int holding 40 is still allocated. Nothing can free it: this is a memory leak.",
+          "errors": {
+            "1": "return 0; ends main(). A function that has returned does not keep its frame.",
+            "2": "reading is nullptr, so delete reading would free nothing. The 40’s address is already lost.",
+            "3": "No variable stores the 40’s address anymore, so no pointer can be pointed back at it."
+          },
+          "targetError": "Returning removes the frame of the function that is returning. Drop the operation on that frame."
+        }
+      ],
+      "transfer": "How could line 3 be changed so the 40 is not leaked?",
+      "answer": "Free it first: delete reading; before reading = new int(45);. Or keep its address in another pointer and delete it later."
     }
   ]
 }
