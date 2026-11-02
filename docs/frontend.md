@@ -4,7 +4,7 @@
 
 | Module | Responsibility |
 | --- | --- |
-| `src/shell.js` | Login, home, and hash routing (`#/login`, `#/home`, `#/memory-mapper`) around the game, which starts on first entry; the portable build skips straight to the game |
+| `src/shell.js` | Login, home, and hash routing (`#/login`, `#/signup`, `#/reset`, `#/home`, `#/memory-mapper`) around the game, which starts on first entry; the portable build skips straight to the game |
 | `src/auth.js` | Credential validation, route guard, and the preview sign-in adapter. It checks format only: no account exists, and passwords are never stored. Replace it with Supabase Auth behind the same methods |
 | `src/games.js` | Home-page catalog and the placeholder platform name; add a game here |
 | `src/app.js` | UI state, worker requests, lesson navigation, selection, shared memory rendering, and DOM measurements |
@@ -17,7 +17,7 @@
 | `src/engine.js`, `src/worker.js` | Compile/execute C++, normalize runtime state, and prepare checkpoints; see [engine integration](lobster-integration.md) |
 | `content/puzzles.json` | Programs, ordered steps, candidate actions, semantic checkpoint conditions, hints, and feedback |
 
-Both Exercises and Sandbox use the same renderer and snapshot format. UI code must not guess addresses, sizes, pointer targets, or execution results. localStorage records completed objective IDs. When built with `MEMORY_MAPPER_API`, each guided placement attempt is also posted asynchronously to `/submissions` (see Backend recording below); local feedback never waits for it.
+Both Exercises and Sandbox use the same renderer and snapshot format. UI code must not guess addresses, sizes, pointer targets, or execution results. localStorage records completed objective IDs, per account for signed-in sessions (`progressStorageKey()` in `src/auth.js`); guests keep the original device-wide key and are not merged into an account. When built with `MEMORY_MAPPER_API`, each guided placement attempt is also posted asynchronously to `/submissions` (see Backend recording below); local feedback never waits for it.
 
 ## Selection and validation
 

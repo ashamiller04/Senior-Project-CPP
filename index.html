@@ -17,26 +17,12 @@
         <span>C++ Games<small>COP3503 · University of Florida</small></span>
       </div>
       <div class="login-feature">
-        <h2>Step through C++ and place each change in memory.</h2>
-        <p>Practice stack frames, pointers, references, and arrays with real C++ programs.</p>
-        <figure class="login-diagram">
-          <code class="diagram-code"><span class="tok-type">int</span>* p = <span class="tok-keyword">new</span> <span class="tok-type">int</span>(<span class="tok-number">8</span>);</code>
-          <div class="diagram-memory" aria-hidden="true">
-            <div class="diagram-region diagram-stack">
-              <span class="diagram-title">Stack</span>
-              <div class="diagram-frame"><code>main()</code>
-                <div class="diagram-tile pointer"><span><code>int* p</code><small>at 0x1008</small></span><strong>0x2000</strong></div>
-              </div>
-            </div>
-            <svg class="diagram-arrow" viewBox="0 0 52 14"><path d="M1 7H49M43 1l6 6-6 6"/></svg>
-            <div class="diagram-region diagram-heap">
-              <span class="diagram-title">Heap</span>
-              <div class="diagram-frame"><code>new int</code>
-                <div class="diagram-tile value"><span><code>int</code><small>at 0x2000</small></span><strong>8</strong></div>
-              </div>
-            </div>
-          </div>
-          <figcaption><code>p</code> is stored on the stack. The address it holds points to the <code>int</code> on the heap.</figcaption>
+        <p class="login-headline">Interactive C++ practice for COP3503.</p>
+        <p>Short browser games that give you hands-on C++ practice.</p>
+        <figure class="login-code" aria-label="Example C++ program">
+          <div class="login-code-title"><code>main.cpp</code></div>
+          <div class="login-code-lines" id="login-code"></div>
+          <div class="login-code-output"><span>Output</span><code>Total: 247</code></div>
         </figure>
       </div>
     </section>
@@ -46,42 +32,81 @@
           <span class="uf-badge" aria-label="University of Florida">UF</span>
           <span>C++ Games<small>COP3503 · University of Florida</small></span>
         </div>
-        <h1 id="auth-heading">Welcome back</h1>
-        <p class="auth-lead" id="auth-lead"></p>
-        <nav class="auth-tabs" id="auth-tabs" aria-label="Account">
-          <button type="button" class="auth-tab" data-auth-mode="signin">Sign in</button>
-          <button type="button" class="auth-tab" data-auth-mode="signup">Create account</button>
-        </nav>
-        <button type="button" class="text-button auth-back" id="auth-back" hidden>← Back to sign in</button>
-        <form id="auth-form" novalidate>
-          <div class="field" id="auth-name-field" hidden>
-            <label for="auth-name">Name</label>
-            <input id="auth-name" name="name" type="text" autocomplete="name" maxlength="120" aria-describedby="auth-name-error">
-            <p class="field-error" id="auth-name-error" hidden></p>
-          </div>
-          <div class="field">
-            <label for="auth-email">Email</label>
-            <input id="auth-email" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="name@ufl.edu" aria-describedby="auth-email-error">
-            <p class="field-error" id="auth-email-error" hidden></p>
-          </div>
-          <div class="field" id="auth-password-field">
-            <div class="field-label-row"><label for="auth-password">Password</label><button type="button" class="text-button" id="auth-forgot">Forgot password?</button></div>
-            <div class="password-wrap">
-              <input id="auth-password" name="password" type="password" autocomplete="current-password" aria-describedby="auth-password-hint auth-password-error">
-              <button type="button" class="text-button password-toggle" id="auth-toggle-password" aria-label="Show password">Show</button>
+        <section class="auth-panel" id="auth-login" aria-labelledby="auth-login-heading" hidden>
+          <h1 id="auth-login-heading">Sign in to C++ Games</h1>
+          <form id="signin-form" data-mode="signin" novalidate>
+            <div class="field">
+              <label for="signin-email">Email</label>
+              <input id="signin-email" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" aria-describedby="signin-email-error">
+              <p class="field-error" id="signin-email-error" hidden></p>
             </div>
-            <p class="field-hint" id="auth-password-hint" hidden></p>
-            <p class="field-error" id="auth-password-error" hidden></p>
+            <div class="field">
+              <label for="signin-password">Password</label>
+              <div class="password-wrap">
+                <input id="signin-password" name="password" type="password" autocomplete="current-password" aria-describedby="signin-password-error">
+                <button type="button" class="text-button password-toggle" aria-label="Show password">Show</button>
+              </div>
+              <p class="field-error" id="signin-password-error" hidden></p>
+            </div>
+            <p class="auth-status error" id="signin-status" role="alert" hidden></p>
+            <button class="auth-submit" type="submit">Sign in</button>
+          </form>
+          <div class="auth-links">
+            <a href="#/reset">Forgot password?</a>
+            <span>New here? <a href="#/signup">Create an account</a></span>
           </div>
-          <p class="auth-status" id="auth-status" role="alert" hidden></p>
-          <button class="primary auth-submit" id="auth-submit" type="submit">Sign in</button>
-        </form>
+        </section>
+        <section class="auth-panel" id="auth-signup" aria-labelledby="auth-signup-heading" hidden>
+          <h1 id="auth-signup-heading">Create your account</h1>
+          <form id="signup-form" data-mode="signup" novalidate>
+            <div class="field">
+              <label for="signup-name">Name</label>
+              <input id="signup-name" name="name" type="text" autocomplete="name" maxlength="120" aria-describedby="signup-name-error">
+              <p class="field-error" id="signup-name-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="signup-email">Email</label>
+              <input id="signup-email" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" aria-describedby="signup-email-error">
+              <p class="field-error" id="signup-email-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="signup-password">Password</label>
+              <div class="password-wrap">
+                <input id="signup-password" name="password" type="password" autocomplete="new-password" aria-describedby="signup-password-hint signup-password-error">
+                <button type="button" class="text-button password-toggle" aria-label="Show password">Show</button>
+              </div>
+              <p class="field-hint" id="signup-password-hint">At least 8 characters.</p>
+              <p class="field-error" id="signup-password-error" hidden></p>
+            </div>
+            <p class="auth-status error" id="signup-status" role="alert" hidden></p>
+            <button class="auth-submit" type="submit">Create account</button>
+          </form>
+          <div class="auth-links">
+            <span>Already have an account? <a href="#/login">Sign in</a></span>
+          </div>
+        </section>
+        <section class="auth-panel" id="auth-reset" aria-labelledby="auth-reset-heading" hidden>
+          <h1 id="auth-reset-heading">Reset your password</h1>
+          <form id="reset-form" data-mode="reset" novalidate>
+            <p class="auth-lead">Enter your email and we will send a reset link.</p>
+            <div class="field">
+              <label for="reset-email">Email</label>
+              <input id="reset-email" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" aria-describedby="reset-email-error">
+              <p class="field-error" id="reset-email-error" hidden></p>
+            </div>
+            <button class="auth-submit" type="submit">Send reset link</button>
+          </form>
+          <p class="auth-status info" id="reset-done" role="status" tabindex="-1" hidden></p>
+          <div class="auth-links">
+            <a href="#/login">Back to sign in</a>
+          </div>
+        </section>
         <div class="auth-guest" id="auth-guest-group">
           <span class="auth-divider">or</span>
-          <button type="button" class="secondary" id="auth-guest">Continue as guest</button>
+          <button type="button" class="auth-secondary" id="auth-guest">Continue as guest</button>
           <p>Guest progress stays on this device.</p>
         </div>
-        <p class="auth-preview" id="auth-preview" hidden><strong>Preview build.</strong> Accounts are not connected yet, so any valid email and password will continue. Your password is not stored or sent.</p>
+        <p class="auth-preview" id="auth-preview" hidden></p>
       </div>
     </main>
   </div>
@@ -100,12 +125,12 @@
       <div class="home-heading">
         <div>
           <h1 id="home-heading">Choose a game</h1>
-          <p>Each game practices a different part of C++. More are on the way.</p>
+          <p>Each game practices a different part of C++.</p>
         </div>
         <div class="home-layout" id="home-layout" role="group" aria-label="Page layout">
           <span class="home-layout-label">Layout</span>
           <button type="button" class="layout-option" data-layout="cards">Game list</button>
-          <button type="button" class="layout-option" data-layout="path">Path</button>
+          <button type="button" class="layout-option" data-layout="path">Path (WIP)</button>
         </div>
       </div>
       <div id="home-games"></div>

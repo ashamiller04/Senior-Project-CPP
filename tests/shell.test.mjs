@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPreviewAuth, resolveRoute, validateCredentials } from '../src/auth.js';
+import { createPreviewAuth, progressStorageKey, resolveRoute, validateCredentials } from '../src/auth.js';
 import { games } from '../src/games.js';
 
-const routes = ['login', 'home', 'memory-mapper'];
+const routes = ['login', 'signup', 'reset', 'home', 'memory-mapper'];
 const memoryStorage = () => {
   const values = new Map();
   return { values, getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
@@ -12,12 +12,15 @@ const memoryStorage = () => {
 test('signed-out visitors see login and return to the page they asked for', () => {
   assert.deepEqual(resolveRoute('', null, routes), { view: 'login', next: 'home' });
   assert.deepEqual(resolveRoute('#/memory-mapper', null, routes), { view: 'login', next: 'memory-mapper' });
-  assert.deepEqual(resolveRoute('#/login', null, routes), { view: 'login', next: 'home' });
+  assert.deepEqual(resolveRoute('#/login', null, routes), { view: 'login' });
+  assert.deepEqual(resolveRoute('#/signup', null, routes), { view: 'signup' });
+  assert.deepEqual(resolveRoute('#/reset', null, routes), { view: 'reset' });
 });
 
 test('signed-in visitors skip login, and unknown routes go home', () => {
   const session = { kind: 'guest', name: 'Guest' };
   assert.deepEqual(resolveRoute('#/login', session, routes), { view: 'home' });
+  assert.deepEqual(resolveRoute('#/signup', session, routes), { view: 'home' });
   assert.deepEqual(resolveRoute('#/memory-mapper', session, routes), { view: 'memory-mapper' });
   assert.deepEqual(resolveRoute('#/nope', session, routes), { view: 'home' });
 });
@@ -29,6 +32,7 @@ test('credentials are validated per form mode', () => {
   assert.deepEqual(Object.keys(validateCredentials('signup', { email: 'a@ufl.edu', password: 'short' })), ['name', 'password']);
   assert.deepEqual(validateCredentials('signup', { name: 'Al', email: 'a@ufl.edu', password: 'long enough' }), {});
   assert.deepEqual(validateCredentials('reset', { email: 'a@ufl.edu' }), {});
+  assert.match(validateCredentials('signup', { name: 'Al', email: 'a@ufl.edu', password: '        ' }).password, /not only spaces/);
 });
 
 test('the preview session survives a reload, never stores the password, and clears on sign-out', async () => {
@@ -49,6 +53,13 @@ test('malformed or blocked storage leaves the visitor signed out without throwin
   const auth = createPreviewAuth(blocked);
   await auth.continueAsGuest();
   assert.equal(auth.current().kind, 'guest');
+});
+
+test('each account keeps its own progress, and guests keep the original key', () => {
+  assert.equal(progressStorageKey({ kind: 'guest', name: 'Guest' }), 'memory-mapper.completed.v2');
+  assert.equal(progressStorageKey(null), 'memory-mapper.completed.v2');
+  assert.equal(progressStorageKey({ kind: 'account', name: 'A', email: 'A@ufl.edu' }), progressStorageKey({ kind: 'account', name: 'A', email: 'a@ufl.edu' }));
+  assert.notEqual(progressStorageKey({ kind: 'account', name: 'A', email: 'a@ufl.edu' }), progressStorageKey({ kind: 'account', name: 'B', email: 'b@ufl.edu' }));
 });
 
 test('only games with a route can be opened', () => {

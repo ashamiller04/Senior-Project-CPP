@@ -2,6 +2,8 @@
 // of what is typed, not an account. Replace it with Supabase Auth calls behind the
 // same methods. Passwords are never stored.
 const SESSION_KEY = 'memory-mapper.session.v1';
+export const PROGRESS_KEY = 'memory-mapper.completed.v2';
+export const AUTH_ROUTES = ['login', 'signup', 'reset'];
 const MAX_NAME_LENGTH = 80; // Matches profiles.display_name in the backend.
 export const MIN_PASSWORD_LENGTH = 8;
 
@@ -15,7 +17,10 @@ export function validateCredentials(mode, { name = '', email = '', password = ''
   if (!email.trim()) errors.email = 'Enter your email address.';
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = 'Enter an email address like name@ufl.edu.';
   if (mode === 'signin' && !password) errors.password = 'Enter your password.';
-  if (mode === 'signup' && password.length < MIN_PASSWORD_LENGTH) errors.password = `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
+  if (mode === 'signup') {
+    if (password.length < MIN_PASSWORD_LENGTH) errors.password = `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
+    else if (!password.trim()) errors.password = 'Use a password that is not only spaces.';
+  }
   return errors;
 }
 
@@ -45,10 +50,16 @@ export function createPreviewAuth(storage = globalThis.localStorage) {
   };
 }
 
+/** Guests keep the original device-wide key, so existing local progress stays theirs. */
+export function progressStorageKey(session) {
+  return session?.kind === 'account' ? `${PROGRESS_KEY}:${String(session.email).toLowerCase()}` : PROGRESS_KEY;
+}
+
 /** Maps a location hash to the view to show and, when signed out, the view to return to. */
 export function resolveRoute(hash, session, routes) {
   const requested = String(hash ?? '').replace(/^#\/?/, '');
-  const known = routes.includes(requested) && requested !== 'login' ? requested : 'home';
-  if (!session) return { view: 'login', next: known };
-  return { view: known };
+  const authRoute = AUTH_ROUTES.includes(requested);
+  const known = routes.includes(requested) && !authRoute ? requested : 'home';
+  if (session) return { view: known };
+  return authRoute ? { view: requested } : { view: 'login', next: known };
 }

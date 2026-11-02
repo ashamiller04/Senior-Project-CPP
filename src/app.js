@@ -7,6 +7,7 @@ import { routeConnection, connectionPath } from './connection-layout.js';
 import { highlightLines } from './cpp-highlight.js';
 import { createApiClient, levelIdFor } from './api.js';
 import { startShell } from './shell.js';
+import { PROGRESS_KEY } from './auth.js';
 
 const lessons = catalog.lessons;
 const $ = id => document.getElementById(id);
@@ -17,8 +18,14 @@ function readStorage(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
 }
 function saveStorage(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Storage is optional. */ } }
-const stored = readStorage('memory-mapper.completed.v2', []);
-const completed = new Set(Array.isArray(stored) ? stored.filter(id => lessons.some(lesson => lesson.id === id)) : []);
+const completed = new Set();
+let completedKey = PROGRESS_KEY;
+function loadCompleted(key) {
+  completedKey = key; completed.clear();
+  const stored = readStorage(key, []);
+  if (Array.isArray(stored)) for (const id of stored) if (lessons.some(lesson => lesson.id === id)) completed.add(id);
+}
+loadCompleted(completedKey);
 let mode = 'guided', lessonIndex = 0, prepared = null, cursor = 0, solved = false, chosen = null, memory = emptyMemory();
 let selectedDestination = null;
 let lessonComplete = false, ready = false, busy = false, running = false, runnable = false, dirty = true, editing = true;
@@ -584,7 +591,7 @@ function updateMemory(next) {
 function continueLesson() {
   if (mode !== 'guided' || !ready || !solved) return;
   if (cursor === lesson().steps.length - 1) {
-    lessonComplete = true; completed.add(lesson().id); saveStorage('memory-mapper.completed.v2', [...completed]);
+    lessonComplete = true; completed.add(lesson().id); saveStorage(completedKey, [...completed]);
     const live = prepared.checkpoints.findLastIndex(state => state.frames.some(frame => !frame.library));
     reviewIndex = live < 0 ? prepared.checkpoints.length - 1 : live;
     memory = prepared.checkpoints[reviewIndex]; changedObjects.clear();
@@ -878,6 +885,7 @@ $('completion').addEventListener('click', event => {
 });
 const connectionResizeObserver = new ResizeObserver(() => { scheduleConnections(); refreshProximity(); });
 startShell({
-  onEnterGame: () => { loadLesson(); api.loadProgress(); },
+  onEnterGame: () => { loadLesson(0); api.loadProgress(); },
+  onSessionChange: loadCompleted,
   getProgress: () => ({ 'memory-map': { done: completed.size, total: lessons.length } })
 });
