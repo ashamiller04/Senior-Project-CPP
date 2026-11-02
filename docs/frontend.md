@@ -4,6 +4,9 @@
 
 | Module | Responsibility |
 | --- | --- |
+| `src/shell.js` | Login, home, and hash routing (`#/login`, `#/home`, `#/memory-mapper`) around the game, which starts on first entry; the portable build skips straight to the game |
+| `src/auth.js` | Credential validation, route guard, and the preview sign-in adapter. It checks format only: no account exists, and passwords are never stored. Replace it with Supabase Auth behind the same methods |
+| `src/games.js` | Home-page catalog and the placeholder platform name; add a game here |
 | `src/app.js` | UI state, worker requests, lesson navigation, selection, shared memory rendering, and DOM measurements |
 | `src/interaction.js` | Guard and validate a guided move |
 | `src/pieces.js` | Translate authored operation labels into piece descriptions and routing metadata |

@@ -6,6 +6,7 @@ import { formatAddress, formatOffset, formatType, visibleObjects, storageRange, 
 import { routeConnection, connectionPath } from './connection-layout.js';
 import { highlightLines } from './cpp-highlight.js';
 import { createApiClient, levelIdFor } from './api.js';
+import { startShell } from './shell.js';
 
 const lessons = catalog.lessons;
 const $ = id => document.getElementById(id);
@@ -823,7 +824,7 @@ document.addEventListener('focusin', () => {
 window.addEventListener('blur', clearProximity);
 document.addEventListener('dragover', event => { if (!$('memory').contains(event.target)) clearDropHover(); });
 document.addEventListener('keydown', event => {
-  if (document.querySelector('dialog[open]')) return;
+  if ($('game-view').hidden || document.querySelector('dialog[open]')) return;
   if (event.key === 'Escape' && mode === 'guided' && (chosen !== null || selectedDestination)) { cancelSelection(); return; }
   // Ctrl/Cmd+Z steps back, except inside text fields where it keeps its usual meaning.
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'z'
@@ -876,5 +877,7 @@ $('completion').addEventListener('click', event => {
   reviewIndex = Number(button.dataset.review); memory = prepared.checkpoints[reviewIndex]; inspectedId = null; render();
 });
 const connectionResizeObserver = new ResizeObserver(() => { scheduleConnections(); refreshProximity(); });
-loadLesson();
-api.loadProgress();
+startShell({
+  onEnterGame: () => { loadLesson(); api.loadProgress(); },
+  getProgress: () => ({ 'memory-map': { done: completed.size, total: lessons.length } })
+});

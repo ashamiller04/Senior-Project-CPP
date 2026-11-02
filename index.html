@@ -9,13 +9,115 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <a class="skip" href="#workspace">Skip to exercise</a>
-  <div class="app-shell">
+  <a class="skip" id="skip-link" href="#workspace" hidden>Skip to exercise</a>
+  <div class="login-page" id="login-view" hidden>
+    <section class="login-intro" aria-label="About these games">
+      <div class="brand login-brand">
+        <span class="uf-badge" aria-label="University of Florida">UF</span>
+        <span>C++ Games<small>COP3503 · University of Florida</small></span>
+      </div>
+      <div class="login-feature">
+        <h2>Step through C++ and place each change in memory.</h2>
+        <p>Practice stack frames, pointers, references, and arrays with real C++ programs.</p>
+        <figure class="login-diagram">
+          <code class="diagram-code"><span class="tok-type">int</span>* p = <span class="tok-keyword">new</span> <span class="tok-type">int</span>(<span class="tok-number">8</span>);</code>
+          <div class="diagram-memory" aria-hidden="true">
+            <div class="diagram-region diagram-stack">
+              <span class="diagram-title">Stack</span>
+              <div class="diagram-frame"><code>main()</code>
+                <div class="diagram-tile pointer"><span><code>int* p</code><small>at 0x1008</small></span><strong>0x2000</strong></div>
+              </div>
+            </div>
+            <svg class="diagram-arrow" viewBox="0 0 52 14"><path d="M1 7H49M43 1l6 6-6 6"/></svg>
+            <div class="diagram-region diagram-heap">
+              <span class="diagram-title">Heap</span>
+              <div class="diagram-frame"><code>new int</code>
+                <div class="diagram-tile value"><span><code>int</code><small>at 0x2000</small></span><strong>8</strong></div>
+              </div>
+            </div>
+          </div>
+          <figcaption><code>p</code> is stored on the stack. The address it holds points to the <code>int</code> on the heap.</figcaption>
+        </figure>
+      </div>
+    </section>
+    <main class="login-main">
+      <div class="login-card">
+        <div class="brand login-brand-compact">
+          <span class="uf-badge" aria-label="University of Florida">UF</span>
+          <span>C++ Games<small>COP3503 · University of Florida</small></span>
+        </div>
+        <h1 id="auth-heading">Welcome back</h1>
+        <p class="auth-lead" id="auth-lead"></p>
+        <nav class="auth-tabs" id="auth-tabs" aria-label="Account">
+          <button type="button" class="auth-tab" data-auth-mode="signin">Sign in</button>
+          <button type="button" class="auth-tab" data-auth-mode="signup">Create account</button>
+        </nav>
+        <button type="button" class="text-button auth-back" id="auth-back" hidden>← Back to sign in</button>
+        <form id="auth-form" novalidate>
+          <div class="field" id="auth-name-field" hidden>
+            <label for="auth-name">Name</label>
+            <input id="auth-name" name="name" type="text" autocomplete="name" maxlength="120" aria-describedby="auth-name-error">
+            <p class="field-error" id="auth-name-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="auth-email">Email</label>
+            <input id="auth-email" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="name@ufl.edu" aria-describedby="auth-email-error">
+            <p class="field-error" id="auth-email-error" hidden></p>
+          </div>
+          <div class="field" id="auth-password-field">
+            <div class="field-label-row"><label for="auth-password">Password</label><button type="button" class="text-button" id="auth-forgot">Forgot password?</button></div>
+            <div class="password-wrap">
+              <input id="auth-password" name="password" type="password" autocomplete="current-password" aria-describedby="auth-password-hint auth-password-error">
+              <button type="button" class="text-button password-toggle" id="auth-toggle-password" aria-label="Show password">Show</button>
+            </div>
+            <p class="field-hint" id="auth-password-hint" hidden></p>
+            <p class="field-error" id="auth-password-error" hidden></p>
+          </div>
+          <p class="auth-status" id="auth-status" role="alert" hidden></p>
+          <button class="primary auth-submit" id="auth-submit" type="submit">Sign in</button>
+        </form>
+        <div class="auth-guest" id="auth-guest-group">
+          <span class="auth-divider">or</span>
+          <button type="button" class="secondary" id="auth-guest">Continue as guest</button>
+          <p>Guest progress stays on this device.</p>
+        </div>
+        <p class="auth-preview" id="auth-preview" hidden><strong>Preview build.</strong> Accounts are not connected yet, so any valid email and password will continue. Your password is not stored or sent.</p>
+      </div>
+    </main>
+  </div>
+  <div class="home-page" id="home-view" hidden>
+    <header class="home-top">
+      <div class="brand">
+        <span class="uf-badge" aria-label="University of Florida">UF</span>
+        <span>C++ Games<small>COP3503 · University of Florida</small></span>
+      </div>
+      <div class="home-user">
+        <span class="home-user-text"><strong id="home-user-name"></strong><small id="home-user-note"></small></span>
+        <button class="secondary" id="sign-out">Sign out</button>
+      </div>
+    </header>
+    <main class="home-main">
+      <div class="home-heading">
+        <div>
+          <h1 id="home-heading">Choose a game</h1>
+          <p>Each game practices a different part of C++. More are on the way.</p>
+        </div>
+        <div class="home-layout" id="home-layout" role="group" aria-label="Page layout">
+          <span class="home-layout-label">Layout</span>
+          <button type="button" class="layout-option" data-layout="cards">Game list</button>
+          <button type="button" class="layout-option" data-layout="path">Path</button>
+        </div>
+      </div>
+      <div id="home-games"></div>
+    </main>
+  </div>
+  <div class="app-shell" id="game-view" hidden>
     <aside class="lesson-rail" aria-label="Learning objectives">
       <div class="brand">
         <span class="uf-badge" aria-label="University of Florida">UF</span>
         <span>Memory Mapper</span>
       </div>
+      <a class="all-games" id="all-games" href="#/home">← All games</a>
       <nav id="lesson-path" aria-label="Choose a learning objective"></nav>
       <div class="rail-bottom">
         <span id="saved-progress"></span>

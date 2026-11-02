@@ -22,6 +22,10 @@ $env:PORT = '4174'
 npm run dev
 ```
 
+## Login and home
+
+The served app opens on a login page, then a home page for choosing a game. Sign-in is a preview: any valid email and password continue, no account is created, and passwords are not stored or sent. The portable build skips both pages and opens the game.
+
 ## Using the game
 
 - Follow the highlighted source line and match a piece with a memory destination. Drag, or select the piece and destination in either order. Incorrect placement clears selection without changing memory or progress.

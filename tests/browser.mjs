@@ -96,13 +96,63 @@ async function checkSelectionCleared() {
 }
 try {
   await page.goto(portable ? pathToFileURL(resolve('portable/Memory Mapper.html')).href : (process.env.MEMORY_MAPPER_URL || 'http://127.0.0.1:4173'));
+  if (!portable) {
+    await page.locator('#auth-email').waitFor();
+    assert.equal(await page.locator('#game-view').isVisible(),false,'Signed-out visitors see login, not the game');
+    assert.equal(await page.locator('#auth-preview').isVisible(),true,'The preview build says accounts are not connected');
+    await page.locator('#auth-submit').click();
+    assert.equal(await page.locator('#auth-email-error').textContent(),'Enter your email address.');
+    assert.equal(await page.locator('#auth-password-error').textContent(),'Enter your password.');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'auth-email','Focus moves to the first invalid field');
+    assert.equal(await page.locator('#auth-email').getAttribute('aria-invalid'),'true');
+    await page.locator('#auth-email').fill('not-an-email');
+    await page.locator('#auth-password').fill('example-password');
+    await page.locator('#auth-toggle-password').click();
+    assert.equal(await page.locator('#auth-password').getAttribute('type'),'text');
+    await page.locator('#auth-toggle-password').click();
+    await page.locator('#auth-submit').click();
+    assert.match(await page.locator('#auth-email-error').textContent(),/like name@ufl\.edu/);
+    assert.equal(await page.locator('#auth-password-error').isVisible(),false);
+    await page.locator('[data-auth-mode="signup"]').click();
+    assert.equal(await page.locator('#auth-heading').textContent(),'Create your account');
+    assert.equal(await page.locator('#auth-name').isVisible(),true);
+    assert.equal(await page.locator('#auth-password').getAttribute('autocomplete'),'new-password');
+    await page.locator('[data-auth-mode="signin"]').click();
+    await page.locator('#auth-forgot').click();
+    assert.equal(await page.locator('#auth-password').isVisible(),false);
+    await page.locator('#auth-email').fill('student@ufl.edu');
+    await page.locator('#auth-submit').click();
+    assert.match(await page.locator('#auth-status').textContent(),/no email was sent/,'Preview reset does not claim an email was sent');
+    await page.locator('#auth-back').click();
+    await page.locator('#auth-password').fill('example-password');
+    await page.locator('#auth-submit').click();
+    await page.locator('#home-heading').waitFor();
+    assert.equal(await page.locator('#home-user-name').textContent(),'student');
+    assert.ok(!(await page.evaluate(()=>JSON.stringify(localStorage))).includes('example-password'),'Passwords are never stored');
+    assert.equal(await page.locator('[data-game]').count(),3);
+    assert.equal(await page.locator('[data-game="game-2"] a').count(),0,'Planned games cannot be opened');
+    await page.locator('[data-layout="path"]').click();
+    assert.equal(await page.locator('.game-path .path-stop').count(),3);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+    await page.reload();
+    await page.locator('.game-path').waitFor();
+    assert.equal(await page.locator('#home-user-name').textContent(),'student','Session and layout survive a reload');
+    await page.locator('[data-layout="cards"]').click();
+    await page.locator('#sign-out').click();
+    await page.locator('#auth-email').waitFor();
+    assert.equal(await page.locator('#auth-email').inputValue(),'','Sign-out clears the form');
+    await page.locator('#auth-guest').click();
+    await page.locator('#home-heading').waitFor();
+    assert.equal(await page.locator('#home-user-name').textContent(),'Guest');
+    await page.getByRole('link',{name:'Start Memory Mapper'}).click();
+  }
   await page.getByRole('button',{name:'Set value: value, 5',exact:true}).waitFor();
   assert.equal(await page.locator('#program-panel').isVisible(),true);
   assert.equal(await page.locator('.code-line').count(),lessons[0].source.split('\n').length);
   assert.equal(await page.locator('[data-choice][draggable="true"]').count(),4);
   assert.equal(await page.locator('.gator-signature').count(),0);
   assert.equal(await page.getByText('Orange & blue',{exact:true}).count(),0);
-  assert.equal(await page.locator('.uf-badge').isVisible(),true);
+  assert.equal(await page.locator('#game-view .uf-badge').isVisible(),true);
   assert.ok(await page.locator('#code-lines .tok-type').count()>0,'Source is syntax highlighted');
   assert.equal(await page.locator('#sync-status').textContent(),'Offline','No backend configured in this build');
   assert.equal(await page.locator('#step-back').isDisabled(),true);
@@ -657,5 +707,5 @@ try {
   assert.equal(await page.locator('#saved-progress').textContent(),`${lessons.length} of ${lessons.length} objectives complete`);
   assert.deepEqual(errors,[]);
   if (portable) assert.deepEqual(networkRequests, [], 'Portable demo must work offline without network requests');
-  console.log('Browser checks passed: all objectives in both selection orders; static selected destinations, full reset after wrong attempts in either order, cancellation and drag overrides; independent outer cues with one inner highlight per container, selected-sibling suppression, reduced motion, keyboard and native drag; compact arrays and consistent arrows; shared pointers and dangling aliases; Sandbox, diagnostics, output, mobile layout, and saved progress; syntax highlighting, kind-colored tiles, array element names and sizes, pointer cards, lowercase snapshot-derived addresses, guided and Sandbox step back, and offline sync status.');
+  console.log('Browser checks passed: login, sign-out, guest, and home layouts (served build); all objectives in both selection orders; static selected destinations, full reset after wrong attempts in either order, cancellation and drag overrides; independent outer cues with one inner highlight per container, selected-sibling suppression, reduced motion, keyboard and native drag; compact arrays and consistent arrows; shared pointers and dangling aliases; Sandbox, diagnostics, output, mobile layout, and saved progress; syntax highlighting, kind-colored tiles, array element names and sizes, pointer cards, lowercase snapshot-derived addresses, guided and Sandbox step back, and offline sync status.');
 } finally {await browser.close();}
