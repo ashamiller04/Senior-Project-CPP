@@ -15,6 +15,8 @@
 | `src/api.js` | Optional guided-step recording client ([contract](guided-step-api.md)); offline unless configured at build time |
 | `src/connection-layout.js` | Route orthogonal arrows around measured rectangles; no engine or DOM dependency |
 | `src/engine.js`, `src/worker.js` | Compile/execute C++, normalize runtime state, and prepare checkpoints; see [engine integration](lobster-integration.md) |
+| `src/level-generator.js`, `src/feedback.js` | Turn a C++ program into a level from engine snapshots; standard messages for each misconception ([instructor levels](instructor-levels.md)) |
+| `src/author.js`, `src/level-store.js` | Level editor screen; saving levels to this browser or the backend |
 | `content/puzzles.json` | Programs, ordered steps, candidate actions, semantic checkpoint conditions, hints, and feedback |
 
 Both Exercises and Sandbox use the same renderer and snapshot format. UI code must not guess addresses, sizes, pointer targets, or execution results. localStorage records completed objective IDs, per account for signed-in sessions (`progressStorageKey()` in `src/auth.js`); guests keep the original device-wide key and are not merged into an account. When built with `MEMORY_MAPPER_API`, each guided placement attempt is also posted asynchronously to `/submissions` (see Backend recording below); local feedback never waits for it.
@@ -64,6 +66,8 @@ A wrong action uses the authored `errors[index]` (or `errors[label]`) message. A
 `src/api.js` reads `__MEMORY_MAPPER_API__`, `__MEMORY_MAPPER_ANON_KEY__`, and `__MEMORY_MAPPER_TOKEN__`, which `scripts/build.mjs` defines from the environment variables of the same names. The portable build always defines them as empty strings, so it makes no requests. When configured, every deliberate placement (correct, wrong action, or wrong destination) posts `{stepIndex, choice, target}` with `levelId: "guided-" + lesson.id` and `levelVersion` = catalog `version`. `choice` is the authored label and `target` is the routed destination ID passed to `validateMove()`. Each move gets a new `crypto.randomUUID()`; transport retries (network errors, 408, 429, 5xx; two retries) reuse it. Posts are serialized and never awaited by the UI. The heading shows Offline, Saving…, Saved, or Not saved. On load, `GET /progress?gameId=memory-map` adds "saved n/N" or "saved ✓" to the lesson list for the current catalog version. The token is compiled into the bundle, so use only local demo tokens until real sign-in exists.
 
 ## Adding or changing a lesson
+
+New levels normally do not need this section: paste the code into the level editor instead ([instructor levels](instructor-levels.md)). Edit `content/puzzles.json` only to change the built-in lessons.
 
 1. Add a unique lesson ID, supported C++ source, title, objective, steps, and completion question to `content/puzzles.json`. Set `navTitle` for the short navigation caption. Changing a published ID affects locally saved completion records.
 2. For each step, supply its source `line`, neutral `prompt`, correct action as `choices[0]`, distractors, destination `target`, and semantic `when` condition. Add a hint, success explanation, `errors` keyed by every wrong choice index (`"1"`–`"3"`), and a `targetError` string that explains the right kind of destination without naming it. app.js shows an optional keyed `targetErrors[target]` first, then `targetError`, then generated destination feedback; `targetError` also serves the backend `wrong_target` message.

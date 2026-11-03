@@ -6,7 +6,7 @@ const worker = await build({ entryPoints: ['src/worker.js'], bundle: true,
   format: 'iife', target: ['es2022'], minify: true, write: false, legalComments: 'inline' });
 const workerCode = worker.outputFiles[0].text;
 // The portable demo is always offline: backend constants are empty, so no requests are made.
-const offline = { __MEMORY_MAPPER_API__: '""', __MEMORY_MAPPER_ANON_KEY__: '""', __MEMORY_MAPPER_TOKEN__: '""', __MEMORY_MAPPER_PORTABLE__: 'true' };
+const offline = { __MEMORY_MAPPER_API__: '""', __MEMORY_MAPPER_ANON_KEY__: '""', __MEMORY_MAPPER_TOKEN__: '""', __MEMORY_MAPPER_INSTRUCTOR_TOKEN__: '""', __MEMORY_MAPPER_PORTABLE__: 'true' };
 const app = await build({ entryPoints: ['src/app.js'], bundle: true, define: offline,
   format: 'iife', target: ['es2022'], minify: true, write: false, legalComments: 'inline',
   plugins: [{ name: 'embedded-worker', setup(builder) {

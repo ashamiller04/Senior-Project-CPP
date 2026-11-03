@@ -9,13 +9,14 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ 
 // The portable demo promises no account or server, so it opens directly on the game.
 const portableBuild = typeof __MEMORY_MAPPER_PORTABLE__ === 'boolean' && __MEMORY_MAPPER_PORTABLE__;
 const LAYOUT_KEY = 'memory-mapper.home-layout.v1';
-const routes = [...AUTH_ROUTES, 'home', ...games.filter(game => game.route).map(game => game.route)];
+const routes = [...AUTH_ROUTES, 'home', 'author', ...games.filter(game => game.route).map(game => game.route)];
 const titles = {
   login: `Sign in · ${PLATFORM_NAME}`, signup: `Create account · ${PLATFORM_NAME}`, reset: `Reset password · ${PLATFORM_NAME}`,
-  home: `Choose a puzzle · ${PLATFORM_NAME}`, 'memory-mapper': 'Memory Mapper · C++ stack and heap'
+  home: `Choose a puzzle · ${PLATFORM_NAME}`, 'memory-mapper': 'Memory Mapper · C++ stack and heap',
+  author: `Create a level · ${PLATFORM_NAME}`
 };
 const authViews = {
-  login: { mode: 'signin', pending: 'Signing in…', preview: 'Preview build: accounts are not connected yet, so any valid email and password will continue. Your password is not stored or sent.' },
+  login: { mode: 'signin', pending: 'Signing in…', preview: 'Preview build: accounts are not connected yet, so any valid email and password will continue. Your password is not stored or sent. Sign in as instructor@ufl.edu to try creating levels.' },
   signup: { mode: 'signup', pending: 'Creating account…', preview: 'Preview build: no account is created. Your password is not stored or sent.' },
   reset: { mode: 'reset', pending: 'Sending…', preview: 'Preview build: no reset email is sent.' }
 };
@@ -49,12 +50,20 @@ function renderPath(progress) {
   }).join('')}</ol>`;
 }
 
-export function startShell({ onEnterGame, onSessionChange, getProgress }) {
+export function startShell({ onEnterGame, onEnterAuthor, onSession = () => {}, onSessionChange, getProgress }) {
   if (portableBuild) {
+    // No accounts in the portable demo, so level creation is simply open and stays in this browser.
     $('all-games').hidden = true;
+    const showPortable = view => {
+      $('game-view').hidden = view !== 'memory-mapper';
+      $('author-view').hidden = view !== 'author';
+      if (view === 'author') onEnterAuthor();
+    };
+    $('create-level').hidden = false;
+    $('create-level').addEventListener('click', () => showPortable('author'));
     $('game-view').hidden = false;
     onEnterGame();
-    return;
+    return { go: view => showPortable(view === 'home' ? 'memory-mapper' : view) };
   }
   const auth = createPreviewAuth();
   let next = 'home', layout = readLayout(), gameStarted = false, firstRoute = true, currentView = null;
@@ -72,6 +81,7 @@ export function startShell({ onEnterGame, onSessionChange, getProgress }) {
     $('home-user-name').textContent = session.name;
     $('home-user-note').textContent = session.kind === 'guest' ? 'Progress stays on this device' : session.email;
     $('sign-out').textContent = session.kind === 'guest' ? 'Sign in' : 'Sign out';
+    $('home-create-level').hidden = session.role !== 'instructor';
     for (const button of document.querySelectorAll('[data-layout]')) {
       const active = button.dataset.layout === layout;
       button.classList.toggle('active', active); button.setAttribute('aria-pressed', active);
@@ -109,6 +119,7 @@ export function startShell({ onEnterGame, onSessionChange, getProgress }) {
   }
 
   function apply() {
+    onSession(auth.current());
     const route = resolveRoute(location.hash, auth.current(), routes);
     if (route.next) next = route.next;
     const hash = `#/${route.view}`;
@@ -131,13 +142,15 @@ export function startShell({ onEnterGame, onSessionChange, getProgress }) {
     }
     $('home-view').hidden = route.view !== 'home';
     $('game-view').hidden = route.view !== 'memory-mapper';
+    $('author-view').hidden = route.view !== 'author';
+    if (route.view === 'author') onEnterAuthor();
     $('skip-link').hidden = route.view !== 'memory-mapper';
     document.title = titles[route.view];
     if (route.view === 'home') renderHome();
     if (route.view === 'memory-mapper' && !gameStarted) { gameStarted = true; onEnterGame(); }
     // Announce view changes to assistive technology without stealing focus on page load.
     if (!firstRoute) {
-      const heading = authView ? $(`auth-${route.view}-heading`) : route.view === 'home' ? $('home-heading') : $('title');
+      const heading = authView ? $(`auth-${route.view}-heading`) : route.view === 'home' ? $('home-heading') : route.view === 'author' ? $('author-heading') : $('title');
       heading.tabIndex = -1; heading.focus({ preventScroll: true }); window.scrollTo(0, 0);
     }
     firstRoute = false;
@@ -212,4 +225,5 @@ export function startShell({ onEnterGame, onSessionChange, getProgress }) {
   window.addEventListener('hashchange', apply);
   sessionChanged();
   apply();
+  return { go };
 }

@@ -41,7 +41,7 @@ test('the preview session survives a reload, never stores the password, and clea
   await createPreviewAuth(storage).signIn({ email: ' student@ufl.edu ', password: 'secret-password' });
   assert.ok(![...storage.values.values()].join().includes('secret-password'));
   const reloaded = createPreviewAuth(storage);
-  assert.deepEqual(reloaded.current(), { kind: 'account', name: 'student', email: 'student@ufl.edu' });
+  assert.deepEqual(reloaded.current(), { kind: 'account', name: 'student', email: 'student@ufl.edu', role: 'student' });
   await reloaded.signOut();
   assert.equal(createPreviewAuth(storage).current(), null);
 });

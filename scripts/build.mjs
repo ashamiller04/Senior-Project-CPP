@@ -8,6 +8,7 @@ export const define = {
   __MEMORY_MAPPER_API__: env('MEMORY_MAPPER_API'),
   __MEMORY_MAPPER_ANON_KEY__: env('MEMORY_MAPPER_ANON_KEY'),
   __MEMORY_MAPPER_TOKEN__: env('MEMORY_MAPPER_TOKEN'),
+  __MEMORY_MAPPER_INSTRUCTOR_TOKEN__: env('MEMORY_MAPPER_INSTRUCTOR_TOKEN'),
   __MEMORY_MAPPER_PORTABLE__: 'false'
 };
 await mkdir('dist', { recursive: true });

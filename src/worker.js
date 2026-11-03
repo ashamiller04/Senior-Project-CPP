@@ -1,11 +1,13 @@
 import { compile, snapshot, meaningfulStep, advance, prepareLesson } from './engine.js';
+import { generateLevel } from './level-generator.js';
 
 let simulation = null;
 self.onmessage = ({ data }) => {
-  const { id, command, source, lesson, text } = data;
+  const { id, command, source, lesson, text, meta, options } = data;
   try {
     let result;
     if (command === 'lesson') result = prepareLesson(lesson);
+    else if (command === 'generate') result = generateLevel(source, meta, options);
     else if (command === 'compile') {
       simulation = null;
       const compiled = compile(source);

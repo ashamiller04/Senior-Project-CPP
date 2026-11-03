@@ -8,6 +8,7 @@ const configured = {
 };
 export const GAME_ID = 'memory-map';
 export const levelIdFor = lessonId => `guided-${lessonId}`;
+export const lessonIdFor = levelId => levelId.replace(/^guided-/, '');
 
 function newSubmissionId() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
@@ -24,10 +25,11 @@ function newSubmissionId() {
  * locally without touching the network. `onStatus` receives
  * 'offline' | 'saving' | 'saved' | 'failed'.
  */
-export function createApiClient({ base = configured.base, anonKey = configured.anonKey, token = configured.token,
+export function createApiClient({ base = configured.base, anonKey = configured.anonKey, token: initialToken = configured.token,
   fetchImpl = (...args) => globalThis.fetch(...args), onStatus = () => {}, onProgress = () => {},
   retryDelays = [1000, 3000], wait = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
   const online = !!base;
+  let token = initialToken;
   const root = base.replace(/\/+$/, '');
   const headers = () => ({ 'Content-Type': 'application/json',
     ...(anonKey ? { apikey: anonKey } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) });
@@ -49,8 +51,38 @@ export function createApiClient({ base = configured.base, anonKey = configured.a
     }
   }
 
+  // Instructor calls report failures to the person who asked, so they read the server's message.
+  async function instructor(path, body) {
+    let response;
+    try {
+      response = await fetchImpl(`${root}${path}`, body === undefined ? { headers: headers() } : { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+    } catch { throw new Error('The server could not be reached. Your level was not saved.'); }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data?.error?.message || `The server answered with an error (${response.status}).`);
+    return data;
+  }
+
   return {
     online,
+    /** A signed-in session replaces the build-time token; signing out restores it. */
+    setToken(next) { token = next ?? initialToken; },
+    /** Published instructor levels, in the same shape as content/puzzles.json lessons. */
+    async loadLevels() {
+      if (!online) return [];
+      try {
+        const response = await fetchImpl(`${root}/games/${GAME_ID}/levels`, { headers: headers() });
+        if (!response.ok) return [];
+        const data = await response.json();
+        return (Array.isArray(data?.levels) ? data.levels : []).filter(level => level?.public_config?.lesson)
+          .map(level => ({ ...level.public_config.lesson, id: lessonIdFor(level.id), version: level.version }));
+      } catch { return []; }
+    },
+    async instructorLevels() { return (await instructor('/instructor/levels')).levels; },
+    async saveLevel({ id, title, objective, lesson, authoring }) {
+      return (await instructor(id ? `/instructor/levels/${id}/draft` : '/instructor/levels', { gameId: GAME_ID, title, objective, lesson, authoring })).level;
+    },
+    async publishLevel(id) { return (await instructor(`/instructor/levels/${id}/publish`, {})).level; },
+    async retireLevel(id) { return (await instructor(`/instructor/levels/${id}/retire`, {})).level; },
     /** Records one deliberate guided move. Never throws; never blocks the caller. */
     recordMove({ lessonId, levelVersion, stepIndex, choice, target }) {
       if (!online) return Promise.resolve(null);

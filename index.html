@@ -124,12 +124,63 @@
         <div>
           <h1 id="home-heading">Choose a puzzle</h1>
         </div>
+        <a class="link-button primary" id="home-create-level" href="#/author" hidden>Create a level</a>
         <div class="home-layout" id="home-layout" role="group" aria-label="Page layout">
           <button type="button" class="layout-option" data-layout="cards">Puzzle list</button>
           <button type="button" class="layout-option" data-layout="path">Path (WIP)</button>
         </div>
       </div>
       <div id="home-games"></div>
+    </main>
+  </div>
+  <div class="author-page" id="author-view" hidden>
+    <aside class="author-rail" aria-label="Your levels">
+      <div class="brand">
+        <span class="uf-badge" aria-label="University of Florida">UF</span>
+        <span>Memory Mapper</span>
+      </div>
+      <button class="author-exit" id="author-exit">← Exit editor</button>
+      <button class="secondary author-new" id="author-new">+ New level</button>
+      <div class="author-levels-group">
+        <h2>Your levels</h2>
+        <ul id="author-levels"></ul>
+      </div>
+      <p class="author-storage" id="author-storage" hidden></p>
+    </aside>
+    <main class="author-main">
+      <h1 class="sr-only" id="author-heading">Level editor</h1>
+      <header class="author-head">
+        <input class="author-title" id="author-title" aria-label="Level title" maxlength="120" placeholder="Untitled level" autocomplete="off">
+        <span id="author-status" hidden></span>
+        <div class="author-actions">
+          <button class="quiet" id="author-retire" hidden>Unpublish</button>
+          <button class="secondary" id="author-play" disabled>Try as a student</button>
+          <button class="secondary" id="author-save" disabled>Save draft</button>
+          <button class="primary" id="author-publish" disabled>Publish</button>
+        </div>
+      </header>
+      <div class="author-workspace">
+        <section class="code-panel author-code" aria-label="C++ program">
+          <div class="panel-header">
+            <input class="author-file" id="author-file" aria-label="File name" maxlength="60" spellcheck="false" autocapitalize="off" autocomplete="off" value="main.cpp">
+            <button class="primary" id="author-build" title="Ctrl+Enter">Build level</button>
+          </div>
+          <div class="editor-wrap author-editor">
+            <div class="author-mark" id="author-mark" hidden></div>
+            <div class="author-gutter" id="author-gutter" aria-hidden="true"></div>
+            <pre class="editor-highlight" id="author-highlight" aria-hidden="true"></pre>
+            <textarea id="author-source" aria-label="C++ program" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" maxlength="12000"></textarea>
+          </div>
+        </section>
+        <section class="author-output" aria-label="Generated level">
+          <div class="author-panel" id="author-result" tabindex="-1"></div>
+          <div class="author-panel author-goal" id="author-goal" hidden>
+            <label for="author-objective">Objective <span>(optional)</span></label>
+            <input id="author-objective" maxlength="300" autocomplete="off">
+          </div>
+        </section>
+      </div>
+      <p class="author-notice" id="author-notice" role="status" hidden></p>
     </main>
   </div>
   <div class="app-shell" id="game-view" hidden>
@@ -142,6 +193,7 @@
       <nav id="lesson-path" aria-label="Choose a learning objective"></nav>
       <div class="rail-bottom">
         <span id="saved-progress"></span>
+        <button class="quiet" id="create-level" hidden>Create a level</button>
         <button class="quiet" id="about">About the model</button>
       </div>
     </aside>
@@ -151,6 +203,7 @@
           <button id="guided-tab" class="tab active" aria-pressed="true">Exercises</button>
           <button id="sandbox-tab" class="tab" aria-pressed="false">Sandbox</button>
         </nav>
+        <button class="secondary" id="exit-preview" hidden>Back to level editor</button>
         <button class="help-button" id="help"><span aria-hidden="true">?</span>How to use</button>
       </header>
       <div class="page-heading">
@@ -198,7 +251,7 @@
         <div><h2 id="completion-title">Exercise complete</h2><p id="transfer"></p><details><summary>Check your understanding</summary><p id="answer"></p></details><div id="review" class="review" hidden></div></div>
         <div class="completion-actions"><button class="secondary" id="try-sandbox">Try in Sandbox</button><button class="primary" id="next-lesson">Next exercise</button></div>
       </section>
-      <footer>C++ memory simulator · Lobster</footer>
+      <footer>C++ memory simulator</footer>
     </main>
   </div>
   <dialog id="help-dialog" aria-labelledby="help-title">

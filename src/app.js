@@ -7,9 +7,12 @@ import { routeConnection, connectionPath } from './connection-layout.js';
 import { highlightLines } from './cpp-highlight.js';
 import { createApiClient, levelIdFor } from './api.js';
 import { startShell } from './shell.js';
+import { startAuthor } from './author.js';
+import { createLocalLevelStore, createRemoteLevelStore } from './level-store.js';
 import { PROGRESS_KEY } from './auth.js';
 
-const lessons = catalog.lessons;
+// Built-in lessons plus whatever instructors have published. All use the same format.
+const lessons = [...catalog.lessons];
 const $ = id => document.getElementById(id);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[character]));
 const hex = formatAddress;
@@ -20,12 +23,15 @@ function readStorage(key, fallback) {
 function saveStorage(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Storage is optional. */ } }
 const completed = new Set();
 let completedKey = PROGRESS_KEY;
+// Published levels load after this runs, so unknown IDs are kept rather than filtered out.
 function loadCompleted(key) {
   completedKey = key; completed.clear();
   const stored = readStorage(key, []);
-  if (Array.isArray(stored)) for (const id of stored) if (lessons.some(lesson => lesson.id === id)) completed.add(id);
+  if (Array.isArray(stored)) for (const id of stored) if (typeof id === 'string') completed.add(id);
 }
 loadCompleted(completedKey);
+const counted = () => lessons.filter(item => !item.preview);
+const doneCount = () => counted().filter(item => completed.has(item.id)).length;
 let mode = 'guided', lessonIndex = 0, prepared = null, cursor = 0, solved = false, chosen = null, memory = emptyMemory();
 let selectedDestination = null;
 let lessonComplete = false, ready = false, busy = false, running = false, runnable = false, dirty = true, editing = true;
@@ -103,7 +109,7 @@ function replaceEngine() { engine?.destroy(); engine = new EngineClient(); }
 
 function lessonProgressNote(item) {
   const remote = remoteProgress.get(levelIdFor(item.id));
-  if (!remote || remote.levelVersion !== catalog.version) return '';
+  if (!remote || remote.levelVersion !== (item.version ?? catalog.version)) return '';
   if (remote.completed) return ' · saved ✓';
   const reached = Math.round((remote.bestScore || 0) * item.steps.length / 100);
   return reached ? ` · saved ${reached}/${item.steps.length}` : '';
@@ -119,7 +125,7 @@ function renderSelect() {
     $('lesson-select').innerHTML = `<option value="current">Current code</option><option value="copy">Pointer copy &amp; shared target</option>${lessons.map((item, index) => `<option value="${index}">${escape(item.title)}</option>`).join('')}<option value="leak">Lost heap address</option><option value="null">Null pointer access</option><option value="input">Runtime array size from input</option>`;
     $('lesson-select').value = 'current';
   }
-  $('saved-progress').textContent = `${completed.size} of ${lessons.length} objectives complete`;
+  $('saved-progress').textContent = `${doneCount()} of ${counted().length} objectives complete`;
   $('lesson-path').innerHTML = lessons.map((item, index) => {
     const active = mode === 'guided' && index === lessonIndex, done = completed.has(item.id), remote = lessonProgressNote(item);
     return `<button class="path-item${active ? ' active' : ''}${done ? ' done' : ''}" data-lesson="${index}" aria-label="Objective ${index + 1}: ${escape(navName(item))}${done ? ', completed' : ''}${remote ? `, ${escape(remote.slice(3))}` : ''}"${active ? ' aria-current="step"' : ''}><span class="path-number">${done ? '✓' : index + 1}</span><span class="path-name">${escape(navName(item))}<small>${item.steps.length} steps${done ? ' · completed' : ''}${escape(remote)}</small></span></button>`;
@@ -370,6 +376,8 @@ function render() {
   $('title').textContent = guided ? navName(lesson()) : 'Sandbox';
   $('sandbox-controls').hidden = guided; $('sandbox-summary').hidden = guided; $('move').hidden = !guided || lessonComplete;
   $('completion').hidden = !guided || !lessonComplete;
+  $('exit-preview').hidden = !lesson().preview;
+  $('code-title').textContent = guided ? lesson().fileName || 'main.cpp' : 'main.cpp';
   $('code-lines').hidden = !guided && editing; $('editor-wrap').hidden = guided || !editing;
   $('edit-code').hidden = guided || editing;
   if (!guided && editing) paintEditor();
@@ -563,7 +571,7 @@ function place(target) {
   const result = validateMove({ mode, ready, solved, choice, target, step });
   if (result.accepted || result.reason === 'action' || result.reason === 'destination') {
     // Recorded after local feedback is decided; the request never delays the UI.
-    queueMicrotask(() => api.recordMove({ lessonId: lesson().id, levelVersion: catalog.version, stepIndex: cursor, choice: step.choices[choice], target }));
+    if (!lesson().preview) queueMicrotask(() => api.recordMove({ lessonId: lesson().id, levelVersion: lesson().version ?? catalog.version, stepIndex: cursor, choice: step.choices[choice], target }));
   }
   if (!result.accepted) {
     if (result.reason === 'locked') return;
@@ -591,7 +599,7 @@ function updateMemory(next) {
 function continueLesson() {
   if (mode !== 'guided' || !ready || !solved) return;
   if (cursor === lesson().steps.length - 1) {
-    lessonComplete = true; completed.add(lesson().id); saveStorage(completedKey, [...completed]);
+    lessonComplete = true; if (!lesson().preview) { completed.add(lesson().id); saveStorage(completedKey, [...completed]); }
     const live = prepared.checkpoints.findLastIndex(state => state.frames.some(frame => !frame.library));
     reviewIndex = live < 0 ? prepared.checkpoints.length - 1 : live;
     memory = prepared.checkpoints[reviewIndex]; changedObjects.clear();
@@ -884,8 +892,48 @@ $('completion').addEventListener('click', event => {
   reviewIndex = Number(button.dataset.review); memory = prepared.checkpoints[reviewIndex]; inspectedId = null; render();
 });
 const connectionResizeObserver = new ResizeObserver(() => { scheduleConnections(); refreshProximity(); });
-startShell({
-  onEnterGame: () => { loadLesson(0); api.loadProgress(); },
-  onSessionChange: loadCompleted,
-  getProgress: () => ({ 'memory-map': { done: completed.size, total: lessons.length } })
+const levelStore = api.online ? createRemoteLevelStore(api) : createLocalLevelStore();
+let gameEntered = false;
+// Replaces what instructors have published; the current lesson stays selected by ID.
+async function refreshPublishedLevels() {
+  const selected = lesson()?.id;
+  let published = [];
+  try { published = await levelStore.playable(); } catch { /* Built-in lessons still work. */ }
+  lessons.splice(catalog.lessons.length, lessons.length, ...published, ...lessons.filter(item => item.preview));
+  const index = lessons.findIndex(item => item.id === selected);
+  if (index >= 0) lessonIndex = index;
+  else if (gameEntered) { loadLesson(0); return; }
+  else lessonIndex = 0;
+  renderSelect();
+}
+function clearPreview() {
+  const index = lessons.findIndex(item => item.preview);
+  if (index >= 0) lessons.splice(index, 1);
+  if (lessonIndex >= lessons.length) lessonIndex = 0;
+}
+let shell = null;
+const author = startAuthor({
+  store: levelStore,
+  onExit: () => shell.go('home'),
+  onPublished: refreshPublishedLevels,
+  // The instructor plays the real game, with nothing recorded against the level.
+  onPlay: draft => {
+    clearPreview();
+    lessons.push(draft); lessonIndex = lessons.length - 1;
+    if (gameEntered) loadLesson(lessonIndex);
+    shell.go('memory-mapper');
+  }
 });
+$('exit-preview').addEventListener('click', () => {
+  clearPreview();
+  loadLesson(0);
+  shell.go('author');
+});
+shell = startShell({
+  onEnterGame: () => { gameEntered = true; loadLesson(lessonIndex); api.loadProgress(); },
+  onEnterAuthor: () => author.enter(),
+  onSession: session => api.setToken(session?.token),
+  onSessionChange: loadCompleted,
+  getProgress: () => ({ 'memory-map': { done: doneCount(), total: counted().length } })
+});
+refreshPublishedLevels();

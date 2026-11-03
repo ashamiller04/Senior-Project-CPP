@@ -34,6 +34,10 @@ The served app opens on a login page, then a home page for choosing a game. Sign
 - Step back (button or Ctrl+Z) undoes moves one at a time. After finishing an exercise, select a step number to review memory after that step.
 - In Sandbox, edit and compile a program, then step or run it. Presets include pointer copying, lost allocations, null access, and input-driven array sizes. Source changes disable execution until recompiled.
 
+## Creating levels
+
+Instructors create levels by pasting a C++ program. The program runs in the real simulator, which produces the steps, cards, destinations, and feedback. The instructor can adjust them, play the level as a student, and publish it. In a preview build, sign in as `instructor@ufl.edu` and choose **Create a level**. In the portable demo, use **Create a level** in the lesson list. See [instructor levels](docs/instructor-levels.md).
+
 ## Backend recording
 
 The backend lives on the `FMuss/game-backend` branch under `backend/`. To record moves against its local demo server, start it from that branch with `npm --prefix backend run dev:local`. Then build this frontend with:

@@ -48,7 +48,12 @@ function sourcePosition(sim) {
 export function snapshot(sim) {
   const frames = sim.memory.stack.frames.map(frame => {
     const refs = referenceLifetimes.get(sim)?.get(frame) || new Map();
-    return { name: frame.func.model.declaration.name, library: !!frame.func.model.context.isLibrary,
+    const model = frame.func.model, declaration = model.declaration, range = model.sourceReference;
+    return { name: declaration.name, library: !!model.context.isLibrary,
+      // Constructor and destructor frames are implementation detail of creating or destroying an object.
+      special: !!(declaration.isConstructor || declaration.isDestructor),
+      params: (declaration.parameterDeclarations || []).map(parameter => parameter.name ?? null),
+      declLine: range?.line ?? null, endOffset: range?.end ?? null,
       objects: frame.localObjects.filter(object => object.isAlive).map(object => describe(object)),
       aliases: [...refs.values()].flatMap(({ entity, target }) => target.isAlive
         ? [{ name: entity.name, target: String(target.objectId), address: target.address }] : []) };
@@ -161,6 +166,8 @@ export function matches(state, condition) {
     }
     return local(frame, target)?.address;
   };
+  // Generated levels name the exact engine step; authored lessons use the semantic conditions below.
+  if ('step' in condition && state.steps !== condition.step) return false;
   if (condition.frames && JSON.stringify(state.frames.map(frame => frame.name)) !== JSON.stringify(condition.frames)) return false;
   if ('heapCount' in condition && state.heap.length !== condition.heapCount) return false;
   if (condition.local) {
