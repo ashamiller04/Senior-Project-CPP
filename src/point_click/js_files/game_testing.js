@@ -9,6 +9,18 @@ function addScore() {
 }
 
 
+//middleman to show details
+function showDetails(exercise, problem, chest) {
+
+    var image = document.getElementById(chest);
+
+
+    var big_image = "images/big-chest.png";
+
+    image.src = big_image;
+    //do stuff to display address info around the chest with text
+}
+
 //checks if the clicked chest is correct
 function checkCorrect(exercise, problem, chest) {
 
@@ -28,6 +40,8 @@ function checkCorrect(exercise, problem, chest) {
                     else {
                         document.getElementById("Ex1").src = dir + "game1-4.png";
                         addScore();
+                        goNextProb(exercise, "p2");
+
                     }
 
                     break;
