@@ -40,7 +40,7 @@ Instructors create levels by pasting a C++ program. The program runs in the real
 
 ## Backend recording
 
-The backend lives on the `FMuss/game-backend` branch under `backend/`. To record moves against its local demo server, start it from that branch with `npm --prefix backend run dev:local`. Then build this frontend with:
+The Supabase backend lives in [`backend/`](backend/README.md), with its own lockfile and test suite. To record moves against its local demo server, run `npm --prefix backend ci` and `npm --prefix backend run dev:local`. Then build the frontend with:
 
 ```sh
 MEMORY_MAPPER_API=http://127.0.0.1:54329/functions/v1/game-api MEMORY_MAPPER_ANON_KEY=demo-anon-key MEMORY_MAPPER_TOKEN=demo-student npm run dev
@@ -70,6 +70,7 @@ Generated files in `dist/`, `portable/`, and `test-results/` are not committed.
 | `npm run test:portable` | Repeat the browser journey from the HTML with networking disabled |
 | `npm run test:author` | Level editor journey; requires installed Chrome and a server on port 4173 |
 | `npm run test:author:portable` | Level editor journey from the HTML with networking disabled |
+| `npm --prefix backend run check` | Backend type checks and tests |
 
 Browser checks complete every guided step in both selection orders, exercise native dragging and keyboard controls, and check memory connections at desktop and phone widths. These are functional checks, not measurements of student learning.
 
@@ -79,5 +80,6 @@ Browser checks complete every guided step in both selection orders, exercise nat
 - [Engine integration](docs/lobster-integration.md): normalized snapshots, worker protocol, execution limits, and package coupling.
 - [UI and learning design](docs/ui-and-learning-design.md): presentation rules and teaching rationale.
 - [Guided-step API](docs/guided-step-api.md): how guided moves are recorded by the backend.
+- [Backend setup](backend/README.md) and [API contract](backend/API.md).
 - [Instructor levels](docs/instructor-levels.md): how levels are generated, stored, and versioned.
 - [Third-party notices](THIRD_PARTY.md): Lobster and bundled dependencies.

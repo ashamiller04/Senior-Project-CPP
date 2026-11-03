@@ -2,7 +2,7 @@
 
 Guided lessons record each move separately. The browser shows feedback immediately from its own engine checkpoint. The backend records each move and returns a server-calculated result. A lesson is never graded as one whole-exercise submission.
 
-The backend package lives on the `FMuss/game-backend` branch under `backend/`. Its `API.md` is the authoritative description of the route, envelope, errors, and rate limits. This page covers what the frontend relies on.
+The backend package lives in `backend/`. Its `API.md` is the authoritative description of the route, envelope, errors, and rate limits. This page covers what the frontend relies on.
 
 ## Content identity
 
@@ -66,7 +66,7 @@ The backend package lives on the `FMuss/game-backend` branch under `backend/`. I
 
 ## Local demo without Docker
 
-On the backend branch, `npm --prefix backend run dev:local` starts a Node HTTP server on `127.0.0.1:54329`. The server wraps the real `game-api` handler with a PGlite store that runs the real migrations and seeds. It accepts the fixed bearer token `demo-student`, and allows the origins `http://127.0.0.1:4173` and `http://localhost:4173`. It refuses to start when `NODE_ENV=production` and is not part of the deployed function.
+`npm --prefix backend run dev:local` starts a Node HTTP server on `127.0.0.1:54329`. The server wraps the real `game-api` handler with a PGlite store that runs the real migrations and seeds. It accepts the fixed bearer token `demo-student`, and allows the origins `http://127.0.0.1:4173` and `http://localhost:4173`. It refuses to start when `NODE_ENV=production` and is not part of the deployed function.
 
 Run the frontend against it:
 

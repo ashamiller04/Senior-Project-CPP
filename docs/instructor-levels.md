@@ -98,7 +98,7 @@ Offline, sign in as `instructor@ufl.edu`, then choose **Create a level**:
 npm run dev
 ```
 
-With the local demo backend (from the backend branch, `npm --prefix backend run dev:local`):
+With the local demo backend (`npm --prefix backend run dev:local`):
 
 ```sh
 MEMORY_MAPPER_API=http://127.0.0.1:54329/functions/v1/game-api MEMORY_MAPPER_ANON_KEY=demo-anon-key MEMORY_MAPPER_TOKEN=demo-student MEMORY_MAPPER_INSTRUCTOR_TOKEN=demo-instructor npm run dev
