@@ -2,7 +2,7 @@
 /* global __MEMORY_MAPPER_PORTABLE__ */
 import { AUTH_ROUTES, createPreviewAuth, progressStorageKey, resolveRoute, validateCredentials } from './auth.js';
 import { games, PLATFORM_NAME } from './games.js';
-import { highlightLines } from './cpp-highlight.js';
+import { createLoginCode } from './login-code.js';
 
 const $ = id => document.getElementById(id);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[character]));
@@ -12,7 +12,7 @@ const LAYOUT_KEY = 'memory-mapper.home-layout.v1';
 const routes = [...AUTH_ROUTES, 'home', ...games.filter(game => game.route).map(game => game.route)];
 const titles = {
   login: `Sign in · ${PLATFORM_NAME}`, signup: `Create account · ${PLATFORM_NAME}`, reset: `Reset password · ${PLATFORM_NAME}`,
-  home: `Choose a game · ${PLATFORM_NAME}`, 'memory-mapper': 'Memory Mapper · C++ stack and heap'
+  home: `Choose a puzzle · ${PLATFORM_NAME}`, 'memory-mapper': 'Memory Mapper · C++ stack and heap'
 };
 const authViews = {
   login: { mode: 'signin', pending: 'Signing in…', preview: 'Preview build: accounts are not connected yet, so any valid email and password will continue. Your password is not stored or sent.' },
@@ -24,21 +24,6 @@ function readLayout() {
   try { return localStorage.getItem(LAYOUT_KEY) === 'path' ? 'path' : 'cards'; } catch { return 'cards'; }
 }
 function saveLayout(value) { try { localStorage.setItem(LAYOUT_KEY, value); } catch { /* Storage is optional. */ } }
-
-// A general example, so the login page does not stand for any one game.
-const loginExample = `#include <iostream>
-#include <vector>
-using namespace std;
-
-int main() {
-  vector<int> scores = {90, 85, 72};
-  int total = 0;
-  for (int score : scores) {
-    total += score;
-  }
-  cout << "Total: " << total << endl;
-  return 0;
-}`;
 
 const memoryThumbnail = `<div class="thumb-memory" aria-hidden="true"><div class="thumb-region thumb-stack"><span>Stack</span><i>p</i></div><svg viewBox="0 0 28 10"><path d="M0 5H25M21 1l4 4-4 4"/></svg><div class="thumb-region thumb-heap"><span>Heap</span><i>8</i></div></div>`;
 
@@ -74,7 +59,7 @@ export function startShell({ onEnterGame, onSessionChange, getProgress }) {
   const auth = createPreviewAuth();
   let next = 'home', layout = readLayout(), gameStarted = false, firstRoute = true, currentView = null;
   const formFor = view => $(`${authViews[view].mode}-form`);
-  $('login-code').innerHTML = highlightLines(loginExample).map((line, index) => `<div class="login-code-line"><span>${index + 1}</span><code>${line}</code></div>`).join('');
+  const loginCode = createLoginCode($('login-code'), $('login-code-result'), () => Boolean(document.activeElement?.closest('.login-card input')));
 
   // Each account sees its own progress, and the game restarts for the new owner.
   function sessionChanged() {
@@ -137,6 +122,7 @@ export function startShell({ onEnterGame, onSessionChange, getProgress }) {
     }
     currentView = route.view;
     $('login-view').hidden = !authView;
+    if (authView) loginCode.start(); else loginCode.stop();
     for (const view of AUTH_ROUTES) $(`auth-${view}`).hidden = view !== route.view;
     if (authView) {
       $('auth-guest-group').hidden = route.view === 'reset';

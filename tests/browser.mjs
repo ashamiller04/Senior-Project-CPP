@@ -103,6 +103,7 @@ try {
     assert.match(await page.locator('#auth-preview').textContent(),/any valid email and password/,'The preview build says accounts are not connected');
     assert.ok(await page.locator('#login-code .tok-type').count()>0,'The login example is syntax highlighted');
     assert.equal(await page.locator('.login-intro').getByText('Memory Mapper').count(),0,'The login panel does not stand for one game');
+    await page.locator('.login-code-note',{hasText:"letter = 'G'"}).waitFor({timeout:8000});
     assert.equal(await page.locator('#login-code .login-code-line code span').first().evaluate(element=>getComputedStyle(element).fontSize),await page.locator('#login-code .login-code-line code').first().evaluate(element=>getComputedStyle(element).fontSize),'Syntax tokens are not styled as line numbers');
     const headingTop=await page.locator('#auth-login-heading').evaluate(element=>element.getBoundingClientRect().top);
     await page.locator('#signin-email').focus();
@@ -127,7 +128,7 @@ try {
     await page.getByRole('link',{name:'Create an account'}).click();
     await page.locator('#auth-signup-heading').waitFor();
     assert.equal(await page.evaluate(()=>location.hash),'#/signup');
-    assert.equal(await page.title(),'Create account · C++ Games');
+    assert.equal(await page.title(),'Create account · C++ Puzzles');
     assert.equal(await page.locator('#auth-signup-heading').evaluate(element=>element.getBoundingClientRect().top),headingTop,'The heading stays put when the form changes');
     assert.equal(await page.locator('#signup-password').inputValue(),'','A password does not carry between forms');
     assert.equal(await page.locator('#signup-email').inputValue(),'not-an-email','The email carries between forms');
@@ -161,7 +162,7 @@ try {
     assert.ok(!(await page.evaluate(()=>JSON.stringify(localStorage))).includes('example-password'),'Passwords are never stored');
     assert.equal(await page.locator('[data-game]').count(),3);
     assert.equal(await page.locator('[data-game="game-2"] a').count(),0,'Planned games cannot be opened');
-    assert.match(await page.locator('[data-game="game-2"]').textContent(),/will be added later/);
+    assert.match(await page.locator('[data-game="game-2"]').textContent(),/Puzzle 2[\s\S]*will be added later/);
     assert.equal(await page.locator('.game-grid').count(),1,'The game list is the default');
     await page.getByRole('button',{name:'Path (WIP)'}).click();
     assert.equal(await page.locator('.game-path .path-stop').count(),3);

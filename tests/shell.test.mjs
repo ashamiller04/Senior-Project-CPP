@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPreviewAuth, progressStorageKey, resolveRoute, validateCredentials } from '../src/auth.js';
 import { games } from '../src/games.js';
+import { LOGIN_OUTPUT, LOGIN_PROGRAM, LOGIN_SECRET, LOGIN_TRACE } from '../src/login-code.js';
 
 const routes = ['login', 'signup', 'reset', 'home', 'memory-mapper'];
 const memoryStorage = () => {
@@ -60,6 +61,25 @@ test('each account keeps its own progress, and guests keep the original key', ()
   assert.equal(progressStorageKey(null), 'memory-mapper.completed.v2');
   assert.equal(progressStorageKey({ kind: 'account', name: 'A', email: 'A@ufl.edu' }), progressStorageKey({ kind: 'account', name: 'A', email: 'a@ufl.edu' }));
   assert.notEqual(progressStorageKey({ kind: 'account', name: 'A', email: 'a@ufl.edu' }), progressStorageKey({ kind: 'account', name: 'B', email: 'b@ufl.edu' }));
+});
+
+test('the login example steps through its program with the values it really computes', () => {
+  const rows = LOGIN_PROGRAM.split('\n');
+  assert.ok(LOGIN_PROGRAM.includes(`string secret = "${LOGIN_SECRET}";`));
+  // Decode independently, so the trace can't just agree with itself.
+  const decoded = [...LOGIN_SECRET].map(char => String.fromCharCode(char.charCodeAt(0) - 1));
+  let next = 0, printed = '';
+  for (const { row, note, prints } of LOGIN_TRACE) {
+    if (rows[row].includes('for (')) assert.equal(note, `c = '${LOGIN_SECRET[next]}'`);
+    if (rows[row].includes('char letter')) assert.equal(note, `letter = '${decoded[next]}'`);
+    if (prints) {
+      assert.match(rows[row], /cout << letter/);
+      printed += decoded[next++];
+      assert.equal(prints, printed);
+    }
+  }
+  assert.equal(printed, LOGIN_OUTPUT);
+  assert.equal(LOGIN_OUTPUT, 'Go Gators');
 });
 
 test('only games with a route can be opened', () => {

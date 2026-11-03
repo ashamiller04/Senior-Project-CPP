@@ -11,18 +11,16 @@
 <body>
   <a class="skip" id="skip-link" href="#workspace" hidden>Skip to exercise</a>
   <div class="login-page" id="login-view" hidden>
-    <section class="login-intro" aria-label="About these games">
+    <section class="login-intro" aria-label="About C++ Puzzles">
       <div class="brand login-brand">
         <span class="uf-badge" aria-label="University of Florida">UF</span>
-        <span>C++ Games<small>COP3503 · University of Florida</small></span>
+        <span>C++ Puzzles<small>COP3503 · University of Florida</small></span>
       </div>
       <div class="login-feature">
-        <p class="login-headline">Interactive C++ practice for COP3503.</p>
-        <p>Short browser games that give you hands-on C++ practice.</p>
         <figure class="login-code" aria-label="Example C++ program">
           <div class="login-code-title"><code>main.cpp</code></div>
           <div class="login-code-lines" id="login-code"></div>
-          <div class="login-code-output"><span>Output</span><code>Total: 247</code></div>
+          <div class="login-code-output"><span>Output</span><code id="login-code-result">Go Gators</code></div>
         </figure>
       </div>
     </section>
@@ -30,10 +28,10 @@
       <div class="login-card">
         <div class="brand login-brand-compact">
           <span class="uf-badge" aria-label="University of Florida">UF</span>
-          <span>C++ Games<small>COP3503 · University of Florida</small></span>
+          <span>C++ Puzzles<small>COP3503 · University of Florida</small></span>
         </div>
         <section class="auth-panel" id="auth-login" aria-labelledby="auth-login-heading" hidden>
-          <h1 id="auth-login-heading">Sign in to C++ Games</h1>
+          <h1 id="auth-login-heading">Sign in to C++ Puzzles</h1>
           <form id="signin-form" data-mode="signin" novalidate>
             <div class="field">
               <label for="signin-email">Email</label>
@@ -114,7 +112,7 @@
     <header class="home-top">
       <div class="brand">
         <span class="uf-badge" aria-label="University of Florida">UF</span>
-        <span>C++ Games<small>COP3503 · University of Florida</small></span>
+        <span>C++ Puzzles<small>COP3503 · University of Florida</small></span>
       </div>
       <div class="home-user">
         <span class="home-user-text"><strong id="home-user-name"></strong><small id="home-user-note"></small></span>
@@ -124,12 +122,10 @@
     <main class="home-main">
       <div class="home-heading">
         <div>
-          <h1 id="home-heading">Choose a game</h1>
-          <p>Each game practices a different part of C++.</p>
+          <h1 id="home-heading">Choose a puzzle</h1>
         </div>
         <div class="home-layout" id="home-layout" role="group" aria-label="Page layout">
-          <span class="home-layout-label">Layout</span>
-          <button type="button" class="layout-option" data-layout="cards">Game list</button>
+          <button type="button" class="layout-option" data-layout="cards">Puzzle list</button>
           <button type="button" class="layout-option" data-layout="path">Path (WIP)</button>
         </div>
       </div>
@@ -142,7 +138,7 @@
         <span class="uf-badge" aria-label="University of Florida">UF</span>
         <span>Memory Mapper</span>
       </div>
-      <a class="all-games" id="all-games" href="#/home">← All games</a>
+      <a class="all-games" id="all-games" href="#/home">← All puzzles</a>
       <nav id="lesson-path" aria-label="Choose a learning objective"></nav>
       <div class="rail-bottom">
         <span id="saved-progress"></span>
