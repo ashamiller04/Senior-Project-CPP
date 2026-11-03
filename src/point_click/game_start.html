@@ -18,6 +18,34 @@
       cursor: pointer;
     }
 
+    .canvas {
+      position: relative;
+      top: 0;
+      left: 0;
+    }
+    .background {
+      position: relative;
+      top: 0;
+      left: 0;
+    }
+    .problem {
+      position: absolute;
+      top: 200px;
+      left: 0px;
+      border: 0px;
+    }
+    .box1 {
+      position: absolute;
+      top: 52px;
+      left: 722px;
+      border: 0px white solid;
+    }
+    .box2 {
+      position: absolute;
+      top: 250px;
+      left: 1052px;
+      border: 0px white solid;
+    }
 
   </style>
   <script src="js_files/main.js"></script>
@@ -28,20 +56,23 @@
   <h1 id = "score">Score: 0</h1>
 </div>
 
+<div class="canvas">
+  <!-- v usemap will be updated by main.js -->
+  <!-- background -->
+  <img class="background" id="Ex1" src="images/plain-background.png" alt="G1" usemap= "#ex1p1" width="1536" height="731">
 
-<!-- v usemap will be updated by main.js -->
-<!-- background -->
-<img class="background" id="Ex1" src="images/game1.png" alt="G1" usemap= "#ex1p1" width="1536" height="731">
+  <!-- v image will be updated by main.js -->
+  <!-- problem map -->
+  <img class="problem" id="P1" src="images/blank_map.png" alt="g1" width="600" height="600">
 
-<!-- v image will be updated by main.js -->
-<!-- problem map -->
-<img class="problem" id="P1" src="images/blank_map.png" alt="g1" width="400" height="400">
+  <!-- chests, and where they are drawn -->
+  <img class="box1" id="chest1" src="images/chest.png" alt="ch1" width="200" height="200">
+  <img class="box2" id="chest2" src="images/chest.png" alt="ch2" width="200" height="200">
 
-<!-- chests, and where they are drawn -->
-<img class="box1" id="chest1" src="images/chest.png" alt="ch1" width="200" height="200">
-<img class="box2" id="chest2" src="images/chest.png" alt="ch2" width="200" height="200">
+  <!-- the correct screen -->
 
-<!-- the correct screen -->
+</div>
+<!-- finish tweaking later: make entire thing smaller, add overlay for frame and for the "lobster" -->
 
 <map name="ex1p1">
   <area shape="rect" coords="652, 32, 946, 240" alt="chest1" onclick="checkCorrect(1, 1, 'chest1');goNextProb('Ex1');">
