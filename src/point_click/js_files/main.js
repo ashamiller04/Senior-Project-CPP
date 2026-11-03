@@ -22,6 +22,11 @@ function handleClickChest(exercise, problem, chest) {
 
 function goNextProb(curr_ex, next_prob) {
     var curr_prob = document.getElementById(curr_ex); //eg: Ex1
-    var dir = "images/";
+
+    //change map image
+    //reset all chests to chest.png
+    //update problem info
 
 }
+
+//function goNextEx(curr_ex, next_ex) {} works same as above but goes to next Ex

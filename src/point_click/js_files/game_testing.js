@@ -29,7 +29,7 @@ function checkCorrect(exercise, problem, chest) {
 
 
     switch (exercise) {
-        //9 lessons, 3-4 problems each
+        //9 lessons, 3 problems each
 
         case 1:
             switch (problem) {
@@ -38,7 +38,7 @@ function checkCorrect(exercise, problem, chest) {
                         alert("Incorrect");
                     }
                     else {
-                        document.getElementById("Ex1").src = dir + "game1-4.png";
+                        document.getElementById("chest1").src = dir + "big-chest-correct.png";
                         addScore();
                         goNextProb(exercise, "p2");
 
