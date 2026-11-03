@@ -95,8 +95,8 @@ async function checkSelectionCleared() {
   assert.equal(await page.locator('#object-inspector').isVisible(),false);
 }
 try {
-  await page.goto(portable ? pathToFileURL(resolve('portable/Memory Mapper.html')).href : (process.env.MEMORY_MAPPER_URL || 'http://127.0.0.1:4173'));
-  if (!portable) {
+  await page.goto(portable ? pathToFileURL(resolve('portable/C++ Puzzles.html')).href : (process.env.MEMORY_MAPPER_URL || 'http://127.0.0.1:4173'));
+  {
     const tabTo = async () => { await page.keyboard.press('Tab'); return page.evaluate(()=>document.activeElement.id||document.activeElement.textContent.trim()); };
     await page.locator('#signin-email').waitFor();
     assert.equal(await page.locator('#game-view').isVisible(),false,'Signed-out visitors see login, not the game');
@@ -745,5 +745,5 @@ try {
   assert.equal(await page.locator('#saved-progress').textContent(),`${lessons.length} of ${lessons.length} objectives complete`);
   assert.deepEqual(errors,[]);
   if (portable) assert.deepEqual(networkRequests, [], 'Portable demo must work offline without network requests');
-  console.log('Browser checks passed: login, sign-out, guest, and home layouts (served build); all objectives in both selection orders; static selected destinations, full reset after wrong attempts in either order, cancellation and drag overrides; independent outer cues with one inner highlight per container, selected-sibling suppression, reduced motion, keyboard and native drag; compact arrays and consistent arrows; shared pointers and dangling aliases; Sandbox, diagnostics, output, mobile layout, and saved progress; syntax highlighting, kind-colored tiles, array element names and sizes, pointer cards, lowercase snapshot-derived addresses, guided and Sandbox step back, and offline sync status.');
+  console.log('Browser checks passed: login, sign-out, guest, and home layouts; all objectives in both selection orders; static selected destinations, full reset after wrong attempts in either order, cancellation and drag overrides; independent outer cues with one inner highlight per container, selected-sibling suppression, reduced motion, keyboard and native drag; compact arrays and consistent arrows; shared pointers and dangling aliases; Sandbox, diagnostics, output, mobile layout, and saved progress; syntax highlighting, kind-colored tiles, array element names and sizes, pointer cards, lowercase snapshot-derived addresses, guided and Sandbox step back, and offline sync status.');
 } finally {await browser.close();}

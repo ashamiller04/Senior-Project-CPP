@@ -1,6 +1,6 @@
-# Memory Mapper
+# C++ Puzzles
 
-A C++ memory learning game for UF COP3503. Fifteen guided lessons, ordered by difficulty, cover function frames and nested calls, scope, stack and heap storage, pointers and references, parameter passing, heap objects, dynamic arrays, pointer arithmetic, memory lifetime, and leaks. An editable Sandbox runs supported C++ through [Lobster](https://github.com/jamesjuett/lobster).
+C++ puzzles for UF COP3503. The first, Memory Mapper, teaches memory through fifteen guided lessons that, ordered by difficulty, cover function frames and nested calls, scope, stack and heap storage, pointers and references, parameter passing, heap objects, dynamic arrays, pointer arithmetic, memory lifetime, and leaks. An editable Sandbox runs supported C++ through [Lobster](https://github.com/jamesjuett/lobster).
 
 The frontend runs in the browser. Completed objectives are saved in localStorage. Optionally, each guided move can also be recorded by the backend (see [Backend recording](#backend-recording)); without configuration the app makes no network requests.
 
@@ -24,7 +24,7 @@ npm run dev
 
 ## Login and home
 
-The served app opens on a login page, then a home page for choosing a game. Sign-in is a preview: any valid email and password continue, no account is created, and passwords are not stored or sent. The portable build skips both pages and opens the game.
+The app opens on a login page, then a home page for choosing a puzzle. Sign-in is a preview: any valid email and password continue, no account is created, and passwords are not stored or sent.
 
 ## Using the game
 
@@ -36,7 +36,7 @@ The served app opens on a login page, then a home page for choosing a game. Sign
 
 ## Creating levels
 
-Instructors create levels by pasting a C++ program. The program runs in the real simulator, which produces the steps, cards, destinations, and feedback. The instructor can adjust them, play the level as a student, and publish it. In a preview build, sign in as `instructor@ufl.edu` and choose **Create a level**. In the portable demo, use **Create a level** in the lesson list. See [instructor levels](docs/instructor-levels.md).
+Instructors create levels by pasting a C++ program. The program runs in the real simulator, which produces the steps, cards, destinations, and feedback. The instructor can adjust them, play the level as a student, and publish it. In a preview build, including the portable demo, sign in as `instructor@ufl.edu` and choose **Create a level**. See [instructor levels](docs/instructor-levels.md).
 
 ## Backend recording
 
@@ -55,7 +55,7 @@ npm run build:portable
 npm run test:portable
 ```
 
-Send `portable/Memory Mapper.html`. It embeds the UI, lessons, CSS, and compiler in one file, and always runs offline without backend recording. Recipients should download it and open it in a desktop browser; attachment previews may not execute it. No server or network connection is required. The export includes third-party notices; `portable/` also contains separate license files and opening instructions.
+Send `portable/C++ Puzzles.html`. It embeds the UI, lessons, CSS, and compiler in one file, and always runs offline without backend recording. Recipients should download it and open it in a desktop browser; attachment previews may not execute it. No server or network connection is required. The export includes third-party notices; `portable/` also contains separate license files and opening instructions.
 
 Generated files in `dist/`, `portable/`, and `test-results/` are not committed.
 
@@ -68,6 +68,8 @@ Generated files in `dist/`, `portable/`, and `test-results/` are not committed.
 | `npm run test:ui` | Browser journey; requires installed Chrome and a server on port 4173 |
 | `npm run build:portable` | Generate the standalone HTML |
 | `npm run test:portable` | Repeat the browser journey from the HTML with networking disabled |
+| `npm run test:author` | Level editor journey; requires installed Chrome and a server on port 4173 |
+| `npm run test:author:portable` | Level editor journey from the HTML with networking disabled |
 
 Browser checks complete every guided step in both selection orders, exercise native dragging and keyboard controls, and check memory connections at desktop and phone widths. These are functional checks, not measurements of student learning.
 
@@ -77,4 +79,5 @@ Browser checks complete every guided step in both selection orders, exercise nat
 - [Engine integration](docs/lobster-integration.md): normalized snapshots, worker protocol, execution limits, and package coupling.
 - [UI and learning design](docs/ui-and-learning-design.md): presentation rules and teaching rationale.
 - [Guided-step API](docs/guided-step-api.md): how guided moves are recorded by the backend.
+- [Instructor levels](docs/instructor-levels.md): how levels are generated, stored, and versioned.
 - [Third-party notices](THIRD_PARTY.md): Lobster and bundled dependencies.

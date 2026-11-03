@@ -10,9 +10,11 @@ page.setDefaultTimeout(12000);
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 try {
-  await page.goto(pathToFileURL(resolve('portable/Memory Mapper.html')).href);
-  await page.locator('[data-choice]').first().waitFor();
-  await page.locator('#create-level').click();
+  await page.goto(pathToFileURL(resolve('portable/C++ Puzzles.html')).href);
+  await page.locator('#signin-email').fill('instructor@ufl.edu');
+  await page.locator('#signin-password').fill('preview-password');
+  await page.locator('#signin-form .auth-submit').click();
+  await page.locator('#home-create-level').click();
   await page.locator('#author-heading').waitFor();
   await page.locator('#author-title').fill('Portable level');
   await page.locator('#author-build').click();
@@ -31,11 +33,12 @@ try {
   await page.locator('#author-publish').click();
   await page.locator('#author-notice.success', { hasText: 'is live' }).waitFor();
   await page.locator('#author-exit').click();
+  await page.getByRole('link', { name: 'Start Memory Mapper' }).click();
   await page.locator('#lesson-path .path-item').nth(15).waitFor();
   await page.reload();
   await page.locator('#lesson-path .path-item').nth(15).waitFor();
   assert.deepEqual(errors, []);
-  console.log('Portable level creation passed: build, preview, save, publish, and survives a reload.');
+  console.log('Portable level creation passed: instructor sign-in, build, preview, save, publish, and survives a reload.');
 } finally {
   await browser.close();
 }

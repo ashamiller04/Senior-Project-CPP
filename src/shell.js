@@ -1,13 +1,10 @@
 // Login, home, and hash routing around the game. The game starts on first entry.
-/* global __MEMORY_MAPPER_PORTABLE__ */
 import { AUTH_ROUTES, createPreviewAuth, progressStorageKey, resolveRoute, validateCredentials } from './auth.js';
 import { games, PLATFORM_NAME } from './games.js';
 import { createLoginCode } from './login-code.js';
 
 const $ = id => document.getElementById(id);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[character]));
-// The portable demo promises no account or server, so it opens directly on the game.
-const portableBuild = typeof __MEMORY_MAPPER_PORTABLE__ === 'boolean' && __MEMORY_MAPPER_PORTABLE__;
 const LAYOUT_KEY = 'memory-mapper.home-layout.v1';
 const routes = [...AUTH_ROUTES, 'home', 'author', ...games.filter(game => game.route).map(game => game.route)];
 const titles = {
@@ -51,20 +48,6 @@ function renderPath(progress) {
 }
 
 export function startShell({ onEnterGame, onEnterAuthor, onSession = () => {}, onSessionChange, getProgress }) {
-  if (portableBuild) {
-    // No accounts in the portable demo, so level creation is simply open and stays in this browser.
-    $('all-games').hidden = true;
-    const showPortable = view => {
-      $('game-view').hidden = view !== 'memory-mapper';
-      $('author-view').hidden = view !== 'author';
-      if (view === 'author') onEnterAuthor();
-    };
-    $('create-level').hidden = false;
-    $('create-level').addEventListener('click', () => showPortable('author'));
-    $('game-view').hidden = false;
-    onEnterGame();
-    return { go: view => showPortable(view === 'home' ? 'memory-mapper' : view) };
-  }
   const auth = createPreviewAuth();
   let next = 'home', layout = readLayout(), gameStarted = false, firstRoute = true, currentView = null;
   const formFor = view => $(`${authViews[view].mode}-form`);

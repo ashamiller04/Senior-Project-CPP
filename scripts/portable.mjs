@@ -6,7 +6,7 @@ const worker = await build({ entryPoints: ['src/worker.js'], bundle: true,
   format: 'iife', target: ['es2022'], minify: true, write: false, legalComments: 'inline' });
 const workerCode = worker.outputFiles[0].text;
 // The portable demo is always offline: backend constants are empty, so no requests are made.
-const offline = { __MEMORY_MAPPER_API__: '""', __MEMORY_MAPPER_ANON_KEY__: '""', __MEMORY_MAPPER_TOKEN__: '""', __MEMORY_MAPPER_INSTRUCTOR_TOKEN__: '""', __MEMORY_MAPPER_PORTABLE__: 'true' };
+const offline = { __MEMORY_MAPPER_API__: '""', __MEMORY_MAPPER_ANON_KEY__: '""', __MEMORY_MAPPER_TOKEN__: '""', __MEMORY_MAPPER_INSTRUCTOR_TOKEN__: '""' };
 const app = await build({ entryPoints: ['src/app.js'], bundle: true, define: offline,
   format: 'iife', target: ['es2022'], minify: true, write: false, legalComments: 'inline',
   plugins: [{ name: 'embedded-worker', setup(builder) {
@@ -25,26 +25,28 @@ const html = template
   .replace('<script type="module" src="./app.js"></script>', () => `<script>${escapeScript(app.outputFiles[0].text)}</script>`)
   .replace('</body>', () => `<!--\n${notices.replace(/-->/g, '-- >')}\n-->\n</body>`);
 await mkdir('portable', { recursive: true });
-await writeFile('portable/Memory Mapper.html', html);
-await writeFile('portable/START HERE.txt', `Memory Mapper — portable demo
+await writeFile('portable/C++ Puzzles.html', html);
+await writeFile('portable/START HERE.txt', `C++ Puzzles: portable demo
 
 1. Download and extract the ZIP (if using the ZIP).
-2. Open "Memory Mapper.html" in a current desktop browser, such as Chrome or Edge.
+2. Open "C++ Puzzles.html" in a current desktop browser, such as Chrome or Edge.
    Double-click it, or drag it into a browser window.
-3. The exercises and editable Sandbox work offline. No installation,
-   Node.js, terminal, account, or local server is needed.
+3. No installation, Node.js, terminal, or local server is needed.
 
-For Discord: send the ZIP or the HTML file. The recipient should download it
-and open it in their browser, rather than use Discord's attachment preview.
+Sign-in is simulated, so any valid email and password continue:
+- Sign in with any email, or continue as a guest, to play as a student.
+- Sign in as instructor@ufl.edu to also get Create a level on the home page.
 
-For an advisor demonstration: start with Function frames, select or drag a
-piece, then show Sandbox by editing a value and clicking Compile & reset.
+For a demonstration: sign in, start Memory Mapper, begin with Function frames,
+and select or drag a piece. Then show Sandbox by editing a value and clicking
+Compile & reset. To show level creation, sign out, sign in as the instructor,
+paste a C++ program into Create a level, play it, and publish it.
 
 This is a functional teaching prototype powered by Lobster's C++ compiler and
 simulator. It supports a subset of C++, with bounded execution and simulated
-addresses. It does not include a separate server, accounts, or cloud storage.
-Progress is saved locally where the browser permits it. Mobile file-preview
-apps may not execute the demo; use a desktop browser for the presentation.
+addresses. It has no server, real accounts, or cloud storage: accounts, progress,
+and published levels are saved only in this browser. Mobile file-preview apps
+may not run the demo, so use a desktop browser for the presentation.
 
 The single HTML file includes the interface, all lessons, styling, and compiler.
 It does not need the other files to run. Third-party notices and license files
@@ -52,4 +54,4 @@ are included separately for attribution.
 `);
 await writeFile('portable/THIRD_PARTY.md', notices);
 await cp('licenses', 'portable/licenses', { recursive: true });
-console.log(`Portable demo: portable/Memory Mapper.html (${Math.round(Buffer.byteLength(html) / 1024)} KiB)`);
+console.log(`Portable demo: portable/C++ Puzzles.html (${Math.round(Buffer.byteLength(html) / 1024)} KiB)`);
