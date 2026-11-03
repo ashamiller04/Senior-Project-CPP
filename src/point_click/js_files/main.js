@@ -1,8 +1,12 @@
-const gameCanvas = document.getElementById("game-canvas");
-const gameContext = gameCanvas.getContext("2d");
-gameCanvas.width = window.innerWidth;
-gameCanvas.height = window.innerHeight;
+//tracks score and loops through exercises and problems
 
-const textElement = document.getElementById("title");
-const charImg = document.getElementById("gator");
-textElement.innerText = "Score: 0";
+let basic_header = "Score: ";
+let score = 0;
+
+
+function goNextProb(curr_ex, next_prob) {
+    var curr_prob = document.getElementById(current);
+    var dir = "images/";
+
+
+}

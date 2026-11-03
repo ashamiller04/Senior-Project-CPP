@@ -17,34 +17,48 @@
     area {
       cursor: pointer;
     }
-  </style>
-</head>
-<body>
-<h1 id = "title">Game (placeholder)</h1>
-<img id="Lesson1" src="images/game1.png" alt="G1" usemap= "#l1map" width="1536" height="731">
 
-<map name="l1map">
-  <area shape="rect" coords="652, 32, 946, 240" alt="chest1" onclick="checkCorrect('chest1')">
-  <area shape="rect" coords="1191, 261, 1518, 500" alt="chest2" onclick="checkCorrect('chest2')">
+
+  </style>
+  <script src="js_files/main.js"></script>
+</head>
+
+<body>
+<div class="header">
+  <h1 id = "score">Score: 0</h1>
+</div>
+
+
+<!-- v usemap will be updated by main.js -->
+<!-- background -->
+<img class="background" id="Ex1" src="images/game1.png" alt="G1" usemap= "#ex1p1" width="1536" height="731">
+
+<!-- v image will be updated by main.js -->
+<!-- problem map -->
+<img class="problem" id="P1" src="images/blank_map.png" alt="g1" width="400" height="400">
+
+<!-- chests, and where they are drawn -->
+<img class="box1" id="chest1" src="images/chest.png" alt="ch1" width="200" height="200">
+<img class="box2" id="chest2" src="images/chest.png" alt="ch2" width="200" height="200">
+
+<!-- the correct screen -->
+
+<map name="ex1p1">
+  <area shape="rect" coords="652, 32, 946, 240" alt="chest1" onclick="checkCorrect(1, 1, 'chest1');goNextProb('Ex1');">
+  <area shape="rect" coords="1191, 261, 1518, 500" alt="chest2" onclick="checkCorrect(1, 1, 'chest2')">
 </map>
 
+<map name="ex1p2">
+  <area shape="rect" coords="652, 32, 946, 240" alt="chest1" onclick="checkCorrect(1, 2, 'chest1');goNextProb();">
+  <area shape="rect" coords="1191, 261, 1518, 500" alt="chest2" onclick="checkCorrect(1, 2, 'chest2')">
+</map>
 
+<map name="ex1p3">
+  <area shape="rect" coords="652, 32, 946, 240" alt="chest1" onclick="checkCorrect(1, 3, 'chest1');goNextEx();">
+  <area shape="rect" coords="1191, 261, 1518, 500" alt="chest2" onclick="checkCorrect(1, 3, 'chest2')">
+</map>
+<!-- preemptively declare all the maps here? -->
 
-<script>
-  function checkCorrect(chest) {
-    var correct_chest = "chest1";
-    var image = document.getElementById("game1")
-    var dir = "images/";
-
-    if (chest !== correct_chest) {
-      alert("Incorrect");
-    }
-    else {
-      document.getElementById("Lesson1").src = dir + "game1-4.png";
-    }
-  }
-
-
-</script>
+<script src="js_files/game_testing.js"></script>
 </body>
 </html>

@@ -1,0 +1,49 @@
+
+//updates score
+//Yay it works!
+function addScore() {
+    score = score + 1;
+
+    var new_score = basic_header + score.toString();
+    const h1element = document.getElementById('score').textContent = new_score;
+}
+
+
+//checks if the clicked chest is correct
+function checkCorrect(exercise, problem, chest) {
+
+    var correct_chest = "chest1";
+    var dir = "images/";
+
+
+    switch (exercise) {
+        //9 lessons, 3-4 problems each
+
+        case 1:
+            switch (problem) {
+                case 1:
+                    if (chest !== correct_chest) {
+                        alert("Incorrect");
+                    }
+                    else {
+                        document.getElementById("Ex1").src = dir + "game1-4.png";
+                        addScore();
+                    }
+
+                    break;
+
+                case 2:
+                    break;
+            }
+            break;
+
+        case 2:
+
+            break;
+
+        default:
+
+            break;
+    }
+
+}
