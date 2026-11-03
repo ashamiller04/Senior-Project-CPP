@@ -86,6 +86,16 @@ curl -H "Authorization: Bearer demo-student" http://127.0.0.1:54329/functions/v1
 
 It is development-only: it binds to 127.0.0.1, refuses to start when `NODE_ENV=production`, and lives outside `supabase/functions/`, so the Edge Function bundle never imports it.
 
+## Instructor accounts
+
+Instructors create levels through the routes in [API.md](API.md#instructor-levels). A role can only be set by an administrator, not by signing up or by a client update:
+
+```sql
+update public.profiles set role = 'instructor' where id = '<user id>';
+```
+
+The local demo server also accepts the fixed token `demo-instructor`. Role and ownership are enforced in the API and again in the database functions.
+
 ## Regenerating guided lessons
 
 `supabase/seed-guided.sql` is generated; do not edit it by hand. After lessons change in `content/puzzles.json`:

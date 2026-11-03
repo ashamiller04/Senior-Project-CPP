@@ -102,6 +102,31 @@ export interface GameGrader {
   grade(config: unknown, solution: unknown, answer: unknown): Grade;
 }
 
+export type UserRole = "student" | "instructor" | "admin";
+
+export interface InstructorLevel {
+  id: string;
+  version: number;
+  status: "draft" | "published" | "retired";
+  title: string;
+  objective: string;
+  lesson: unknown;
+  authoring: unknown;
+  publishedVersion: number | null;
+  updatedAt: string;
+}
+
+export interface SaveLevelDraft {
+  userId: string;
+  levelId: string;
+  create: boolean;
+  gameId: string;
+  title: string;
+  publicConfig: Record<string, unknown>;
+  solution: Record<string, unknown>;
+  authoring: Record<string, unknown>;
+}
+
 export interface BackendStore {
   listGames(): Promise<Game[]>;
   getGame(id: string): Promise<Game | null>;
@@ -112,4 +137,9 @@ export interface BackendStore {
   getProgress(userId: string, token: string, gameId?: string): Promise<Progress[]>;
   getGradingLevel(id: string, version: number): Promise<GradingLevel | null>;
   recordAttempt(input: RecordAttempt): Promise<RecordedAttempt>;
+  getRole(userId: string): Promise<UserRole | null>;
+  listInstructorLevels(userId: string): Promise<InstructorLevel[]>;
+  saveLevelDraft(input: SaveLevelDraft): Promise<InstructorLevel>;
+  publishLevel(userId: string, levelId: string): Promise<InstructorLevel>;
+  retireLevel(userId: string, levelId: string): Promise<InstructorLevel>;
 }

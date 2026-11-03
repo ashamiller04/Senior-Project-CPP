@@ -1,5 +1,6 @@
 import type { BackendStore, GameGrader, Progress, RecordedAttempt } from "../_shared/contracts.ts";
 import { ApiError } from "../_shared/errors.ts";
+import { buildStoredLevel, MAX_LEVEL_REQUEST_BYTES, newLevelId, parseLevelDefinition } from "../_shared/level-content.ts";
 import { createGraderRegistry } from "../_shared/registry.ts";
 import { ID_PATTERN, parseSubmission, readJson, submissionHash } from "../_shared/validation.ts";
 
@@ -100,14 +101,41 @@ export function createHandler(options: Options): (request: Request) => Promise<R
         return json({ level });
       }
 
-      const protectedRoute = (request.method === "GET" && path === "/progress") ||
-        (request.method === "POST" && path === "/submissions");
+      const instructorLevel = /^\/instructor\/levels\/([a-z][a-z0-9-]{1,63})\/(draft|publish|retire)$/.exec(path);
+      const instructorRoute = path === "/instructor/levels" || (request.method === "POST" && instructorLevel !== null);
+      const protectedRoute = (request.method === "GET" && (path === "/progress" || path === "/me")) ||
+        (request.method === "POST" && path === "/submissions") || instructorRoute;
       if (!protectedRoute) throw new ApiError(404, "ROUTE_NOT_FOUND", "API route not found.");
       const authorization = request.headers.get("authorization");
       const token = authorization && /^Bearer ([^\s]{1,8192})$/i.exec(authorization)?.[1];
       if (!token) throw new ApiError(401, "UNAUTHENTICATED", "A signed-in user's bearer token is required.");
       const user = await store.authenticate(token);
       if (!user) throw new ApiError(401, "UNAUTHENTICATED", "The user session is invalid or expired.");
+
+      if (path === "/me") {
+        onlyParameters(url, []);
+        const role = await store.getRole(user.id);
+        if (!role) throw new ApiError(401, "ACCOUNT_NOT_AVAILABLE", "This account is no longer available.");
+        return json({ id: user.id, role });
+      }
+
+      if (instructorRoute) {
+        onlyParameters(url, []);
+        const role = await store.getRole(user.id);
+        if (role !== "instructor" && role !== "admin") throw new ApiError(403, "NOT_INSTRUCTOR", "Only instructor accounts can manage levels.");
+        if (request.method === "GET") return json({ levels: await store.listInstructorLevels(user.id) });
+        if (instructorLevel?.[2] === "publish") return json({ level: await store.publishLevel(user.id, instructorLevel[1]!) });
+        if (instructorLevel?.[2] === "retire") return json({ level: await store.retireLevel(user.id, instructorLevel[1]!) });
+
+        const definition = parseLevelDefinition(await readJson(request, MAX_LEVEL_REQUEST_BYTES));
+        const game = await store.getGame(definition.gameId);
+        if (!game || game.status !== "active" || !graders.has("guided-step")) throw new ApiError(404, "GAME_NOT_FOUND", "Game not found.");
+        const create = !instructorLevel;
+        const levelId = instructorLevel?.[1] ?? newLevelId(definition.title, crypto.randomUUID().slice(0, 8));
+        const stored = buildStoredLevel(levelId, definition);
+        const level = await store.saveLevelDraft({ userId: user.id, levelId, create, gameId: definition.gameId, title: definition.title, ...stored, authoring: definition.authoring });
+        return json({ level }, create ? 201 : 200);
+      }
 
       if (request.method === "GET") {
         onlyParameters(url, ["gameId"]);

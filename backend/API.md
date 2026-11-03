@@ -130,6 +130,33 @@ The operation is checked before the destination, as in the frontend. `wrong_choi
 
 Progress for guided levels: `bestScore` is the furthest correct step reached (a correct earlier step does not lower it); `completed` becomes true only when the last step is answered correctly (score 100). Wrong moves add to `attemptCount` and set `lastScore` to 0 without lowering `bestScore`. Every move, including wrong ones, counts toward the 30-per-60-seconds cap. Steps are graded independently: the server does not require earlier steps to have been recorded first. Step back in the UI is local navigation and does not remove recorded attempts.
 
+## Instructor levels
+
+Every route below needs a bearer token. Instructor routes answer `403 NOT_INSTRUCTOR` for other accounts. A level that is missing or belongs to someone else answers `404 LEVEL_NOT_FOUND`.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /me` | `{ id, role }` for the signed-in account. `role` is `student`, `instructor`, or `admin`. |
+| `GET /instructor/levels` | The account's levels, one row each, showing the newest version. |
+| `POST /instructor/levels` | Creates a draft. The server chooses the ID. Answers 201. |
+| `POST /instructor/levels/:id/draft` | Updates the draft. If the newest version is published or retired, starts a new draft version. |
+| `POST /instructor/levels/:id/publish` | Publishes the newest version and retires the one it replaces. |
+| `POST /instructor/levels/:id/retire` | Removes the level from the catalog. Attempts and progress are kept. |
+
+Create and draft requests may be up to 256 KiB:
+
+```json
+{ "gameId": "memory-map", "title": "Swap", "objective": "", "lesson": { "source": "...", "steps": [] }, "authoring": { "hidden": {}, "edits": {} } }
+```
+
+`lesson` has the shape of a `content/puzzles.json` lesson, plus an optional `fileName`: the name shown above the code, up to 60 characters, defaulting to `main.cpp`. Each step's `when` must be `{ "step": n }`, and every wrong card needs a message. Invalid content answers `422 INVALID_LEVEL` with a message naming the problem. The server stores the title and objective from the request, and derives the grader's private solution from the steps.
+
+Responses carry `{ "level": { id, version, status, title, objective, lesson, authoring, publishedVersion, updatedAt } }`, or `{ "levels": [...] }` for the list.
+
+A published instructor level appears in `GET /games/:id/levels`, with the playable lesson at `public_config.lesson`. Submissions use the guided-step format above. `created_by` and `authoring` are not readable by clients.
+
+An account has at most 200 levels (`409 LEVEL_LIMIT`). The server cannot run C++, so it checks a level's structure but not that its steps match its program.
+
 ## Public memory configuration
 
 `public_config` includes source/checkpoint, the explicit model/engine identifier, six cells with type/region/address/byte size/lifetime, the array allocation and its element IDs, a 20-byte surrounding memory window, and value tiles with independent IDs. The frontend may use these to improve address readability and contiguous-byte presentation without new endpoints. `memory-model.ts` supplies the separate richer snapshot contract for a future Lobster adapter; no executable provider is supplied yet.

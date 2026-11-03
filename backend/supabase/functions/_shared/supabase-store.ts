@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { BackendStore, Game, GradingLevel, Progress, PublicLevel, RecordAttempt, RecordedAttempt, StoredAttempt } from "./contracts.ts";
+import type { BackendStore, Game, GradingLevel, InstructorLevel, Progress, PublicLevel, RecordAttempt, RecordedAttempt, StoredAttempt, UserRole } from "./contracts.ts";
 import { ApiError } from "./errors.ts";
 
 const PUBLIC_LEVEL_FIELDS = "id,version,game_id,title,sort_order,public_config";
@@ -23,6 +23,10 @@ export function databaseFailure(error: { message?: string } | null): void {
     LEVEL_NOT_AVAILABLE: [409, "LEVEL_NOT_AVAILABLE", "This exercise version is no longer available."],
     SUBMISSION_RATE_LIMIT: [429, "SUBMISSION_RATE_LIMIT", "Wait before submitting more answers."],
     PROFILE_NOT_FOUND: [401, "ACCOUNT_NOT_AVAILABLE", "This account is no longer available."],
+    NOT_INSTRUCTOR: [403, "NOT_INSTRUCTOR", "Only instructor accounts can manage levels."],
+    LEVEL_NOT_OWNED: [404, "LEVEL_NOT_FOUND", "That level does not exist in your account."],
+    LEVEL_ID_TAKEN: [409, "LEVEL_ID_TAKEN", "Please try saving again."],
+    LEVEL_LIMIT: [409, "LEVEL_LIMIT", "This account has reached its limit of 200 levels."],
   };
   const mapped = known[error.message ?? ""];
   if (mapped) throw new ApiError(...mapped);
@@ -92,6 +96,29 @@ export function createSupabaseStore(settings: Settings): BackendStore {
         p_request_hash: input.requestHash, p_answer: submission.answer, p_result: input.result,
       });
       databaseFailure(error); return data as RecordedAttempt;
+    },
+    async getRole(userId) {
+      const { data, error } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
+      databaseFailure(error); return (data as { role: UserRole } | null)?.role ?? null;
+    },
+    async listInstructorLevels(userId) {
+      const { data, error } = await admin.rpc("list_instructor_levels", { p_user_id: userId });
+      databaseFailure(error); return data as InstructorLevel[];
+    },
+    async saveLevelDraft(input) {
+      const { data, error } = await admin.rpc("save_level_draft", {
+        p_user_id: input.userId, p_level_id: input.levelId, p_create: input.create, p_game_id: input.gameId, p_title: input.title,
+        p_public_config: input.publicConfig, p_solution: input.solution, p_authoring: input.authoring,
+      });
+      databaseFailure(error); return data as InstructorLevel;
+    },
+    async publishLevel(userId, levelId) {
+      const { data, error } = await admin.rpc("publish_level", { p_user_id: userId, p_level_id: levelId });
+      databaseFailure(error); return data as InstructorLevel;
+    },
+    async retireLevel(userId, levelId) {
+      const { data, error } = await admin.rpc("retire_level", { p_user_id: userId, p_level_id: levelId });
+      databaseFailure(error); return data as InstructorLevel;
     },
   };
 }

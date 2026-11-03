@@ -42,7 +42,7 @@ function parseStep(value: unknown): Step {
 }
 
 function specification(config: unknown, solution: unknown): Step[] {
-  if (!isRecord(config) || !hasOnlyKeys(config, ["kind", "lessonId", "title", "stepCount"]) || config.kind !== "guided-step" ||
+  if (!isRecord(config) || !hasOnlyKeys(config, ["kind", "lessonId", "title", "stepCount", "lesson"]) || config.kind !== "guided-step" ||
       typeof config.lessonId !== "string" || !LESSON_ID.test(config.lessonId) || !text(config.title, 120) ||
       !Number.isSafeInteger(config.stepCount) || (config.stepCount as number) < 1 || (config.stepCount as number) > MAX_GUIDED_STEPS ||
       !isRecord(solution) || !hasOnlyKeys(solution, ["steps"]) || !Array.isArray(solution.steps) ||

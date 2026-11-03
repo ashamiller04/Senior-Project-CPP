@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { BackendStore, Game, GradingLevel, Progress, RecordAttempt, RecordedAttempt, StoredAttempt, Submission } from "../supabase/functions/_shared/contracts.ts";
+import type { BackendStore, Game, GradingLevel, InstructorLevel, Progress, RecordAttempt, RecordedAttempt, SaveLevelDraft, StoredAttempt, Submission, UserRole } from "../supabase/functions/_shared/contracts.ts";
 
 export const USER_A = "11111111-1111-4111-8111-111111111111";
 export const USER_B = "22222222-2222-4222-8222-222222222222";
@@ -48,6 +48,13 @@ export class FakeStore implements BackendStore {
     return [...this.progress.entries()].filter(([key, row]) => key.startsWith(userId) && (gameId === undefined || row.game_id === gameId)).map(([, row]) => row);
   }
   async getGradingLevel(id: string, version: number) { return this.gradingLevel?.id === id && this.gradingLevel.version === version ? this.gradingLevel : null; }
+  role: UserRole | null = "student";
+  async getRole() { return this.role; }
+  async listInstructorLevels(): Promise<InstructorLevel[]> { return []; }
+  private instructorLevel(id: string): InstructorLevel { return { id, version: 1, status: "draft", title: "t", objective: "", lesson: {}, authoring: {}, publishedVersion: null, updatedAt: "" }; }
+  async saveLevelDraft(input: SaveLevelDraft) { return this.instructorLevel(input.levelId); }
+  async publishLevel(_userId: string, id: string) { return this.instructorLevel(id); }
+  async retireLevel(_userId: string, id: string) { return this.instructorLevel(id); }
   async recordAttempt(input: RecordAttempt): Promise<RecordedAttempt> {
     this.fail(); this.writes++;
     const row: StoredAttempt = {

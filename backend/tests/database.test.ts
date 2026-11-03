@@ -65,8 +65,9 @@ describe("PostgreSQL migrations, real row policies, and atomic submission RPCs",
   test("migration backfills existing users; signup ignores role metadata and supplies a safe default name", async () => {
     const rows = (await db.query<{ id: string; display_name: string }>("select id,display_name from public.profiles order by id")).rows;
     assert.deepEqual(rows.map((row) => row.display_name), ["Student A", "Student", "Existing student"]);
-    const columns = (await db.query<{ column_name: string }>("select column_name from information_schema.columns where table_schema='public' and table_name='profiles'")).rows;
-    assert(!columns.some((column) => column.column_name === "role"));
+    // USER_A signed up with role "admin" in their metadata; only an administrator can change a role.
+    const roles = (await db.query<{ role: string }>("select role from public.profiles")).rows;
+    assert(roles.every((row) => row.role === "student"));
   });
 
   test("anonymous catalog reads include planned games but exclude draft/retired levels", async () => {
@@ -193,6 +194,7 @@ describe("PostgreSQL migrations, real row policies, and atomic submission RPCs",
 
   test("the actual HTTP grader can persist and replay through the real SQL transaction", async () => {
     const fake = new FakeStore();
+    const instructorRoutes = new FakeStore();
     const store = {
       listGames: fake.listGames.bind(fake), getGame: fake.getGame.bind(fake), listLevels: fake.listLevels.bind(fake), getLevel: fake.getLevel.bind(fake), authenticate: fake.authenticate.bind(fake),
       async findAttempt(userId: string, submissionId: string, _token: string) {
@@ -210,6 +212,12 @@ describe("PostgreSQL migrations, real row policies, and atomic submission RPCs",
           ],
         )).rows[0]!.value);
       },
+      // Instructor routes are covered in instructor-levels.test.ts.
+      getRole: instructorRoutes.getRole.bind(instructorRoutes),
+      listInstructorLevels: instructorRoutes.listInstructorLevels.bind(instructorRoutes),
+      saveLevelDraft: instructorRoutes.saveLevelDraft.bind(instructorRoutes),
+      publishLevel: instructorRoutes.publishLevel.bind(instructorRoutes),
+      retireLevel: instructorRoutes.retireLevel.bind(instructorRoutes),
     };
     const handler = createHandler({ store, allowedOrigins: ["http://localhost:5173"] });
     const response = await handler(request("/submissions", submission(), "user-a"));

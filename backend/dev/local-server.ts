@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { createHandler } from "../supabase/functions/game-api/handler.ts";
-import { createPgliteStore, DEMO_TOKEN, openLocalDatabase } from "./local-store.ts";
+import { createPgliteStore, DEMO_INSTRUCTOR_TOKEN, DEMO_TOKEN, openLocalDatabase } from "./local-store.ts";
 
 export const DEFAULT_PORT = 54329;
 export const LOCAL_ORIGINS = ["http://127.0.0.1:4173", "http://localhost:4173"];
@@ -71,7 +71,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   console.log([
     "Memory Mapper local demo API (development only; not Supabase Auth)",
     `  Base URL:  ${server.url}/functions/v1/game-api  (also served at ${server.url}/)`,
-    `  Bearer:    ${DEMO_TOKEN}`,
+    `  Bearer:    ${DEMO_TOKEN} (student), ${DEMO_INSTRUCTOR_TOKEN} (instructor)`,
     `  apikey:    any value, e.g. ${DEMO_ANON_KEY}`,
     `  Origins:   ${LOCAL_ORIGINS.join(", ")}`,
     `  Database:  ${dataDir ?? "in-memory PGlite (reset on restart; LOCAL_API_PERSIST=1 keeps backend/.local/pglite)"}`,

@@ -29,14 +29,13 @@ export function parseSubmission(value: unknown): Submission {
   };
 }
 
-export async function readJson(request: Request): Promise<unknown> {
+export async function readJson(request: Request, maxBytes = MAX_REQUEST_BYTES): Promise<unknown> {
+  const tooLarge = () => new ApiError(413, "REQUEST_TOO_LARGE", `Request exceeds ${Math.round(maxBytes / 1024)} KiB.`);
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
     throw new ApiError(415, "JSON_REQUIRED", "Use Content-Type: application/json.");
   }
   const length = request.headers.get("content-length");
-  if (length !== null && Number(length) > MAX_REQUEST_BYTES) {
-    throw new ApiError(413, "REQUEST_TOO_LARGE", "Submission exceeds 16 KiB.");
-  }
+  if (length !== null && Number(length) > maxBytes) throw tooLarge();
   if (!request.body) throw new ApiError(400, "INVALID_JSON", "A JSON request body is required.");
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -46,9 +45,9 @@ export async function readJson(request: Request): Promise<unknown> {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_REQUEST_BYTES) {
+      if (size > maxBytes) {
         await reader.cancel();
-        throw new ApiError(413, "REQUEST_TOO_LARGE", "Submission exceeds 16 KiB.");
+        throw tooLarge();
       }
       chunks.push(value);
     }
