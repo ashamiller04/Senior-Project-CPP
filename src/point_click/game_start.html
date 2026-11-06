@@ -18,6 +18,28 @@
       cursor: pointer;
     }
 
+    .d1 {
+      color: #b5becd;
+      position: absolute;
+      top: 72px;
+      left: 722px;
+      opacity: 0;
+    }
+    .d2 {
+      color: #b5becd;
+      position: absolute;
+      top: 250px;
+      left: 1052px;
+      opacity: 0;
+    }
+    .d3 {
+      color: #b5becd;
+      position: absolute;
+      top: 480px;
+      left: 785px;
+      opacity: 0;
+    }
+
     .canvas {
       position: relative;
       top: 0;
@@ -35,7 +57,7 @@
     }
     .box1 {
       position: absolute;
-      top: 52px;
+      top: 72px;
       left: 722px;
     }
     .box2 {
@@ -43,9 +65,20 @@
       top: 250px;
       left: 1052px;
     }
+    .box3 {
+      position: absolute;
+      top: 480px;
+      left: 785px;
+      opacity: 0;
+    }
+
+
 
   </style>
+
   <script src="js_files/main.js"></script>
+  <script src="js_files/chest_data.js"></script>
+
 </head>
 
 <body>
@@ -54,40 +87,93 @@
   <h1 id = "score">Score: 0</h1>
 </div>
 
+
 <div class="canvas">
-  <!-- v usemap will be updated by main.js -->
   <!-- background -->
   <img class="background" id="Ex1" src="images/plain-background.png" alt="G1" width="1536" height="731">
 
   <!-- v image will be updated by main.js -->
   <!-- problem map -->
-  <img class="problem" id="P1" src="images/blank_map.png" alt="g1" width="600" height="600">
+  <img class="problem" id="P1" src="images/ex1-p1-map.png" alt="g1" width="600" height="600">
 
   <!-- chests, and where they are drawn -->
   <img class="box1" id="chest1" src="images/chest.png" alt="ch1" usemap="#ex1p1" width="200" height="200">
-  <img class="box2" id="chest2" src="images/chest.png" alt="ch2" usemap="#ex1p1" width="200" height="200">
-
-  <!-- the correct screen -->
+  <img class="box2" id="chest2" src="images/chest.png" alt="ch2" usemap="#ex1p1W" width="200" height="200">
+  <img class="box3" id="chest3" src="images/chest.png" alt="ch3" usemap="" width="200" height="200">
 
 </div>
 <!-- finish tweaking later: make entire thing smaller, add overlay for frame and for the "lobster" -->
 
-<!-- add middleman function showDetails that function as :hover, and if that's clicked then call cC and gNP -->
+<p class="d1" id="deets1"></p> //testing
+<p class="d2" id="deets2"></p>
+<p class="d3" id="deets3"></p>
+
+<!-- declaring all the image maps -->
+
+<!-- Ex1 P1 -->
 <map name="ex1p1">
-  <area shape="rect" coords="0, 0, 200, 200" alt="chest1" onclick="handleClickChest(1, 1, 'chest1');">
-  <area shape="rect" coords="0, 0, 200, 200" alt="chest2" onclick="checkCorrect(1, 1, 'chest2')">
+  <area shape="rect" coords="0, 0, 200, 200" alt="chestR" onclick="handleClickChest(1, 1, 'chest1');">
 </map>
 
+<map name="ex1p1W">
+  <area shape="rect" coords="0, 0, 200, 200" alt="chestW" onclick="handleClickChest(1, 1, 'chest2');">
+</map>
+
+<!-- Ex1 P2 -->
 <map name="ex1p2">
-  <area shape="rect" coords="652, 32, 946, 240" alt="chest1" onclick="checkCorrect(1, 2, 'chest1');goNextProb();">
-  <area shape="rect" coords="1191, 261, 1518, 500" alt="chest2" onclick="checkCorrect(1, 2, 'chest2')">
+  <area shape="rect" coords="0, 0, 200, 200" alt="chestR" onclick="handleClickChest(1, 2, 'chest2');">
 </map>
 
-<map name="ex1p3">
-  <area shape="rect" coords="652, 32, 946, 240" alt="chest1" onclick="checkCorrect(1, 3, 'chest1');goNextEx();">
-  <area shape="rect" coords="1191, 261, 1518, 500" alt="chest2" onclick="checkCorrect(1, 3, 'chest2')">
+<map name="ex1p2W">
+  <area shape="rect" coords="0, 0, 200, 200" alt="chestW" onclick="handleClickChest(1, 2, 'chest1');">
 </map>
-<!-- preemptively declare all the maps here? -->
+
+<!-- Ex1 P3 -->
+<map name="ex1p3">
+  <area shape="rect" coords="0, 0, 200, 200" alt="chestR" onclick="handleClickChest(1, 3, 'chest2');">
+</map>
+
+<map name="ex1p3W">
+  <area shape="rect" coords="0, 0, 200, 200" alt="chestW" onclick="handleClickChest(1, 3, 'chest1');">
+</map>
+
+
+<!-- Ex2 P1 -->
+<map name="ex2p1">
+  <area shape="rect" coords="0, 0, 200, 200" alt="chestR" onclick="handleClickChest(2, 1, 'chest3');">
+</map>
+
+<map name="ex2p1A">
+  <area shape="rect" coords="0, 0, 200, 200" alt="chestW" onclick="handleClickChest(2, 1, 'chest1');">
+</map>
+<map name="ex2p1B">
+  <area shape="rect" coords="0, 0, 200, 200" alt="chestW" onclick="handleClickChest(2, 1, 'chest2');">
+</map>
+
+<!-- Ex2 P2 -->
+<map name="ex2p2">
+  <area shape="rect" coords="0, 0, 200, 200" alt="chestR" onclick="handleClickChest(2, 2, 'chest1');">
+</map>
+
+<map name="ex2p2A">
+  <area shape="rect" coords="0, 0, 200, 200" alt="chestW" onclick="handleClickChest(2, 2, 'chest2');">
+</map>
+<map name="ex2p2B">
+  <area shape="rect" coords="0, 0, 200, 200" alt="chestW" onclick="handleClickChest(2, 2, 'chest3');">
+</map>
+
+<!-- Ex2 P3 -->
+<map name="ex2p3">
+  <area shape="rect" coords="0, 0, 200, 200" alt="chestR" onclick="handleClickChest(2, 3, 'chest3');">
+</map>
+
+<map name="ex2p3A">
+  <area shape="rect" coords="0, 0, 200, 200" alt="chestW" onclick="handleClickChest(2, 3, 'chest1');">
+</map>
+<map name="ex2p3B">
+  <area shape="rect" coords="0, 0, 200, 200" alt="chestW" onclick="handleClickChest(2, 3, 'chest2');">
+</map>
+
 
 <script src="js_files/game_testing.js"></script>
 </body>
