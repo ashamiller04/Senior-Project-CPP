@@ -1,20 +1,32 @@
 import { build } from 'esbuild';
-import { readFile, writeFile, mkdir, cp } from 'node:fs/promises';
+import { readFile, readdir, writeFile, mkdir, cp } from 'node:fs/promises';
+import { authTreeShaking } from './esbuild-auth.mjs';
 
 // Bundle the real compiler into a Blob worker so the demo works from file://.
 const worker = await build({ entryPoints: ['src/worker.js'], bundle: true,
   format: 'iife', target: ['es2022'], minify: true, write: false, legalComments: 'inline' });
 const workerCode = worker.outputFiles[0].text;
 // The portable demo is always offline: backend constants are empty, so no requests are made.
-const offline = { __MEMORY_MAPPER_API__: '""', __MEMORY_MAPPER_ANON_KEY__: '""', __MEMORY_MAPPER_TOKEN__: '""', __MEMORY_MAPPER_INSTRUCTOR_TOKEN__: '""' };
+const offline = { __SUPABASE_URL__: '""', __SUPABASE_ANON_KEY__: '""', __MEMORY_MAPPER_API__: '""', __MEMORY_MAPPER_ANON_KEY__: '""', __MEMORY_MAPPER_TOKEN__: '""', __MEMORY_MAPPER_INSTRUCTOR_TOKEN__: '""' };
 const app = await build({ entryPoints: ['src/app.js'], bundle: true, define: offline,
   format: 'iife', target: ['es2022'], minify: true, write: false, legalComments: 'inline',
-  plugins: [{ name: 'embedded-worker', setup(builder) {
+  plugins: [authTreeShaking, { name: 'embedded-worker', setup(builder) {
     builder.onResolve({ filter: /worker-url\.js$/ }, () => ({ path: 'embedded-worker', namespace: 'portable' }));
     builder.onLoad({ filter: /.*/, namespace: 'portable' }, () => ({
       contents: `export default URL.createObjectURL(new Blob([${JSON.stringify(workerCode)}], {type:'text/javascript'})); export const workerType = 'classic';`,
       loader: 'js'
     }));
+  }}, { name: 'embedded-treasure-art', setup(builder) {
+    // The single file has no assets folder, so artwork is inlined as data URIs.
+    builder.onResolve({ filter: /treasure-assets\.js$/ }, () => ({ path: 'treasure-assets', namespace: 'portable-art' }));
+    builder.onLoad({ filter: /.*/, namespace: 'portable-art' }, async () => {
+      const types = { '.png': 'image/png', '.webp': 'image/webp' }, urls = {};
+      for (const name of await readdir('assets/treasure')) {
+        const type = types[name.slice(name.lastIndexOf('.'))];
+        if (type) urls[name] = `data:${type};base64,${(await readFile(`assets/treasure/${name}`)).toString('base64')}`;
+      }
+      return { contents: `const urls = ${JSON.stringify(urls)}; export const treasureAsset = name => urls[name];`, loader: 'js' };
+    });
   }}] });
 const escapeScript = text => text.replace(/<\/script/gi, '<\\/script');
 const template = await readFile('index.html', 'utf8');

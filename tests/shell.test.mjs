@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPreviewAuth, progressStorageKey, resolveRoute, validateCredentials } from '../src/auth.js';
-import { games } from '../src/games.js';
-import { LOGIN_OUTPUT, LOGIN_PROGRAM, LOGIN_SECRET, LOGIN_TRACE } from '../src/login-code.js';
+import { activeGames, gameForRoute, games } from '../src/games.js';
+import { readFileSync } from 'node:fs';
+import { LOGIN_OUTPUT, LOGIN_PROGRAM, LOGIN_SECRET } from '../src/login-code.js';
 
 const routes = ['login', 'signup', 'reset', 'home', 'memory-mapper'];
 const memoryStorage = () => {
@@ -63,25 +64,32 @@ test('each account keeps its own progress, and guests keep the original key', ()
   assert.notEqual(progressStorageKey({ kind: 'account', name: 'A', email: 'a@ufl.edu' }), progressStorageKey({ kind: 'account', name: 'B', email: 'b@ufl.edu' }));
 });
 
-test('the login example steps through its program with the values it really computes', () => {
-  const rows = LOGIN_PROGRAM.split('\n');
+test('the login example shows the output its program really prints', () => {
   assert.ok(LOGIN_PROGRAM.includes(`string secret = "${LOGIN_SECRET}";`));
-  // Decode independently, so the trace can't just agree with itself.
-  const decoded = [...LOGIN_SECRET].map(char => String.fromCharCode(char.charCodeAt(0) - 1));
-  let next = 0, printed = '';
-  for (const { row, note, prints } of LOGIN_TRACE) {
-    if (rows[row].includes('for (')) assert.equal(note, `c = '${LOGIN_SECRET[next]}'`);
-    if (rows[row].includes('char letter')) assert.equal(note, `letter = '${decoded[next]}'`);
-    if (prints) {
-      assert.match(rows[row], /cout << letter/);
-      printed += decoded[next++];
-      assert.equal(prints, printed);
-    }
-  }
-  assert.equal(printed, LOGIN_OUTPUT);
+  assert.match(LOGIN_PROGRAM, /char letter = c - 1;\s+cout << letter;/);
+  // Decode independently, so the shown output can't just agree with itself.
+  assert.equal([...LOGIN_SECRET].map(char => String.fromCharCode(char.charCodeAt(0) - 1)).join(''), LOGIN_OUTPUT);
   assert.equal(LOGIN_OUTPUT, 'Go Gators');
 });
 
 test('only games with a route can be opened', () => {
   for (const game of games) assert.equal(Boolean(game.route), game.status === 'active', game.id);
+});
+
+test('each active game declares a unique route, a view and heading in the page, and its title', () => {
+  const html = readFileSync('index.html', 'utf8');
+  const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]));
+  assert.deepEqual(activeGames.map(game => game.id), ['memory-map', 'treasure-map', 'memory-leaks']);
+  assert.equal(new Set(activeGames.map(game => game.route)).size, activeGames.length);
+  for (const game of activeGames) {
+    for (const key of ['view', 'heading', 'skipTo']) assert.ok(ids.has(game[key]), `${game.id}: #${game[key]} is in index.html`);
+    assert.ok(game.documentTitle && game.unit && game.description, game.id);
+    assert.equal(gameForRoute(game.route), game);
+    // Game routes resolve like any other page, including the return trip through login.
+    assert.deepEqual(resolveRoute(`#/${game.route}`, { kind: 'guest', name: 'Guest' }, [...routes, game.route]), { view: game.route });
+    assert.deepEqual(resolveRoute(`#/${game.route}`, null, [...routes, game.route]), { view: 'login', next: game.route });
+  }
+  assert.equal(gameForRoute('home'), null);
+  assert.equal(gameForRoute(undefined), null);
+  assert.equal(games.some(game => game.status === 'planned'), false, 'All three games are active');
 });

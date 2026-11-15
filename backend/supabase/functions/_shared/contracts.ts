@@ -53,6 +53,20 @@ export interface GuidedStepFeedback extends Record<string, unknown> {
   message: string;
 }
 
+export interface PickTargetFeedback extends Record<string, unknown> {
+  kind: "pick-target";
+  choice: string;
+  status: "correct" | "wrong_target";
+  message: string;
+}
+
+export interface LeakFixFeedback extends Record<string, unknown> {
+  kind: "leak-fix";
+  status: "compile_error" | "runtime_error" | "leaked" | "wrong_result" | "correct";
+  message: string;
+  leaks: { type: string; size: number; line: number | null }[];
+}
+
 export interface Grade<TFeedback extends Record<string, unknown> = Record<string, unknown>> {
   correct: boolean;
   score: number;
@@ -106,6 +120,7 @@ export type UserRole = "student" | "instructor" | "admin";
 
 export interface InstructorLevel {
   id: string;
+  gameId?: string;
   version: number;
   status: "draft" | "published" | "retired";
   title: string;

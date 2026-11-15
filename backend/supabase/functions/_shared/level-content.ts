@@ -1,21 +1,35 @@
 import { ApiError } from "./errors.ts";
 import { gradeGuidedStep, MAX_GUIDED_STEPS, TARGET_PATTERN } from "./graders/guided-step.ts";
+import { isProgram, leakLevelProblems, MAX_PROGRAM } from "./graders/leak-fix.ts";
 import { hasOnlyKeys, ID_PATTERN, isRecord } from "./validation.ts";
 
-// Instructor levels are generated in the browser, where the C++ engine runs. The server
-// cannot re-run a program, so it checks structure and limits, and proves the grader accepts the result.
+// Memory Mapper levels are generated in the browser from the engine's steps. The server checks
+// their structure and limits, and proves the grader accepts the result. Memory Leak Fix-It levels
+// are run here in the same engine: the starter must leak and the solution must pass.
 export const MAX_LEVEL_REQUEST_BYTES = 262_144;
 const MAX_SOURCE = 12_000; // Matches the frontend engine's source limit.
 const MAX_AUTHORING = 65_536;
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const SOURCE_CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f]/;
 
-export interface LevelDefinition {
+/** Games that accept instructor levels, and the grader each one's levels need. */
+export const AUTHORED_GAMES: ReadonlyMap<string, string> = new Map([["memory-map", "guided-step"], ["memory-leaks", "leak-fix"]]);
+
+export interface GuidedLevelDefinition {
   gameId: string;
   title: string;
   lesson: Record<string, unknown>;
   authoring: Record<string, unknown>;
 }
+export interface LeakLevelDefinition {
+  gameId: "memory-leaks";
+  title: string;
+  prompt: string;
+  code: string;
+  solution: string;
+}
+export type LevelDefinition = GuidedLevelDefinition | LeakLevelDefinition;
+const isLeakLevel = (definition: LevelDefinition): definition is LeakLevelDefinition => definition.gameId === "memory-leaks";
 
 function invalid(message: string): never {
   throw new ApiError(422, "INVALID_LEVEL", message);
@@ -53,7 +67,17 @@ function parseStep(value: unknown, index: number, lineCount: number): Record<str
   };
 }
 
+function parseLeakLevel(body: Record<string, unknown>): LeakLevelDefinition {
+  if (!hasOnlyKeys(body, ["gameId", "title", "prompt", "code", "solution"])) invalid("Provide gameId, title, prompt, code, and solution.");
+  const title = text(body.title, 120, "The title").trim();
+  const prompt = text(body.prompt, 300, "The prompt").trim();
+  if (!isProgram(body.code)) invalid(`The starter program must be 1 to ${MAX_PROGRAM} characters.`);
+  if (!isProgram(body.solution)) invalid(`The solution must be 1 to ${MAX_PROGRAM} characters.`);
+  return { gameId: "memory-leaks", title, prompt, code: body.code, solution: body.solution };
+}
+
 export function parseLevelDefinition(body: unknown): LevelDefinition {
+  if (isRecord(body) && body.gameId === "memory-leaks") return parseLeakLevel(body);
   if (!isRecord(body) || !hasOnlyKeys(body, ["gameId", "title", "objective", "lesson", "authoring"])) invalid("Provide gameId, title, objective, lesson, and authoring.");
   if (typeof body.gameId !== "string" || !ID_PATTERN.test(body.gameId)) invalid("gameId is invalid.");
   const title = text(body.title, 120, "The title").trim();
@@ -75,13 +99,30 @@ export function parseLevelDefinition(body: unknown): LevelDefinition {
   return { gameId: body.gameId, title, lesson, authoring };
 }
 
-export function newLevelId(title: string, random: string): string {
+export function newLevelId(title: string, random: string, gameId = "memory-map"): string {
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
-  return `guided-${/^[a-z]/.test(slug) ? slug : `level${slug ? `-${slug}` : ""}`}-${random}`;
+  const prefix = gameId === "memory-leaks" ? "memory-leaks" : "guided";
+  return `${prefix}-${/^[a-z]/.test(slug) ? slug : `level${slug ? `-${slug}` : ""}`}-${random}`;
 }
 
-/** What the database stores: the public lesson, and the grader's private copy of its steps. */
-export function buildStoredLevel(levelId: string, definition: LevelDefinition) {
+/**
+ * What the database stores. Memory Mapper: the public lesson and the grader's private copy of its steps.
+ * Memory Leak Fix-It: the starter in public, the reference fix private (and in authoring, so its author can reopen it).
+ */
+export function buildStoredLevel(levelId: string, definition: LevelDefinition): { publicConfig: Record<string, unknown>; solution: Record<string, unknown>; authoring: Record<string, unknown> } {
+  if (isLeakLevel(definition)) {
+    const problems = leakLevelProblems(definition.code, definition.solution);
+    if (problems.length) invalid(problems.join(" "));
+    return {
+      publicConfig: { kind: "leak-fix", title: definition.title, prompt: definition.prompt, code: definition.code },
+      solution: { code: definition.solution },
+      authoring: { solution: definition.solution },
+    };
+  }
+  return { ...buildGuidedLevel(levelId, definition), authoring: definition.authoring };
+}
+
+function buildGuidedLevel(levelId: string, definition: GuidedLevelDefinition) {
   const lessonId = levelId.replace(/^guided-/, "");
   const steps = definition.lesson.steps as { line: number; choices: string[]; target: string; errors: Record<string, string>; hint: string; targetError: string }[];
   const publicConfig = {

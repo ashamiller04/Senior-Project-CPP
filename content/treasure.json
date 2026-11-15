@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "gameId": "treasure-map",
+  "scene": {
+    "image": "islands.webp",
+    "width": 1536,
+    "height": 731,
+    "map": { "x": 2, "y": 13, "width": 38 },
+    "chestWidth": 13,
+    "spots": {
+      "chest1": { "x": 47, "y": 15.6 },
+      "chest2": { "x": 68.5, "y": 40 }
+    }
+  },
+  "problems": [
+    {
+      "id": "ex1-p1",
+      "levelId": "treasure-ex1-p1",
+      "title": "Exercise 1, problem 1",
+      "map": { "image": "map-ex1-p1.webp", "name": "map", "address": "0x00500BA1" },
+      "chests": [
+        { "id": "chest1", "name": "chest_1", "address": "0x00500BA1" },
+        { "id": "chest2", "name": "chest_2", "address": "0x001200FF" }
+      ],
+      "answer": "chest1"
+    },
+    {
+      "id": "ex1-p2",
+      "levelId": "treasure-ex1-p2",
+      "title": "Exercise 1, problem 2",
+      "map": { "image": "map-ex1-p2.webp", "name": "map", "address": "0x00005601" },
+      "chests": [
+        { "id": "chest1", "name": "chest_1", "address": "0x00770B00" },
+        { "id": "chest2", "name": "chest_2", "address": "0x00005601" }
+      ],
+      "answer": "chest2"
+    },
+    {
+      "id": "ex1-p3",
+      "levelId": "treasure-ex1-p3",
+      "title": "Exercise 1, problem 3",
+      "map": { "image": "map-ex1-p3.webp", "name": "map", "address": "0x0F077BB4" },
+      "chests": [
+        { "id": "chest1", "name": "chest_1", "address": "0x000155D6" },
+        { "id": "chest2", "name": "chest_2", "address": "0x0F077BB4" }
+      ],
+      "answer": "chest2"
+    }
+  ]
+}

@@ -28,7 +28,7 @@ Both Exercises and Sandbox use the same renderer and snapshot format. UI code mu
 
 Piece-first placement resolves the clicked destination through `placementTarget()`. Destination-first placement resolves the saved destination through that same function after the piece is known. This matters when a deletion is selected after an array member: its destination is the owning allocation. Do not cache the final routed target before the operation is known.
 
-All input paths call `place()`, which delegates to `validateMove()` before revealing a checkpoint. Failure uses `resetSelection()` to clear both selections, inspection, and drag hover while preserving error feedback. Success advances only the displayed snapshot; Continue moves to the next teaching step. Starting a native drag clears a prior destination selection. Lesson/step/mode changes clear pending selection; address-visibility changes preserve it.
+All input paths call `place()`, which delegates to `validateMove()` before revealing a checkpoint. Failure uses `resetSelection()` to clear both selections, inspection, and drag hover while preserving error feedback. Success advances only the displayed snapshot; Step forward moves to the next teaching step. The memory key under the diagram appears only when at least two object kinds are visible (the last-move outline does not count as a kind). Starting a native drag clears a prior destination selection. Lesson/step/mode changes clear pending selection; address-visibility changes preserve it.
 
 The correct authored action is `choices[0]`. Presentation shuffles the tray while retaining those indices. Neither destination presence, proximity styling, nor routing should inspect `step.target` or the correct action; only validation may use the answer.
 

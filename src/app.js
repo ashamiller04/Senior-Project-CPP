@@ -7,6 +7,12 @@ import { routeConnection, connectionPath } from './connection-layout.js';
 import { highlightLines } from './cpp-highlight.js';
 import { createApiClient, levelIdFor } from './api.js';
 import { startShell } from './shell.js';
+import { createTreasureGame } from './treasure.js';
+import { createLeakGame, showLeakSync } from './memory-leaks.js';
+import { startLeakAuthor } from './leak-author.js';
+import { createLeakLevelStore } from './leak-logic.js';
+import { createGameClient } from './game-api.js';
+import leakContent from '../content/memory-leaks.json';
 import { startAuthor } from './author.js';
 import { createLocalLevelStore, createRemoteLevelStore } from './level-store.js';
 import { PROGRESS_KEY } from './auth.js';
@@ -72,7 +78,15 @@ const api = createApiClient({
     element.textContent = syncLabels[status]; element.dataset.state = status; element.title = syncTitles[status];
   },
   onProgress: items => {
-    for (const item of items) if (item?.levelId) remoteProgress.set(item.levelId, item);
+    let added = false;
+    for (const item of items) {
+      if (!item?.levelId) continue;
+      remoteProgress.set(item.levelId, item);
+      // A lesson finished on another device counts here too, for the same content version.
+      const finished = item.completed && lessons.find(entry => !entry.preview && levelIdFor(entry.id) === item.levelId && (entry.version ?? catalog.version) === item.levelVersion);
+      if (finished && !completed.has(finished.id)) { completed.add(finished.id); added = true; }
+    }
+    if (added) { saveStorage(completedKey, [...completed]); shell?.refreshHome(); }
     if (items.length) renderSelect();
   }
 });
@@ -301,7 +315,8 @@ function renderMemory() {
   updateSelection();
   refreshProximity();
 }
-// A key for the object kinds currently on screen; it lists only what is visible.
+// A key for the object kinds currently on screen. With fewer than two kinds there is nothing
+// to tell apart, so it stays hidden; the last-move outline is a highlight, not a kind.
 function renderKey() {
   const cells = $('memory').querySelectorAll('.value-cell');
   const has = selector => [...cells].some(cell => cell.matches(selector));
@@ -310,7 +325,7 @@ function renderKey() {
     ['.kind-pointer:not(.invalid)', 'pointer', 'Pointer'], ['.has-alias', 'alias', 'Reference (alias)'], ['.invalid', 'dangling', 'Dangling pointer'],
     ['.unknown', 'unknown', '? Uninitialized'], ['.changed', 'changed', 'Changed by last move']
   ].filter(([selector]) => has(selector));
-  $('memory-key').hidden = !entries.length;
+  $('memory-key').hidden = entries.filter(([, kind]) => kind !== 'changed').length < 2;
   $('memory-key').innerHTML = entries.map(([, kind, text]) => `<span><i class="key-${kind}" aria-hidden="true"></i>${text}</span>`).join('');
 }
 let connectionFrame = null;
@@ -426,7 +441,7 @@ function render() {
     }
     document.querySelector('.tray-header').hidden = lessonComplete;
     $('next').disabled = !ready || !solved;
-    $('next').textContent = cursor === lesson().steps.length - 1 ? 'Finish exercise' : 'Continue';
+    $('next-label').textContent = cursor === lesson().steps.length - 1 ? 'Finish exercise' : 'Step forward';
     $('step-back').disabled = !canStepBack();
     $('hint-text').textContent = currentStep()?.hint || '';
     $('interaction-help').textContent = trayHelp();
@@ -929,11 +944,29 @@ $('exit-preview').addEventListener('click', () => {
   loadLesson(0);
   shell.go('author');
 });
+const treasure = createTreasureGame({ memoryPrefix: PROGRESS_KEY });
+// Memory Leak Fix-It: one client records checks and reaches the instructor routes for its levels.
+const leakClient = createGameClient({ gameId: 'memory-leaks', onStatus: showLeakSync });
+const leakStore = createLeakLevelStore(leakClient, globalThis.localStorage, new Set(leakContent.exercises.map(exercise => exercise.levelId)));
+const leaks = createLeakGame({ memoryPrefix: PROGRESS_KEY, client: leakClient, store: leakStore, onExitPreview: () => { leaks.clearPreview(); shell.go('author'); } });
+const leakAuthor = startLeakAuthor({
+  store: leakStore,
+  onPublished: () => leaks.refreshLevels(),
+  onPlay: level => { leaks.preview(level); shell.go('memory-leaks'); }
+});
 shell = startShell({
-  onEnterGame: () => { gameEntered = true; loadLesson(lessonIndex); api.loadProgress(); },
-  onEnterAuthor: () => author.enter(),
-  onSession: session => api.setToken(session?.token),
-  onSessionChange: loadCompleted,
-  getProgress: () => ({ 'memory-map': { done: doneCount(), total: counted().length } })
+  // One entry per active game in games.js.
+  gameHandlers: {
+    'memory-map': {
+      enter: () => { gameEntered = true; loadLesson(lessonIndex); api.loadProgress(); },
+      // Signed-in accounts also load their saved server progress; guests have no token and stay local.
+      sessionChanged: key => { loadCompleted(key); remoteProgress.clear(); api.loadProgress(); },
+      progress: () => ({ done: doneCount(), total: counted().length })
+    },
+    'treasure-map': treasure,
+    'memory-leaks': leaks
+  },
+  onEnterAuthor: () => { author.enter(); leakAuthor.enter(); },
+  onSession: session => { api.setToken(session?.token); treasure.setToken(session?.token); leaks.setToken(session?.token); }
 });
 refreshPublishedLevels();

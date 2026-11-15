@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "gameId": "memory-leaks",
+  "exercises": [
+    {
+      "id": "array",
+      "levelId": "memory-leaks-array",
+      "title": "An array left on the heap",
+      "prompt": "This program allocates an array. Add the matching array deallocation after its values are used.",
+      "code": "int main() {\n  int* values = new int[3];\n  values[0] = 4;\n  values[1] = 5;\n  values[2] = 6;\n  int total = values[0] + values[1] + values[2];\n  return total;\n}",
+      "solution": "int main() {\n  int* values = new int[3];\n  values[0] = 4;\n  values[1] = 5;\n  values[2] = 6;\n  int total = values[0] + values[1] + values[2];\n  delete[] values;\n  return total;\n}",
+      "addedLines": [
+        "  delete[] values;"
+      ]
+    },
+    {
+      "id": "function-pointer",
+      "levelId": "memory-leaks-function-pointer",
+      "title": "A pointer passed to a function",
+      "prompt": "The helper updates the heap value, but main still owns the allocation. Release it after saving the result.",
+      "code": "void addOne(int* value) {\n  *value = *value + 1;\n}\n\nint main() {\n  int* count = new int(4);\n  addOne(count);\n  int result = *count;\n  return result;\n}",
+      "solution": "void addOne(int* value) {\n  *value = *value + 1;\n}\n\nint main() {\n  int* count = new int(4);\n  addOne(count);\n  int result = *count;\n  delete count;\n  return result;\n}",
+      "addedLines": [
+        "  delete count;"
+      ]
+    },
+    {
+      "id": "record",
+      "levelId": "memory-leaks-record",
+      "title": "A dynamically allocated record",
+      "prompt": "This record is created with new. Release it after copying its value out of the object.",
+      "code": "class Record {\npublic:\n  int value;\n};\n\nint main() {\n  Record* record = new Record;\n  record->value = 9;\n  int result = record->value;\n  return result;\n}",
+      "solution": "class Record {\npublic:\n  int value;\n};\n\nint main() {\n  Record* record = new Record;\n  record->value = 9;\n  int result = record->value;\n  delete record;\n  return result;\n}",
+      "addedLines": [
+        "  delete record;"
+      ]
+    },
+    {
+      "id": "score",
+      "levelId": "memory-leaks-score",
+      "title": "A score that never gets released",
+      "prompt": "The result is saved before the heap value is needed no more. Release the allocation before returning.",
+      "code": "int main() {\n  int* score = new int(42);\n  int result = *score;\n  return result;\n}",
+      "solution": "int main() {\n  int* score = new int(42);\n  int result = *score;\n  delete score;\n  return result;\n}",
+      "addedLines": [
+        "  delete score;"
+      ]
+    },
+    {
+      "id": "two-allocations",
+      "levelId": "memory-leaks-two-allocations",
+      "title": "Two allocations, two cleanups",
+      "prompt": "Both heap values need to be released. Save the result first, then clean up both pointers.",
+      "code": "int main() {\n  int* first = new int(8);\n  int* second = new int(13);\n  int sum = *first + *second;\n  return sum;\n}",
+      "solution": "int main() {\n  int* first = new int(8);\n  int* second = new int(13);\n  int sum = *first + *second;\n  delete first;\n  delete second;\n  return sum;\n}",
+      "addedLines": [
+        "  delete first;",
+        "  delete second;"
+      ]
+    }
+  ]
+}

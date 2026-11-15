@@ -99,6 +99,22 @@
             <a href="#/login">Back to sign in</a>
           </div>
         </section>
+        <section class="auth-panel" id="auth-password" aria-labelledby="auth-password-heading" hidden>
+          <h1 id="auth-password-heading">Set a new password</h1>
+          <form id="update-form" data-mode="update" novalidate>
+            <div class="field">
+              <label for="update-password">New password</label>
+              <div class="password-wrap">
+                <input id="update-password" name="password" type="password" autocomplete="new-password" aria-describedby="update-password-hint update-password-error">
+                <button type="button" class="text-button password-toggle" aria-label="Show password">Show</button>
+              </div>
+              <p class="field-hint" id="update-password-hint">At least 8 characters.</p>
+              <p class="field-error" id="update-password-error" hidden></p>
+            </div>
+            <p class="auth-status error" id="update-status" role="alert" hidden></p>
+            <button class="auth-submit" type="submit">Save password</button>
+          </form>
+        </section>
         <div class="auth-guest" id="auth-guest-group">
           <span class="auth-divider">or</span>
           <button type="button" class="auth-secondary" id="auth-guest">Continue as guest</button>
@@ -137,17 +153,26 @@
     <aside class="author-rail" aria-label="Your levels">
       <div class="brand">
         <span class="uf-badge" aria-label="University of Florida">UF</span>
-        <span>Memory Mapper</span>
+        <span>C++ Puzzles</span>
       </div>
       <button class="author-exit" id="author-exit">← Exit editor</button>
+      <div class="author-games" id="author-games" role="group" aria-label="Game">
+        <button type="button" class="layout-option active" data-author-game="memory-map" aria-pressed="true">Memory Mapper</button>
+        <button type="button" class="layout-option" data-author-game="memory-leaks" aria-pressed="false">Memory Leak Fix-It</button>
+      </div>
       <button class="secondary author-new" id="author-new">+ New level</button>
-      <div class="author-levels-group">
+      <div class="author-levels-group" id="author-levels-group">
         <h2>Your levels</h2>
         <ul id="author-levels"></ul>
       </div>
+      <button class="secondary author-new" id="leak-new" hidden>+ New level</button>
+      <div class="author-levels-group" id="leak-levels-group" hidden>
+        <h2>Your levels</h2>
+        <ul id="leak-levels"></ul>
+      </div>
       <p class="author-storage" id="author-storage" hidden></p>
     </aside>
-    <main class="author-main">
+    <main class="author-main" id="author-main">
       <h1 class="sr-only" id="author-heading">Level editor</h1>
       <header class="author-head">
         <input class="author-title" id="author-title" aria-label="Level title" maxlength="120" placeholder="Untitled level" autocomplete="off">
@@ -181,6 +206,52 @@
         </section>
       </div>
       <p class="author-notice" id="author-notice" role="status" hidden></p>
+    </main>
+    <main class="author-main" id="leak-author-main" hidden>
+      <h1 class="sr-only" id="leak-author-heading">Memory Leak Fix-It level editor</h1>
+      <header class="author-head">
+        <input class="author-title" id="leak-title" aria-label="Level title" maxlength="120" placeholder="Untitled level" autocomplete="off">
+        <span id="leak-status" hidden></span>
+        <div class="author-actions">
+          <button class="quiet" id="leak-retire" hidden>Unpublish</button>
+          <button class="secondary" id="leak-play" disabled>Try as a student</button>
+          <button class="secondary" id="leak-save" disabled>Save draft</button>
+          <button class="primary" id="leak-publish" disabled>Publish</button>
+        </div>
+      </header>
+      <div class="author-workspace leak-workspace">
+        <div class="leak-programs">
+        <section class="code-panel author-code" aria-labelledby="leak-starter-title">
+          <div class="panel-header"><h2 id="leak-starter-title">Starter program</h2></div>
+          <div class="editor-wrap author-editor leak-editor">
+            <div class="author-mark" id="leak-starter-mark" hidden></div>
+            <div class="author-gutter" id="leak-starter-gutter" aria-hidden="true"></div>
+            <pre class="editor-highlight" id="leak-starter-highlight" aria-hidden="true"></pre>
+            <textarea id="leak-starter" aria-label="Starter program" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" maxlength="12000"></textarea>
+          </div>
+        </section>
+        <section class="code-panel author-code" aria-labelledby="leak-solution-title">
+          <div class="panel-header"><h2 id="leak-solution-title">Solution</h2></div>
+          <div class="editor-wrap author-editor leak-editor">
+            <div class="author-mark" id="leak-solution-mark" hidden></div>
+            <div class="author-gutter" id="leak-solution-gutter" aria-hidden="true"></div>
+            <pre class="editor-highlight" id="leak-solution-highlight" aria-hidden="true"></pre>
+            <textarea id="leak-solution" aria-label="Solution" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" maxlength="12000"></textarea>
+          </div>
+        </section>
+        </div>
+        <section class="author-output" aria-label="Level check">
+          <div class="author-panel author-goal">
+            <label for="leak-prompt">Prompt</label>
+            <input id="leak-prompt" maxlength="300" autocomplete="off" placeholder="What students should fix">
+          </div>
+          <div class="author-panel" id="leak-result" tabindex="-1">
+            <div class="panel-header leak-check-heading"><h2>Level check</h2><button class="primary" id="leak-check" title="Ctrl+Enter">Check level</button></div>
+            <div id="leak-result-body"></div>
+          </div>
+        </section>
+      </div>
+      <p class="author-notice" id="leak-notice" role="status" hidden></p>
     </main>
   </div>
   <div class="app-shell" id="game-view" hidden>
@@ -228,7 +299,7 @@
             <div class="choices" id="choices" role="group" aria-label="Memory pieces to drag"></div>
             <div class="solved-note" id="solved-note" role="status" aria-live="polite" hidden></div>
             <div class="messages"><p class="hint-text" id="hint-text" hidden></p><div class="feedback" id="feedback" role="status" aria-live="polite"></div></div>
-            <div class="move-footer"><button class="quiet" id="restart">Restart</button><button class="quiet" id="step-back" disabled aria-keyshortcuts="Control+Z" title="Undo the last move (Ctrl+Z)">Step back</button><button class="quiet" id="cancel-choice" hidden>Cancel selection</button><button class="primary" id="next" disabled>Continue</button></div>
+            <div class="move-footer"><button class="quiet" id="restart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg><span>Restart</span></button><button class="quiet" id="step-back" disabled aria-keyshortcuts="Control+Z" title="Undo the last move (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Step back</span></button><button class="quiet" id="cancel-choice" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span>Cancel selection</span></button><button class="primary" id="next" disabled><span id="next-label">Step forward</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
           </section>
         </div>
         <div class="workbench">
@@ -253,17 +324,104 @@
       <footer>C++ memory simulator</footer>
     </main>
   </div>
+  <div class="app-shell treasure-shell" id="treasure-view" hidden>
+    <aside class="lesson-rail" aria-label="Problems">
+      <div class="brand">
+        <span class="uf-badge" aria-label="University of Florida">UF</span>
+        <span>Point the Way to Treasure</span>
+      </div>
+      <a class="all-games" href="#/home">← All puzzles</a>
+      <nav id="treasure-path" class="treasure-path" aria-label="Choose a problem"></nav>
+    </aside>
+    <main class="lab">
+      <header class="lab-top treasure-top">
+        <button class="help-button" id="treasure-help"><span aria-hidden="true">?</span>How to play</button>
+      </header>
+      <div class="page-heading">
+        <h1 id="treasure-title">Problem 1</h1>
+        <div class="progress"><span class="progress-row"><span id="treasure-progress-label"></span><span id="treasure-sync" class="sync-status" role="status" data-state="offline">Offline</span></span><progress id="treasure-progress-bar" value="0" max="3"></progress></div>
+      </div>
+      <section class="treasure-workspace" id="treasure-workspace" aria-label="Treasure map and chests" tabindex="-1">
+        <section class="move treasure-task" aria-labelledby="treasure-question">
+          <div class="move-heading"><h2 id="treasure-question">Which chest does the map lead to?</h2></div>
+          <div class="treasure-body">
+            <p id="treasure-prompt"></p>
+            <p class="treasure-selection" id="treasure-selection" aria-live="polite"></p>
+            <div class="solved-note" id="treasure-solved" role="status" aria-live="polite" hidden></div>
+            <div class="feedback" id="treasure-feedback" role="status" aria-live="polite"></div>
+          </div>
+          <div class="move-footer"><button class="primary" id="treasure-open" disabled>Open chest</button></div>
+        </section>
+        <section class="treasure-scene-panel" aria-label="Islands">
+          <div class="treasure-scene">
+            <img class="treasure-islands" id="treasure-islands" alt="" width="1536" height="731">
+            <img class="treasure-map" id="treasure-map-image" alt="" width="900" height="802">
+            <div id="treasure-chests"></div>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+  <div class="app-shell leaks-shell" id="leaks-view" hidden>
+    <aside class="lesson-rail" aria-label="Exercises">
+      <div class="brand">
+        <span class="uf-badge" aria-label="University of Florida">UF</span>
+        <span>Memory Leak Fix-It</span>
+      </div>
+      <a class="all-games" href="#/home">← All puzzles</a>
+      <nav id="leaks-path" class="leaks-path" aria-label="Choose an exercise"></nav>
+      <div class="rail-bottom"><span id="leaks-saved-progress"></span></div>
+    </aside>
+    <main class="lab">
+      <header class="lab-top leaks-top">
+        <button class="secondary" id="leaks-exit-preview" hidden>Back to level editor</button>
+        <button class="help-button" id="leaks-help"><span aria-hidden="true">?</span>How to play</button>
+      </header>
+      <div class="page-heading">
+        <h1 id="leaks-title">Loading exercise…</h1>
+        <div class="progress"><span class="progress-row"><span id="leaks-progress-label"></span><span id="leaks-sync" class="sync-status" role="status" data-state="offline">Offline</span></span><progress id="leaks-progress-bar" value="0" max="1"></progress></div>
+      </div>
+      <section class="workspace leaks-workspace" id="leaks-workspace" aria-label="C++ program and memory" tabindex="-1">
+        <div class="left-column">
+          <section class="code-panel" aria-labelledby="leaks-code-title">
+            <div class="panel-header"><h2 id="leaks-code-title">main.cpp</h2></div>
+            <div class="editor-wrap author-editor leaks-editor">
+              <div class="author-mark" id="leaks-mark" hidden></div>
+              <div class="author-gutter" id="leaks-gutter" aria-hidden="true"></div>
+              <pre class="editor-highlight" id="leaks-highlight" aria-hidden="true"></pre>
+              <textarea id="leaks-source" aria-label="C++ program to fix" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" maxlength="12000"></textarea>
+            </div>
+          </section>
+          <section class="move leaks-task" aria-labelledby="leaks-prompt">
+            <div class="move-heading"><h2 id="leaks-prompt"></h2></div>
+            <div class="leaks-body">
+              <div class="solved-note" id="leaks-solved" role="status" aria-live="polite" hidden></div>
+              <div class="feedback" id="leaks-feedback" role="status" aria-live="polite" tabindex="-1"></div>
+              <section class="leaks-fix" id="leaks-fix" tabindex="-1" aria-labelledby="leaks-fix-title" hidden><h3 id="leaks-fix-title">A possible fix</h3><div class="code-lines" id="leaks-fix-lines"></div></section>
+            </div>
+            <div class="move-footer"><button class="quiet" id="leaks-reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg><span>Reset code</span></button><button class="quiet" id="leaks-show-fix" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Show a possible fix</span></button><button class="primary" id="leaks-check" data-action="check" aria-keyshortcuts="Control+Enter" title="Ctrl+Enter"><span id="leaks-check-label">Check fix</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+          </section>
+        </div>
+        <div class="workbench">
+          <section class="memory-panel" aria-labelledby="leaks-memory-title">
+            <div class="stage-header"><h2 id="leaks-memory-title">Memory</h2><span class="state-tag" id="leaks-memory-status"></span></div>
+            <div class="memory-canvas" id="leaks-canvas"><div class="memory-regions leaks-memory" id="leaks-memory"></div><svg class="leaks-connections" id="leaks-connections" aria-hidden="true"></svg></div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
   <dialog id="help-dialog" aria-labelledby="help-title">
     <div class="dialog-header"><h2 id="help-title">How to use</h2><button class="quiet close" data-close aria-label="Close instructions">×</button></div>
     <ol class="help-steps">
       <li><strong>Read the highlighted line.</strong><p>The full program stays visible. Only the highlighted step can be completed.</p></li>
       <li><strong>Match a piece with a destination.</strong><p>Drag a piece onto the box or value it changes, or select them in either order: piece then destination, or destination then piece. A solid outline marks your selection. Click it again, press Escape, or use Cancel selection to clear it. Other pieces contain common mistakes for this step.</p></li>
-      <li><strong>Check the result and continue.</strong><p>Correct placement updates memory. Incorrect placement leaves it unchanged. Use Hint if needed. Step back (Ctrl+Z) undoes your last move so you can see memory before it and make it again.</p></li>
+      <li><strong>Check the result, then step forward.</strong><p>Correct placement updates memory and unlocks Step forward. Incorrect placement leaves it unchanged. Use Hint if needed. Step back (Ctrl+Z) undoes your last move so you can see memory before it and make it again.</p></li>
     </ol>
     <p>A function’s box on the stack is called a <strong>stack frame</strong>. It holds that function’s local variables and is removed when the function returns.</p>
     <p>In Exercises, selecting a value also shows its location, stored value, and pointer connections. Choosing a piece then places it at that destination. In Sandbox, clicking a value only inspects it.</p>
     <p>After finishing an exercise, select a step number to review memory after that step.</p>
-    <p>Colors mark object kinds: blue stack values, orange heap values, gold array elements, navy pointers, green reference names, and red dangling pointers. The key under the diagram lists what is on screen. The object changed by your last move has an orange outline.</p>
+    <p>Colors mark object kinds: blue stack values, orange heap values, gold array elements, navy pointers, green reference names, and red dangling pointers. When two or more kinds are on screen, a key under the diagram lists them. The object changed by your last move has an orange outline.</p>
     <p>Locations are shown by default. A pointer's stored address remains visible even if you hide object locations. Joined array cells occupy consecutive addresses. Click an element for its byte range.</p>
     <p>In Sandbox, edit the code and compile it. Try the Pointer copy example to inspect two pointers storing the same address, then step through the shared write and deletion. Back shows earlier states again.</p>
     <button class="primary" data-close>Close</button>
@@ -275,6 +433,29 @@
     <p>References are aliases, not copied objects. Freed allocations disappear; their pointers can remain dangling. Addresses and sizes are simulated.</p>
     <p>Lobster supports a subset of C++. Limits: 12,000 source characters, 20,000 execution operations, 32 frames, 256 array elements, and 32 KiB of live heap. Arrays display their first 64 elements. Engine requests also have a timeout.</p>
     <p>Engine: <a href="https://github.com/jamesjuett/lobster" target="_blank" rel="noopener">Lobster by James Juett</a>.</p><button class="primary" data-close>Close</button>
+  </dialog>
+  <dialog id="treasure-help-dialog" class="treasure-help" aria-labelledby="treasure-help-title">
+    <div class="dialog-header"><h2 id="treasure-help-title">How to play</h2><button class="quiet close" data-close aria-label="Close instructions">×</button></div>
+    <ol class="help-steps">
+      <li><strong>Read the address on the map.</strong><p>The map is a pointer. A pointer stores an address: the location of another object.</p></li>
+      <li><strong>Select a chest to see its address.</strong><p><code>&amp;chest_1</code> is the address of <code>chest_1</code>.</p></li>
+      <li><strong>Open the chest at the stored address.</strong><p>If it is the wrong chest, compare the two addresses and choose again.</p></li>
+    </ol>
+    <figure class="treasure-slides">
+      <img id="treasure-slide" alt="" width="1000" height="476">
+      <figcaption><button class="secondary" id="treasure-slide-prev" aria-label="Previous drawing">Previous</button><span id="treasure-slide-count" aria-live="polite"></span><button class="secondary" id="treasure-slide-next" aria-label="Next drawing">Next</button></figcaption>
+    </figure>
+    <button class="primary" data-close>Close</button>
+  </dialog>
+  <dialog id="leaks-help-dialog" aria-labelledby="leaks-help-title">
+    <div class="dialog-header"><h2 id="leaks-help-title">How to play</h2><button class="quiet close" data-close aria-label="Close instructions">×</button></div>
+    <ol class="help-steps">
+      <li><strong>Find the leak.</strong><p>Memory from <code>new</code> stays allocated until the program frees it. Each program here leaves at least one allocation behind.</p></li>
+      <li><strong>Edit the program.</strong><p>Add a matching <code>delete</code> for <code>new</code>, or <code>delete[]</code> for <code>new[]</code>, after the last use of the value.</p></li>
+      <li><strong>Check your fix.</strong><p>The program runs in a C++ simulator. It passes when it finishes without errors, nothing is left on the heap, and <code>main</code> returns the same value as before. Memory is shown at the end of <code>main</code>, with leaked allocations marked.</p></li>
+    </ol>
+    <p>After a failed check you can show a possible fix. Added lines are highlighted. Reset code restores the original program.</p>
+    <button class="primary" data-close>Close</button>
   </dialog>
   <div class="sr-only" id="announcement" role="status" aria-live="polite"></div>
   <script type="module" src="./app.js"></script>

@@ -1,6 +1,6 @@
 import type { BackendStore, GameGrader, Progress, RecordedAttempt } from "../_shared/contracts.ts";
 import { ApiError } from "../_shared/errors.ts";
-import { buildStoredLevel, MAX_LEVEL_REQUEST_BYTES, newLevelId, parseLevelDefinition } from "../_shared/level-content.ts";
+import { AUTHORED_GAMES, buildStoredLevel, MAX_LEVEL_REQUEST_BYTES, newLevelId, parseLevelDefinition } from "../_shared/level-content.ts";
 import { createGraderRegistry } from "../_shared/registry.ts";
 import { ID_PATTERN, parseSubmission, readJson, submissionHash } from "../_shared/validation.ts";
 
@@ -129,11 +129,12 @@ export function createHandler(options: Options): (request: Request) => Promise<R
 
         const definition = parseLevelDefinition(await readJson(request, MAX_LEVEL_REQUEST_BYTES));
         const game = await store.getGame(definition.gameId);
-        if (!game || game.status !== "active" || !graders.has("guided-step")) throw new ApiError(404, "GAME_NOT_FOUND", "Game not found.");
+        // Only games listed in AUTHORED_GAMES take instructor levels.
+        if (!game || game.status !== "active" || !AUTHORED_GAMES.has(game.id) || !graders.has(AUTHORED_GAMES.get(game.id)!)) throw new ApiError(404, "GAME_NOT_FOUND", "Game not found.");
         const create = !instructorLevel;
-        const levelId = instructorLevel?.[1] ?? newLevelId(definition.title, crypto.randomUUID().slice(0, 8));
+        const levelId = instructorLevel?.[1] ?? newLevelId(definition.title, crypto.randomUUID().slice(0, 8), definition.gameId);
         const stored = buildStoredLevel(levelId, definition);
-        const level = await store.saveLevelDraft({ userId: user.id, levelId, create, gameId: definition.gameId, title: definition.title, ...stored, authoring: definition.authoring });
+        const level = await store.saveLevelDraft({ userId: user.id, levelId, create, gameId: definition.gameId, title: definition.title, ...stored });
         return json({ level }, create ? 201 : 200);
       }
 

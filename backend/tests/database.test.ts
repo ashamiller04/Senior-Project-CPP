@@ -6,6 +6,9 @@ import { gradeMemoryMap } from "../supabase/functions/_shared/graders/memory-map
 import { createHandler } from "../supabase/functions/game-api/handler.ts";
 import { config, FakeStore, guidedLevels, request, seed, solution, submission, USER_A, USER_B } from "./helpers.ts";
 import { AUTH_STUB_SQL, migrations, seedFiles } from "../dev/local-store.ts";
+import { readFileSync } from "node:fs";
+
+const memoryLeakIds = (JSON.parse(readFileSync(new URL("../../content/memory-leaks.json", import.meta.url), "utf8")) as { exercises: { levelId: string }[] }).exercises.map((exercise) => exercise.levelId);
 
 describe("PostgreSQL migrations, real row policies, and atomic submission RPCs", () => {
   let db: PGlite;
@@ -71,11 +74,13 @@ describe("PostgreSQL migrations, real row policies, and atomic submission RPCs",
   });
 
   test("anonymous catalog reads include planned games but exclude draft/retired levels", async () => {
-    await db.exec("insert into public.levels(id,version,game_id,title,status,public_config) values ('draft-level',1,'memory-map','Draft','draft','{}'),('retired-level',1,'memory-map','Retired','retired','{}'),('planned-level',1,'game-2','Not ready','published','{}')");
+    // No planned game is seeded any more; add one to show its published levels stay hidden.
+    await db.exec("insert into public.games(id,title,status) values ('game-4','Game 4','planned')");
+    await db.exec("insert into public.levels(id,version,game_id,title,status,public_config) values ('draft-level',1,'memory-map','Draft','draft','{}'),('retired-level',1,'memory-map','Retired','retired','{}'),('planned-level',1,'game-4','Not ready','published','{}')");
     await asRole("anon", null, async () => {
-      assert.equal((await db.query("select * from public.games")).rows.length, 3);
-      const rows = (await db.query<{ id: string }>("select id from public.levels order by sort_order")).rows;
-      assert.deepEqual(rows.map((row) => row.id), ["memory-map-01", ...guidedLevels.map((level) => level.id)]);
+      assert.equal((await db.query("select * from public.games")).rows.length, 4);
+      const rows = (await db.query<{ id: string }>("select id from public.levels order by game_id, sort_order, id")).rows;
+      assert.deepEqual(rows.map((row) => row.id), [...memoryLeakIds, "memory-map-01", ...guidedLevels.map((level) => level.id), "treasure-ex1-p1", "treasure-ex1-p2", "treasure-ex1-p3"]);
     });
   });
 
@@ -171,7 +176,7 @@ describe("PostgreSQL migrations, real row policies, and atomic submission RPCs",
   test("invalid grades and foreign keys roll back without partial progress", async () => {
     await assert.rejects(record({ score: 101 }), /check constraint/);
     await assert.rejects(record({ user: crypto.randomUUID() }), /PROFILE_NOT_FOUND/);
-    await assert.rejects(record({ game: "game-2" }), /LEVEL_NOT_AVAILABLE/);
+    await assert.rejects(record({ game: "game-3" }), /LEVEL_NOT_AVAILABLE/);
     assert.equal((await db.query("select * from public.attempts")).rows.length, 0);
     assert.equal((await db.query("select * from public.progress")).rows.length, 0);
   });

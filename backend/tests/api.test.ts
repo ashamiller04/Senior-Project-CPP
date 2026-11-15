@@ -14,10 +14,10 @@ test("public catalog exposes the live game and clearly disabled future scaffolds
   const { store, handler } = setup();
   const response = await handler(request("/games"));
   assert.equal(response.status, 200);
-  assert.deepEqual((await response.json()).games.map((g: { submissionSupported: boolean }) => g.submissionSupported), [true, false, false]);
+  assert.deepEqual((await response.json()).games.map((g: { submissionSupported: boolean }) => g.submissionSupported), [true, true, false]);
   assert.equal(store.authTokens.length, 0);
   assert.equal((await handler(request("/games/memory-map/levels"))).status, 200);
-  assert.deepEqual(await (await handler(request("/games/game-2/levels"))).json(), { levels: [] });
+  assert.deepEqual(await (await handler(request("/games/game-3/levels"))).json(), { levels: [] });
   assert.equal((await handler(request("/games/unknown-game/levels"))).status, 404);
 });
 
@@ -123,24 +123,24 @@ test("identical retries return the original attempt, including after retirement;
 
 test("planned/unconfigured games and mismatched levels are never graded as completed", async () => {
   const { handler, store } = setup();
-  assert.equal((await handler(request("/submissions", submission({ gameId: "game-2" }), "user-a"))).status, 409);
+  assert.equal((await handler(request("/submissions", submission({ gameId: "game-3" }), "user-a"))).status, 409);
   assert.equal((await handler(request("/submissions", submission({ gameId: "missing-game" }), "user-a"))).status, 404);
   assert.equal((await handler(request("/submissions", submission({ levelVersion: 2 }), "user-a"))).status, 404);
   store.games[0]!.grader_key = "unregistered";
   assert.equal((await handler(request("/submissions", submission(), "user-a"))).status, 409);
-  store.games[0]!.grader_key = "memory-map"; store.gradingLevel!.game_id = "game-2";
+  store.games[0]!.grader_key = "memory-map"; store.gradingLevel!.game_id = "treasure-map";
   assert.equal((await handler(request("/submissions", submission(), "user-a"))).status, 400);
   assert.equal(store.writes, 0);
 });
 
 test("a registered future adapter can be enabled independently of memory-map mechanics", async () => {
   const store = new FakeStore();
-  store.games[1] = { ...store.games[1]!, status: "active", grader_key: "future-game" };
-  store.gradingLevel = { ...level, id: "future-level", game_id: "game-2", grader_key: "future-game" };
+  store.games[2] = { ...store.games[2]!, status: "active", grader_key: "future-game" };
+  store.gradingLevel = { ...level, id: "future-level", game_id: "game-3", grader_key: "future-game" };
   const handler = createHandler({ store, allowedOrigins: ["http://localhost:5173"], graders: createGraderRegistry([
     { key: "future-game", grade: () => ({ correct: false, score: 0, feedback: { kind: "future-example", message: "Game-defined feedback without memory cells." } }) },
   ]) });
-  const response = await handler(request("/submissions", submission({ gameId: "game-2", levelId: "future-level", answer: { choice: "future-format" } }), "user-a"));
+  const response = await handler(request("/submissions", submission({ gameId: "game-3", levelId: "future-level", answer: { choice: "future-format" } }), "user-a"));
   assert.equal(response.status, 201); const body = await response.json();
   assert.equal(body.score, 0); assert.equal(body.feedback.kind, "future-example"); assert.equal(body.feedback.cells, undefined);
 });

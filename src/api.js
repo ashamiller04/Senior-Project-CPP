@@ -34,7 +34,9 @@ export function createApiClient({ base = configured.base, anonKey = configured.a
   const headers = () => ({ 'Content-Type': 'application/json',
     ...(anonKey ? { apikey: anonKey } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) });
   let queue = Promise.resolve(), pending = 0, lastFailed = false;
-  onStatus(online ? 'saved' : 'offline');
+  // Without a user token (a guest) nothing is recorded, so progress stays in this browser.
+  const idle = () => onStatus(online && token ? 'saved' : 'offline');
+  idle();
 
   async function post(body) {
     // The same submissionId is reused for every transport retry of one move.
@@ -65,7 +67,7 @@ export function createApiClient({ base = configured.base, anonKey = configured.a
   return {
     online,
     /** A signed-in session replaces the build-time token; signing out restores it. */
-    setToken(next) { token = next ?? initialToken; },
+    setToken(next) { token = next ?? initialToken; if (!pending) idle(); },
     /** Published instructor levels, in the same shape as content/puzzles.json lessons. */
     async loadLevels() {
       if (!online) return [];
@@ -85,7 +87,7 @@ export function createApiClient({ base = configured.base, anonKey = configured.a
     async retireLevel(id) { return (await instructor(`/instructor/levels/${id}/retire`, {})).level; },
     /** Records one deliberate guided move. Never throws; never blocks the caller. */
     recordMove({ lessonId, levelVersion, stepIndex, choice, target }) {
-      if (!online) return Promise.resolve(null);
+      if (!online || !token) return Promise.resolve(null);
       const body = { submissionId: newSubmissionId(), gameId: GAME_ID, levelId: levelIdFor(lessonId), levelVersion,
         answer: { stepIndex, choice, target } };
       pending++; onStatus('saving');
@@ -102,7 +104,7 @@ export function createApiClient({ base = configured.base, anonKey = configured.a
       return result;
     },
     async loadProgress() {
-      if (!online) return [];
+      if (!online || !token) return [];
       try {
         const response = await fetchImpl(`${root}/progress?gameId=${GAME_ID}`, { headers: headers() });
         if (!response.ok) return [];

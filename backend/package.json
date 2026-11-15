@@ -13,10 +13,14 @@
     "supabase:start": "supabase start",
     "db:reset": "supabase db reset --local",
     "dev:api": "supabase functions serve game-api --env-file .env.local",
+    "db:push": "supabase db push --linked --include-seed",
+    "deploy:api": "supabase functions deploy game-api --no-verify-jwt --use-api",
     "dev:local": "node --experimental-strip-types dev/local-server.ts",
-    "seed:guided": "node scripts/generate-guided-seed.mjs"
+    "seed:guided": "node scripts/generate-guided-seed.mjs",
+    "seed:memory-leaks": "node scripts/generate-memory-leaks-seed.mjs",
+    "sync:leak-check": "node scripts/sync-leak-check.mjs"
   },
-  "dependencies": { "@supabase/supabase-js": "2.117.3" },
+  "dependencies": { "@supabase/supabase-js": "2.117.3", "lobster-vis": "1.0.34" },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.10",
     "@types/node": "24.19.2",
@@ -27,7 +31,7 @@
   "c8": {
     "all": true,
     "include": ["supabase/functions/_shared/**/*.ts", "supabase/functions/game-api/handler.ts"],
-    "exclude": ["**/contracts.ts", "**/memory-model.ts"],
+    "exclude": ["**/contracts.ts", "**/memory-model.ts", "**/*.d.ts"],
     "extension": [".ts"]
   }
 }

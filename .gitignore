@@ -3,3 +3,5 @@ dist/
 portable/
 test-results/
 .DS_Store
+.env*
+!.env.example

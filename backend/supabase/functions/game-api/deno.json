@@ -1,3 +1,6 @@
 {
-  "imports": { "@supabase/supabase-js": "npm:@supabase/supabase-js@2.117.3" }
+  "imports": {
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.117.3",
+    "lobster-vis/": "npm:/lobster-vis@1.0.34/"
+  }
 }

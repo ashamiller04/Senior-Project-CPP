@@ -61,6 +61,14 @@ Two behaviors produce a warning rather than an error, or are simply how the engi
 - A declaration with no value (`int a;`) takes no engine step, so it appears together with the next statement.
 - Recursive frames share a destination name, so dropping on either copy of a frame is accepted.
 
+## Memory Leak Fix-It levels
+
+The editor's rail has a game switch: **Memory Mapper** or **Memory Leak Fix-It**. Each game lists only its own levels. A leak level is a title, a one-line prompt, a starter program that leaks, and a solution that frees everything (`src/leak-author.js`).
+
+**Check level** runs both programs in the engine (`src/leak-check.js`, the same check students get): the starter must compile, run, and leave at least one allocation on the heap, and the solution must pass. The result lists the starter's leaked allocations with their type and the line of their `new`, and marks that line in the editor. Save, publish, and **Try as a student** unlock once the check passes. Students playing the level get the same feedback as the built-in exercises; **Show a possible fix** reveals the instructor's solution when the browser has it (offline levels), and is not offered for server levels, whose solution stays private.
+
+With a backend the server runs the same check before saving and refuses a level that fails it (`backend/API.md`, Instructor levels).
+
 ## Accounts and storage
 
 `src/level-store.js` has two stores with the same interface:
@@ -74,7 +82,7 @@ Instructor status is `profiles.role`. Signing up can never set it, and clients h
 update public.profiles set role = 'instructor' where id = '<user id>';
 ```
 
-Real sign-in is not connected yet. `src/auth.js` is a preview adapter that treats `instructor@ufl.edu` as an instructor. A real adapter must return `role` and `token` on the session; `/me` on the backend returns the role. The editor being hidden from students is a convenience only. The backend checks the role on every call, and its database functions check the role and ownership again.
+`backend/supabase/snippets/make-instructor.sql` does the same by email. In a Supabase build (see [supabase-setup.md](supabase-setup.md)), `src/auth.js` signs in through Supabase Auth and reads the role from the backend's `/me` after each sign-in or session restore; the account must sign in again (or reload) after being promoted. Preview builds keep the preview adapter, which treats `instructor@ufl.edu` as an instructor. The editor being hidden from students is a convenience only. The backend checks the role on every call, and its database functions check the role and ownership again.
 
 ## Versions
 
@@ -85,10 +93,10 @@ Real sign-in is not connected yet. `src/auth.js` is a preview adapter that treat
 
 ## Known limits
 
-- **The server cannot run C++.** It checks a level's structure and limits and confirms the grader accepts it, but it cannot confirm that the steps match the program. It trusts the instructor's browser.
+- **The server does not regenerate Memory Mapper steps.** It checks a level's structure and limits and confirms the grader accepts it, but does not confirm that the steps match the program. It trusts the instructor's browser. Memory Leak Fix-It levels are different: the server runs both programs.
 - **Answers are readable by a determined student.** The browser needs the answer for immediate feedback, so published levels include it, as the built-in lessons do. Do not use these recorded scores for high-stakes grading.
 - **Levels are tied to the engine version.** `when.step` counts engine steps, and each level stores the Lobster version in `engine`. Before upgrading `lobster-vis`, regenerate instructor levels and check them.
-- **Levels belong to Memory Mapper.** The storage and routes take a `gameId`, but generating levels for another game needs its own generator and player.
+- **Two games take levels.** Memory Mapper and Memory Leak Fix-It. Point the Way to Treasure has no editor; the server refuses its levels. Both stores keep levels saved before games existed as Memory Mapper levels.
 
 ## Running it
 

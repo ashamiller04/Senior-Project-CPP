@@ -1,7 +1,7 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
-import { buildStoredLevel, newLevelId, parseLevelDefinition } from "../supabase/functions/_shared/level-content.ts";
+import { buildStoredLevel, newLevelId, parseLevelDefinition, type GuidedLevelDefinition } from "../supabase/functions/_shared/level-content.ts";
 import { databaseFailure, createSupabaseStore } from "../supabase/functions/_shared/supabase-store.ts";
 import { createHandler } from "../supabase/functions/game-api/handler.ts";
 import { DEMO_ANON_KEY, startLocalServer, type LocalServer } from "../dev/local-server.ts";
@@ -18,6 +18,7 @@ const lesson = (overrides: Record<string, unknown> = {}) => ({
   steps: [step(), step({ line: 3, choices: ["Remove main() from stack", "Keep main() on stack"], when: { step: 5 } })],
   transfer: "Why?", answer: "Because.", engine: "lobster-vis@1.0.34", generated: true, ...overrides,
 });
+const guided = (value: unknown) => parseLevelDefinition(value) as GuidedLevelDefinition;
 const body = (overrides: Record<string, unknown> = {}) => ({ gameId: "memory-map", title: "Pointer swap", objective: "Swap values", lesson: lesson(), authoring: { hidden: {}, edits: {} }, ...overrides });
 
 describe("instructor level API over the real database", () => {
@@ -109,7 +110,8 @@ describe("instructor level API over the real database", () => {
     const result = await call("/instructor/levels", DEMO_INSTRUCTOR_TOKEN, body({ title: " " }));
     assert.equal(result.status, 422);
     assert.match(result.data.error.message, /title/i);
-    assert.equal((await call("/instructor/levels", DEMO_INSTRUCTOR_TOKEN, body({ gameId: "game-2" }))).status, 404, "Planned games take no levels");
+    assert.equal((await call("/instructor/levels", DEMO_INSTRUCTOR_TOKEN, body({ gameId: "game-4" }))).status, 404, "Unknown games take no levels");
+    assert.equal((await call("/instructor/levels", DEMO_INSTRUCTOR_TOKEN, body({ gameId: "treasure-map" }))).status, 404, "Point the Way to Treasure takes no instructor levels");
   });
 });
 
@@ -168,19 +170,19 @@ describe("database rules, independent of the API", () => {
 });
 
 describe("level content checks", () => {
-  const refused = (overrides: Record<string, unknown>, pattern: RegExp) => assert.throws(() => parseLevelDefinition(body(overrides)), (error: ApiError) => error.status === 422 && pattern.test(error.message));
+  const refused = (overrides: Record<string, unknown>, pattern: RegExp) => assert.throws(() => guided(body(overrides)), (error: ApiError) => error.status === 422 && pattern.test(error.message));
   test("accepts a generated level and drops fields the server sets", () => {
-    const parsed = parseLevelDefinition(body());
+    const parsed = guided(body());
     assert.equal(parsed.title, "Pointer swap");
     assert.equal((parsed.lesson as any).id, undefined);
-    assert.deepEqual(parseLevelDefinition(body({ authoring: undefined })).authoring, {});
-    assert.equal(parseLevelDefinition(body({ objective: undefined })).lesson.objective, "");
+    assert.deepEqual(guided(body({ authoring: undefined })).authoring, {});
+    assert.equal(guided(body({ objective: undefined })).lesson.objective, "");
   });
   test("keeps a level's file name, defaulting to main.cpp", () => {
-    assert.equal(parseLevelDefinition(body({ lesson: lesson({ fileName: " swap.cpp " }) })).lesson.fileName, "swap.cpp");
-    assert.equal(parseLevelDefinition(body()).lesson.fileName, "main.cpp");
+    assert.equal(guided(body({ lesson: lesson({ fileName: " swap.cpp " }) })).lesson.fileName, "swap.cpp");
+    assert.equal(guided(body()).lesson.fileName, "main.cpp");
     for (const fileName of ["", "   ", "x".repeat(61), "a\nb", 7]) {
-      assert.throws(() => parseLevelDefinition(body({ lesson: lesson({ fileName }) })), /file name/);
+      assert.throws(() => guided(body({ lesson: lesson({ fileName }) })), /file name/);
     }
   });
 
@@ -219,12 +221,12 @@ describe("level content checks", () => {
     for (const title of ["Pointer swap", "123 go", "日本語", "x".repeat(120), "a - - - b ---"]) {
       const id = newLevelId(title, "abcd1234");
       assert.match(id, /^[a-z][a-z0-9-]{1,63}$/);
-      const stored = buildStoredLevel(id, parseLevelDefinition(body({ title: title.slice(0, 120) })));
+      const stored = buildStoredLevel(id, guided(body({ title: title.slice(0, 120) })));
       assert.equal(stored.publicConfig.lessonId, id.replace(/^guided-/, ""));
     }
   });
   test("a level the grader would reject fails while saving", () => {
-    const definition = parseLevelDefinition(body());
+    const definition = guided(body());
     (definition.lesson.steps as any[])[0].hint = "x".repeat(2000);
     assert.throws(() => buildStoredLevel("guided-x", definition), (error: ApiError) => error.code === "INVALID_LEVEL");
   });

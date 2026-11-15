@@ -407,7 +407,7 @@ dialog>.primary { margin-top: 10px; }
 #interaction-help:empty::before { content: '\00a0'; }
 .choices, .solved-note, .messages { margin-left: 14px; margin-right: 14px; }
 .move-footer { margin-top: 10px; padding: 8px 14px; }
-.move-footer #cancel-choice { margin-left: 18px; margin-right: auto; font-size: 12px; }
+.move-footer #cancel-choice { margin-left: 18px; margin-right: auto; }
 .move-footer .primary { min-height: 34px; padding: 6px 14px; }
 .primary:disabled { background: transparent; border-color: var(--border); color: var(--muted); opacity: 1; font-weight: 400; }
 .subject-first .piece-title { font-size: 11px; font-weight: 400; color: var(--muted); }
@@ -588,7 +588,7 @@ dialog>.primary { margin-top: 10px; }
 .connection.dimmed { opacity: .3; }
 
 /* Key for the kinds currently shown. */
-.memory-key { gap: 6px 16px; font-size: 12px; }
+.memory-key { gap: 6px 16px; font-size: 13px; }
 .memory-key i { width: 12px; height: 12px; border: 1px solid #ffffff55; border-radius: 2px; }
 .key-value { background: var(--tile-value); }
 .key-heap { background: var(--tile-heap); }
@@ -623,7 +623,9 @@ dialog>.primary { margin-top: 10px; }
 
 /* ---- Step back, sync status, and a lesson list that scales to many lessons. ---- */
 .move-footer { flex-wrap: wrap; row-gap: 6px; }
-.move-footer .quiet { white-space: nowrap; }
+.move-footer .quiet { white-space: nowrap; font-size: 13px; }
+.move-footer button { display: inline-flex; align-items: center; gap: 5px; }
+.move-footer svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .move-footer #next { margin-left: auto; }
 .move-footer #step-back { margin-left: 14px; }
 .move-footer #cancel-choice { margin-left: 14px; }
@@ -683,8 +685,9 @@ dialog>.primary { margin-top: 10px; }
 
 .login-page { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
 .login-intro { display: flex; flex-direction: column; gap: 48px; padding: 40px clamp(32px, 5vw, 80px); background: #131417; border-right: 1px solid #2a2c31; }
-.login-feature { display: grid; gap: 14px; width: 100%; max-width: 600px; margin-block: auto; }
-.login-code { --code-text: #e3e4e8; margin: 0; overflow: hidden; border: 1px solid #34363c; border-radius: 10px; background: #111215; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); }
+/* Kept quiet so the sign-in card is the focus. */
+.login-feature { display: grid; gap: 14px; width: 100%; max-width: 480px; margin-block: auto; opacity: .6; }
+.login-code { --code-text: #e3e4e8; margin: 0; overflow: hidden; border: 1px solid #2a2c31; border-radius: 10px; background: #111215; }
 /* Scoped so the game's own code colors stay as they are. */
 .login-code .tok-keyword { color: #c792ea; }
 .login-code .tok-type { color: #82aaff; }
@@ -697,25 +700,22 @@ dialog>.primary { margin-top: 10px; }
 .login-code-title { display: flex; padding: 0 10px; border-bottom: 1px solid #34363c; background: #1f2125; }
 .login-code-title code { padding: 9px 12px 8px; border-bottom: 2px solid var(--uf-orange); color: #f0f1f3; font-size: 13px; margin-bottom: -1px; }
 .login-code-lines { padding: 12px 0; overflow-x: auto; }
-.login-code-line { display: flex; gap: 16px; min-width: max-content; padding: 1px 16px 1px 13px; border-left: 3px solid transparent; color: var(--code-text); white-space: pre; font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 14px; line-height: 1.7; transition: background-color .25s ease, border-color .25s ease; }
+.login-code-line { display: flex; gap: 16px; min-width: max-content; padding: 1px 16px; color: var(--code-text); white-space: pre; font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; line-height: 1.6; }
 .login-code-line code { color: inherit; font: inherit; }
 .login-code-line { font-variant-ligatures: none; }
-.login-code-line.running { border-left-color: var(--uf-orange); background: rgba(130, 170, 255, .1); }
-.login-code-line.running > span:first-child { color: #e3e4e8; }
-.login-code-note { color: #989ba3; font-style: italic; }
-.login-code-line > span:first-child { width: 18px; flex-shrink: 0; color: #80838c; text-align: right; transition: color .25s ease; }
+.login-code-line > span:first-child { width: 18px; flex-shrink: 0; color: #80838c; text-align: right; }
 .login-code-output { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 16px; border-top: 1px solid #34363c; background: #1f2125; font-size: 13px; }
 .login-code-output span { color: #a9acb4; font-weight: 600; }
-.login-code-output code { color: #c3e88d; white-space: pre; font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 14px; }
+.login-code-output code { color: #c3e88d; white-space: pre; font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; }
 
 /* Anchored to the top so switching forms does not move the heading. */
-.login-main { display: grid; justify-items: center; align-content: start; padding: clamp(48px, 14vh, 140px) 24px 40px; background: #18191d; }
-.login-card { display: grid; gap: 20px; width: 100%; max-width: 400px; }
+.login-main { display: grid; justify-items: center; align-content: start; padding: clamp(48px, 12vh, 120px) 24px 40px; background: #18191d; }
+.login-card { display: grid; gap: 22px; width: 100%; max-width: 440px; padding: 36px 36px 32px; border: 1px solid #34363c; border-radius: 12px; background: #1f2125; box-shadow: 0 16px 40px rgba(0, 0, 0, .35); }
 .login-brand-compact { display: none; margin-bottom: 4px; }
 .auth-panel { display: grid; gap: 20px; }
 .login-card h1 { font-size: 26px; line-height: 1.25; }
 .auth-lead { color: var(--muted); }
-#signin-form, #signup-form, #reset-form { display: grid; gap: 16px; }
+#signin-form, #signup-form, #reset-form, #update-form { display: grid; gap: 16px; }
 .field { display: grid; gap: 6px; }
 .field label { font-weight: 600; }
 .field input { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid #4c4f57; border-radius: 6px; background: #111215; color: var(--text); font-size: 16px; transition: border-color .15s ease; }
@@ -802,6 +802,7 @@ dialog>.primary { margin-top: 10px; }
   .login-page { grid-template-columns: minmax(0, 1fr); }
   .login-intro { display: none; }
   .login-main { padding: 24px 16px 40px; }
+  .login-card { padding: 0; border: 0; background: none; box-shadow: none; }
   .login-brand-compact { display: flex; }
 }
 @media (max-width: 600px) {
@@ -811,7 +812,7 @@ dialog>.primary { margin-top: 10px; }
   .path-card .game-action { padding: 0 18px 16px; }
   .path-card .link-button { width: 100%; }
 }
-@media (prefers-reduced-motion: reduce) { .login-code-line, .login-code-line > span:first-child, .field input, .auth-submit, .auth-secondary, .link-button, #sign-out { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .field input, .auth-submit, .auth-secondary, .link-button, #sign-out { transition: none; } }
 
 #code-title { min-width: 0; overflow-wrap: anywhere; }
 
@@ -1073,4 +1074,127 @@ input.author-title:focus, input.author-file:focus { border-bottom: 2px solid #86
 :root .author-notice { border-radius: 10px; }
 @media (prefers-reduced-motion: reduce) {
   :root :is(.path-item, .tab, .help-button, .primary, .secondary, .choice) { transition: none; }
+}
+
+/* ---- Point the Way to Treasure: Memory Mapper's rail, panels, and feedback around the original artwork.
+   The scene keeps the background's aspect ratio; the map and chests are placed in percentages so they scale with it. ---- */
+.treasure-path { display: grid; gap: 2px; }
+.treasure-top { justify-content: flex-end; }
+.treasure-workspace { display: grid; grid-template-columns: minmax(280px, .8fr) minmax(0, 1.8fr); gap: 20px; align-items: start; }
+.treasure-workspace:focus { outline: none; }
+.treasure-body { display: grid; gap: 12px; padding: 14px; font-size: 14px; line-height: 1.6; }
+.treasure-body code, .treasure-help .help-steps code { color: #ffffff; font-size: 14px; font-weight: 600; }
+.treasure-selection { display: grid; gap: 2px; min-height: 62px; align-content: center; padding: 10px 12px; border: 1px solid var(--ghost-edge); border-radius: 6px; background: #26282d; }
+.treasure-selection strong { font-size: 14px; }
+.treasure-body > :is(.solved-note, .feedback) { margin: 0; border-radius: 6px; }
+.treasure-body .solved-note { background: #1c3a2c; border-color: #5aa77f; color: #dceee7; }
+.treasure-task .move-footer { justify-content: flex-end; margin-top: 0; }
+.treasure-scene-panel { min-width: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); box-shadow: var(--lift); overflow: hidden; }
+.treasure-scene { position: relative; aspect-ratio: 1536 / 731; background: #2b5d72; }
+.treasure-islands { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.treasure-map { position: absolute; display: block; height: auto; pointer-events: none; }
+.treasure-spot { position: absolute; }
+.treasure-chest { position: relative; display: block; width: 100%; aspect-ratio: 320 / 216; padding: 0; border: 0; border-radius: 8px; background: none; }
+/* A larger touch target than the drawing on narrow screens. */
+.treasure-chest::after { content: ""; position: absolute; inset: -8px; }
+.treasure-chest img { display: block; width: 100%; height: 100%; pointer-events: none; }
+.treasure-chest:hover:enabled { background: rgba(255, 255, 255, .12); }
+.treasure-chest.selected { outline: 2px solid #7da0ff; outline-offset: 2px; }
+.treasure-chest:disabled { opacity: 1; }
+.treasure-address { position: absolute; top: calc(100% + 6px); left: 0; z-index: 2; display: grid; gap: 1px; padding: 6px 10px; border: 1px solid var(--ghost-edge); border-radius: 6px; background: #111215; box-shadow: var(--lift); white-space: nowrap; }
+.treasure-spot[data-side="end"] .treasure-address { left: auto; right: 0; }
+.treasure-address code { color: #f0f1f3; font-size: 15px; font-weight: 600; }
+.treasure-address code:first-child { color: var(--muted); font-size: 13px; font-weight: 400; }
+dialog.treasure-help { max-width: 640px; }
+dialog.treasure-help p { font-size: 14px; }
+.treasure-body :is(.feedback, .solved-note) code { color: inherit; font-size: 14px; }
+.treasure-slides { margin: 18px 0 12px; }
+.treasure-slides img { display: block; width: 100%; height: auto; border: 1px solid var(--ghost-edge); border-radius: 6px; background: #ffffff; }
+.treasure-slides figcaption { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; color: var(--muted); font-size: 13px; }
+.thumb-treasure { display: grid; grid-template-columns: 1fr 30px 1fr; align-items: center; gap: 6px; width: 100%; max-width: 230px; }
+.thumb-treasure svg { fill: none; stroke: #edf0f5; stroke-width: 1.3; }
+.thumb-pointer { background: #1f2125; border-color: var(--ghost-edge); color: #e3e4e8; }
+.thumb-pointer i { background: var(--tile-pointer); border-color: var(--tile-pointer-edge); color: var(--tile-pointer-text); font-size: 13px; }
+.thumb-treasure img { display: block; width: 100%; height: auto; }
+@media (max-width: 1150px) {
+  .treasure-workspace { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .treasure-scene-panel { order: -1; }
+}
+@media (max-width: 720px) {
+  .treasure-shell .brand > span:last-child { max-width: 170px; }
+  .treasure-path { order: 3; display: flex; flex: 0 0 100%; gap: 2px; overflow-x: auto; }
+  .treasure-address { padding: 4px 8px; }
+  .treasure-address code { font-size: 14px; }
+}
+
+/* ---- Memory Leak Fix-It: Memory Mapper's rail, panels, editor, and memory diagram.
+   The diagram's tile colors are scoped to #memory above, so they are repeated here for #leaks-memory. ---- */
+.leaks-path { display: grid; gap: 2px; }
+.leaks-top { justify-content: flex-end; gap: 12px; }
+.leaks-workspace:focus { outline: none; }
+.leaks-editor { height: clamp(260px, 42vh, 460px); min-height: 0; }
+.leaks-body { display: grid; gap: 10px; padding: 12px 14px 0; }
+.leaks-body:has(> :not([hidden]):not(:empty)) { padding-bottom: 2px; }
+.leaks-body > :is(.solved-note, .feedback) { margin: 0; border-radius: 6px; font-size: 14px; }
+.leaks-body .solved-note { background: #1c3a2c; border-color: #5aa77f; color: #dceee7; }
+.leaks-body :is(.feedback, .solved-note) code { color: inherit; font-size: 14px; font-weight: 600; }
+.leaks-body .feedback.pending { background: #26282d; border-color: var(--ghost-edge); color: #e3e4e8; }
+.leaks-body .feedback:focus, .leaks-fix:focus { outline: none; }
+.leaks-fix { border: 1px solid var(--border); border-radius: 6px; background: #111215; overflow: hidden; }
+.leaks-fix h3 { padding: 8px 12px; border-bottom: 1px solid var(--border); background: #1f2125; font-size: 14px; }
+.leaks-fix .code-lines { padding: 6px 0; }
+.leaks-fix .code-line { min-height: 0; padding-top: 1px; padding-bottom: 1px; }
+.leaks-fix .code-line.added { background: rgba(90, 167, 127, .18); box-shadow: inset 3px 0 0 #5aa77f; }
+.leaks-task .move-footer { margin-top: 12px; }
+.leaks-task .move-footer #leaks-show-fix { margin-left: 14px; }
+.leaks-task .move-footer #leaks-check { margin-left: auto; }
+.leaks-memory .address-label { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
+#leaks-memory .array-grid .address-label code { font-size: 13px; }
+@media (min-width: 1151px) { .leaks-workspace { grid-template-columns: minmax(380px, 1fr) minmax(0, 1.35fr); } }
+.leaks-connections { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; overflow: visible; }
+#leaks-memory .value-cell.kind-value { background: var(--tile-value); color: var(--tile-value-text); border-color: var(--tile-value-edge); }
+#leaks-memory .value-cell.kind-heap { background: var(--tile-heap); color: var(--tile-heap-text); border-color: var(--tile-heap-edge); }
+#leaks-memory .value-cell.kind-element { background: var(--tile-element); color: var(--tile-element-text); border-color: var(--tile-element-edge); }
+#leaks-memory .value-cell.kind-pointer { background: var(--tile-pointer); color: var(--tile-pointer-text); border-color: var(--tile-pointer-edge); }
+#leaks-memory .value-cell.kind-pointer .pointer-store-label { color: #b8c9f2; }
+#leaks-memory .value-cell.kind-pointer .pointer-target-label { color: #cfdcff; }
+#leaks-memory .value-cell.invalid, #leaks-memory .value-cell.pointer-dangling { background: var(--tile-dangling); color: var(--tile-dangling-text); border-color: var(--tile-dangling-edge); border-style: dashed; }
+#leaks-memory .value-cell.unknown { background: #24324f !important; color: #dbe6ff !important; border-style: dashed; border-color: #8fa9e0 !important; }
+#leaks-memory .heap-allocation .value-cell.unknown { background: #3b2a17 !important; color: #ffe3c2 !important; border-color: #c99a62 !important; }
+#leaks-memory .array-grid .object-header, #leaks-memory .array-grid .address-label { justify-content: flex-start; padding: 0 4px; }
+/* A leaked allocation uses the dangling pointer's red: still allocated, and nothing will free it. */
+.heap-allocation.leaked { border: 1px dashed var(--tile-dangling-edge); background: #3a1a1f; }
+.heap-allocation.leaked .leak-label { padding: 1px 8px; border: 1px solid var(--tile-dangling-edge); border-radius: 4px; color: var(--tile-dangling-text); font-size: 12px; font-weight: 700; }
+.thumb-freed { border-style: dashed !important; background: none !important; color: var(--heap-title) !important; }
+.thumb-leaks .thumb-pointer i { font-size: 13px; }
+
+/* Level editor: the game switch and the leak level's two programs. */
+.author-games { display: grid; grid-template-columns: 1fr; gap: 4px; }
+.author-games .layout-option { text-align: left; }
+#leak-levels { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.leak-programs { display: grid; gap: 14px; min-width: 0; }
+.leak-programs .author-code { position: static; }
+.leak-editor { height: clamp(220px, 34vh, 380px); min-height: 0; }
+.leak-check-heading { min-height: 58px; padding: 9px 9px 9px 16px; }
+.leak-check-heading h2 { font-size: 15px; font-weight: 600; }
+#leak-result.stale #leak-result-body { opacity: .55; }
+#leak-result-body { display: grid; gap: 12px; padding: 14px; }
+#leak-result-body > .author-message { margin: 0; }
+#leak-result-body .author-placeholder { min-height: 160px; }
+.leak-check-row { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--ghost-edge); border-radius: 6px; background: #26282d; font-size: 14px; }
+.leak-check-row h3 { font-size: 14px; }
+.leak-check-row.problem { border-color: #bd858c; }
+.leak-list { margin: 0; padding-left: 18px; color: #cfd1d6; }
+.leak-list code { color: #f0f1f3; font-weight: 600; }
+@media (max-width: 1150px) {
+  .leaks-editor { height: 300px; }
+}
+@media (max-width: 720px) {
+  .leaks-shell .brand > span:last-child { max-width: 150px; }
+  .leaks-path { order: 3; display: flex; flex: 0 0 100%; gap: 2px; overflow-x: auto; }
+  .leaks-top { min-height: 52px; }
+  .leaks-task .move-footer #leaks-check { margin-left: 0; flex: 1 0 100%; justify-content: center; }
+}
+@media (max-width: 860px) {
+  .author-games { grid-template-columns: 1fr 1fr; }
 }

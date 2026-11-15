@@ -24,7 +24,10 @@ npm run dev
 
 ## Login and home
 
-The app opens on a login page, then a home page for choosing a puzzle. Sign-in is a preview: any valid email and password continue, no account is created, and passwords are not stored or sent.
+The app opens on a login page, then a home page for choosing a puzzle. Sign-in depends on the build:
+
+- **Supabase build** (`SUPABASE_URL` and `SUPABASE_ANON_KEY` set in the environment or in an ignored root `.env.local`; see [`.env.example`](.env.example)): real accounts through Supabase Auth, with sign-up, sign-in, password reset by email, and progress saved to the backend. The instructor role comes from the backend. Guests stay local and make no account requests. To go from zero to a hosted demo, follow [Supabase setup](docs/supabase-setup.md).
+- **Preview build** (no `SUPABASE_URL`, and always the portable export): any valid email and password continue, no account is created, and passwords are not stored or sent.
 
 ## Using the game
 

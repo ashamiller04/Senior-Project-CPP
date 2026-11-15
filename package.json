@@ -11,9 +11,14 @@
     "test:ui": "node tests/browser.mjs",
     "test:portable": "node tests/browser.mjs --portable",
     "test:author": "node tests/author-browser.mjs",
-    "test:author:portable": "node tests/author-portable.mjs"
+    "test:author:portable": "node tests/author-portable.mjs",
+    "test:treasure": "node tests/treasure-browser.mjs",
+    "test:treasure:portable": "node tests/treasure-browser.mjs --portable",
+    "test:leaks": "node tests/memory-leaks-browser.mjs",
+    "test:leaks:portable": "node tests/memory-leaks-browser.mjs --portable"
   },
   "dependencies": {
+    "@supabase/auth-js": "2.117.3",
     "lobster-vis": "1.0.34"
   },
   "devDependencies": {

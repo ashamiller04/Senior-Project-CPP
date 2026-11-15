@@ -1,9 +1,7 @@
 begin;
 
 insert into public.games(id, title, description, status, grader_key, sort_order) values
-  ('memory-map', 'Memory Mapper', 'C++ stack, heap, and pointer puzzles.', 'active', 'memory-map', 1),
-  ('game-2', 'Game 2', 'Rules and answer format to be defined by the team.', 'planned', null, 2),
-  ('game-3', 'Game 3', 'Rules and answer format to be defined by the team.', 'planned', null, 3)
+  ('memory-map', 'Memory Mapper', 'C++ stack, heap, and pointer puzzles.', 'active', 'memory-map', 1)
 on conflict (id) do update set title = excluded.title, description = excluded.description,
   status = excluded.status, grader_key = excluded.grader_key, sort_order = excluded.sort_order;
 

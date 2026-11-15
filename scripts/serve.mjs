@@ -4,7 +4,7 @@ import { resolve, extname, relative, isAbsolute, sep } from 'node:path';
 import './build.mjs';
 const root = resolve('dist');
 const port = Number(process.env.PORT || 4173);
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.map': 'application/json' };
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.map': 'application/json', '.png': 'image/png', '.webp': 'image/webp' };
 createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');

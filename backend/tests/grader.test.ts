@@ -84,7 +84,7 @@ test("the authored allocation is contiguous and embeds its cells in a larger mem
 test("the registry accepts future graders without inventing their answer format", () => {
   const future = { key: "future-game", grade: () => grade([]) };
   assert.equal(createGraderRegistry([future]).get("future-game"), future);
-  assert.equal(createGraderRegistry().has("game-2"), false);
+  assert.equal(createGraderRegistry().has("game-3"), false);
   assert.throws(() => createGraderRegistry([{ ...future, key: "memory-map" }]));
   assert.throws(() => createGraderRegistry([{ ...future, key: "Bad Key" }]));
 });

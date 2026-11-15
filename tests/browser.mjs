@@ -103,7 +103,8 @@ try {
     assert.match(await page.locator('#auth-preview').textContent(),/any valid email and password/,'The preview build says accounts are not connected');
     assert.ok(await page.locator('#login-code .tok-type').count()>0,'The login example is syntax highlighted');
     assert.equal(await page.locator('.login-intro').getByText('Memory Mapper').count(),0,'The login panel does not stand for one game');
-    await page.locator('.login-code-note',{hasText:"letter = 'G'"}).waitFor({timeout:8000});
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator('#login-code-result').textContent(),'Go Gators','The login example is static and shows its output');
     assert.equal(await page.locator('#login-code .login-code-line code span').first().evaluate(element=>getComputedStyle(element).fontSize),await page.locator('#login-code .login-code-line code').first().evaluate(element=>getComputedStyle(element).fontSize),'Syntax tokens are not styled as line numbers');
     const headingTop=await page.locator('#auth-login-heading').evaluate(element=>element.getBoundingClientRect().top);
     await page.locator('#signin-email').focus();
@@ -161,8 +162,9 @@ try {
     assert.equal(await page.locator('#home-heading').evaluate(element=>getComputedStyle(element).outlineStyle),'none','No focus box on the heading after Enter');
     assert.ok(!(await page.evaluate(()=>JSON.stringify(localStorage))).includes('example-password'),'Passwords are never stored');
     assert.equal(await page.locator('[data-game]').count(),3);
-    assert.equal(await page.locator('[data-game="game-2"] a').count(),0,'Planned games cannot be opened');
-    assert.match(await page.locator('[data-game="game-2"]').textContent(),/Puzzle 2[\s\S]*will be added later/);
+    assert.equal(await page.locator('[data-game="memory-leaks"] a').count(),1,'The third game can be opened');
+    assert.match(await page.locator('[data-game="memory-leaks"]').textContent(),/Memory Leak Fix-It[\s\S]*0 of 5 exercises complete/);
+    assert.match(await page.locator('[data-game="treasure-map"]').textContent(),/Point the Way to Treasure[\s\S]*0 of 3 problems complete/);
     assert.equal(await page.locator('.game-grid').count(),1,'The game list is the default');
     await page.getByRole('button',{name:'Path (WIP)'}).click();
     assert.equal(await page.locator('.game-path .path-stop').count(),3);
@@ -503,7 +505,7 @@ try {
         assert.ok(await page.locator('.memory-window').evaluate(window=>window.querySelector('.array-element:last-child').getBoundingClientRect().right<=window.getBoundingClientRect().right),'Three-element array must fit at 1267px');
         await page.screenshot({path:'test-results/array-1267px.png',fullPage:true});
         await page.setViewportSize({width:390,height:844});
-        await page.locator('.memory-panel').screenshot({path:'test-results/array-mobile.png'});
+        await page.locator('#game-view .memory-panel').screenshot({path:'test-results/array-mobile.png'});
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
         await page.setViewportSize({width:1440,height:1000});
       }
@@ -684,7 +686,7 @@ try {
   assert.match(await page.locator('#memory').textContent(),/Global variables \(1\)/);
   assert.doesNotMatch(await page.locator('#memory').textContent(),/\b(cin|cout|endl|_failbit)\b/);
   assert.equal(await page.locator('#unknown-key').isVisible(),false);
-  await page.locator('.memory-panel').screenshot({path:'test-results/user-globals.png'});
+  await page.locator('#game-view .memory-panel').screenshot({path:'test-results/user-globals.png'});
   await page.locator('#run').click();
   await page.waitForFunction(()=>document.getElementById('engine-status').textContent==='Finished');
   assert.equal((await page.locator('#output').textContent()).trim(),'15');
@@ -704,11 +706,14 @@ try {
   {
     const index = L('placement'), steps = lessons[index].steps;
     await page.locator(`[data-lesson="${index}"]`).click();
-    for (const step of steps.slice(0,3)) {
+    for (const [i, step] of steps.slice(0,3).entries()) {
       await page.locator('[data-choice="0"]').click();
       await page.locator(`[data-target="${step.target}"]`).first().click();
+      if (i === 0) assert.equal(await page.locator('#memory-key').isVisible(),false,'No key while only one kind is shown');
+      if (i === 0) assert.equal(await page.locator('#next').textContent(),'Step forward');
       await page.locator('#next').click();
     }
+    assert.equal(await page.locator('#memory-key').isVisible(),true,'The key appears once two kinds are shown');
     await page.locator('[data-choice="0"]').waitFor();
     const before = await page.locator('#memory').innerHTML();
     await page.locator('[data-choice="0"]').click();
@@ -737,7 +742,7 @@ try {
   }
   await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:'test-results/guided-mobile.png',fullPage:true});
-  assert.equal(await page.locator('.path-item').count(),lessons.length);
+  assert.equal(await page.locator('#lesson-path .path-item').count(),lessons.length);
   assert.ok(await page.locator('#lesson-path').evaluate(path=>path.getBoundingClientRect().right<=window.innerWidth));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
   await page.reload();

@@ -14,7 +14,7 @@ export const level: GradingLevel = {
 };
 export const games: Game[] = [
   { id: "memory-map", title: "Memory Mapper", description: "Memory puzzles", status: "active", grader_key: "memory-map", sort_order: 1 },
-  { id: "game-2", title: "Game 2", description: "Pending", status: "planned", grader_key: null, sort_order: 2 },
+  { id: "treasure-map", title: "Point the Way to Treasure", description: "Pointer puzzles", status: "active", grader_key: "pick-target", sort_order: 2 },
   { id: "game-3", title: "Game 3", description: "Pending", status: "planned", grader_key: null, sort_order: 3 },
 ];
 

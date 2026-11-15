@@ -130,6 +130,44 @@ The operation is checked before the destination, as in the frontend. `wrong_choi
 
 Progress for guided levels: `bestScore` is the furthest correct step reached (a correct earlier step does not lower it); `completed` becomes true only when the last step is answered correctly (score 100). Wrong moves add to `attemptCount` and set `lastScore` to 0 without lowering `bestScore`. Every move, including wrong ones, counts toward the 30-per-60-seconds cap. Steps are graded independently: the server does not require earlier steps to have been recorded first. Step back in the UI is local navigation and does not remove recorded attempts.
 
+## Treasure-map submission
+
+Game `treasure-map` (Point the Way to Treasure, grader key `pick-target`) publishes the three problems of `content/treasure.json` as levels `treasure-ex1-p1`..`treasure-ex1-p3`, version 1, from `supabase/seed-treasure.sql`. Public configuration names the pointer and each chest's address, never the answer:
+
+```json
+{"kind":"pick-target","pointer":{"name":"map","address":"0x00500BA1"},"targets":[{"id":"chest1","name":"chest_1","address":"0x00500BA1"},{"id":"chest2","name":"chest_2","address":"0x001200FF"}]}
+```
+
+The answer is exactly `{ "choice": "<target id>" }`; an unlisted choice or any extra field answers `422 INVALID_ANSWER`. The private solution is `{ "choice": "chest1" }`, and the level is a configuration error unless that target's address equals the pointer's. Feedback is `{ "kind": "pick-target", "choice", "status": "correct" | "wrong_target", "message" }`; score is 100 or 0, so one correct answer completes the level. The browser records one submission per **Open chest** and reads `GET /progress?gameId=treasure-map`.
+
+## Memory Leak Fix-It submission
+
+Game `memory-leaks` (grader key `leak-fix`) publishes the five exercises of `content/memory-leaks.json` as levels `memory-leaks-<id>`, version 1, from the generated `supabase/seed-memory-leaks.sql`. The seed replaces the former `game-3` placeholder (kept only if it has levels). Public configuration is the starter program and nothing else:
+
+```json
+{"kind":"leak-fix","title":"A score that never gets released","prompt":"…","code":"int main() {\n  int* score = new int(42);\n  int result = *score;\n  return result;\n}"}
+```
+
+The private solution is the reference fix, `{ "code": "<full program>" }`. The answer is exactly `{ "code": "<full program>" }`: a string of 1 to 12,000 characters with no control characters other than tab and line breaks. Anything else answers `422 INVALID_ANSWER`. The whole request must still fit the 16 KiB body limit.
+
+**The server runs the program.** The grader runs the submitted program in the same Lobster engine as the browser (`lobster-vis@1.0.34`; `_shared/lobster/` is a test-checked copy of `src/leak-check.js` and `src/engine.js`), and runs the reference fix for the expected result. The engine's limits bound the work: 20,000 steps, 32 frames, 32 KiB of live heap, and 256 array elements. Checks run in this order:
+
+| `status` | When | Example message |
+| --- | --- | --- |
+| `compile_error` | The program does not compile | `The program does not compile. Line 3: …` |
+| `runtime_error` | Undefined behavior, a crash, a failed assertion, a step/frame/heap limit, or input with `cin` | `Line 5 deletes memory that was already freed. Delete each allocation exactly once.` |
+| `leaked` | A heap object is still allocated after `main` returns | `The program finishes, but 1 allocation is never freed: the int[3] created on line 2.` |
+| `wrong_result` | `main` returns a different or invalid value (such as one read after `delete`), or prints different output, than the reference | `No memory leaks, but main now returns 0 instead of 42. …` |
+| `correct` | None of the above | `Every allocation is freed, and main still returns 42.` |
+
+Double `delete`, `delete` on memory from `new[]`, `delete[]` on a single object, and deleting an address that did not come from `new` each have their own `runtime_error` message. A `main` without `return` returns 0.
+
+```json
+{"kind":"leak-fix","status":"leaked","message":"…","leaks":[{"type":"int","size":4,"line":2}]}
+```
+
+`leaks` lists allocations still live after `main` returned: type, size in bytes, and the line of their `new` (or `null`). Score is 100 or 0, so one correct fix completes the level. The browser runs the same check first for immediate feedback, and alone when offline. With a backend it posts one submission per **Check fix**, and the server's verdict is the one recorded. A level whose reference fails or leaks is `500 INVALID_LEVEL_CONFIGURATION`.
+
 ## Instructor levels
 
 Every route below needs a bearer token. Instructor routes answer `403 NOT_INSTRUCTOR` for other accounts. A level that is missing or belongs to someone else answers `404 LEVEL_NOT_FOUND`.
@@ -149,13 +187,21 @@ Create and draft requests may be up to 256 KiB:
 { "gameId": "memory-map", "title": "Swap", "objective": "", "lesson": { "source": "...", "steps": [] }, "authoring": { "hidden": {}, "edits": {} } }
 ```
 
+`gameId` must be `memory-map` or `memory-leaks`; other games, including `treasure-map`, answer `404 GAME_NOT_FOUND`. A Memory Leak Fix-It level has its own body:
+
+```json
+{ "gameId": "memory-leaks", "title": "Lost total", "prompt": "Free the heap value before main returns.", "code": "<starter program>", "solution": "<reference fix>" }
+```
+
+The title is up to 120 characters, the prompt 1 to 300, and each program 1 to 12,000. **The server runs both programs** before saving: the starter must compile, run, and leak, and the solution must pass the leak-fix check above. Otherwise it answers `422 INVALID_LEVEL` with the reason, such as "The starter program already frees all of its memory. It needs a leak to fix." Publishing publishes the newest saved version, which has passed this check.
+
 `lesson` has the shape of a `content/puzzles.json` lesson, plus an optional `fileName`: the name shown above the code, up to 60 characters, defaulting to `main.cpp`. Each step's `when` must be `{ "step": n }`, and every wrong card needs a message. Invalid content answers `422 INVALID_LEVEL` with a message naming the problem. The server stores the title and objective from the request, and derives the grader's private solution from the steps.
 
-Responses carry `{ "level": { id, version, status, title, objective, lesson, authoring, publishedVersion, updatedAt } }`, or `{ "levels": [...] }` for the list.
+Responses carry `{ "level": { id, gameId, version, status, title, objective, lesson, authoring, publishedVersion, updatedAt } }`, or `{ "levels": [...] }` for the list, which covers all of the account's games (filter by `gameId`). For a leak level, `lesson` is its public configuration and `authoring` is `{ "solution": "<reference fix>" }`, so its author can reopen it.
 
-A published instructor level appears in `GET /games/:id/levels`, with the playable lesson at `public_config.lesson`. Submissions use the guided-step format above. `created_by` and `authoring` are not readable by clients.
+A published instructor level appears in `GET /games/:id/levels`. A Memory Mapper level carries the playable lesson at `public_config.lesson` and uses the guided-step format above; a leak level carries the public configuration above and is graded by its game's `leak-fix` grader. IDs start with `guided-` or `memory-leaks-`. `created_by` and `authoring` are not readable by clients.
 
-An account has at most 200 levels (`409 LEVEL_LIMIT`). The server cannot run C++, so it checks a level's structure but not that its steps match its program.
+An account has at most 200 levels (`409 LEVEL_LIMIT`). For Memory Mapper levels the server checks structure and limits but does not regenerate the steps from the program; leak levels are run as described above. Migration `20261115000300_memory_leaks.sql` adds `gameId` to the level summary and stores no grader override for levels outside Memory Mapper.
 
 ## Public memory configuration
 
