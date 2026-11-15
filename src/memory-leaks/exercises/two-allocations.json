@@ -1,7 +1,0 @@
-{
-  "title": "Two allocations, two cleanups",
-  "prompt": "Both heap values need to be released. Save the result first, then clean up both pointers.",
-  "code": "int main() {\n  int* first = new int(8);\n  int* second = new int(13);\n  int sum = *first + *second;\n  return sum;\n}",
-  "solution": "int main() {\n  int* first = new int(8);\n  int* second = new int(13);\n  int sum = *first + *second;\n  delete first;\n  delete second;\n  return sum;\n}",
-  "addedLines": ["  delete first;", "  delete second;"]
-}
