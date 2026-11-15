@@ -15,10 +15,6 @@ npm run dev
 
 Open http://127.0.0.1:4173/. The server builds once. After editing source, run `npm run build` and refresh; there is no live reload.
 
-Memory-leak exercises are maintained as individual JSON files in
-`src/memory-leaks/exercises/`. The feature source is split into modules under
-`src/memory-leaks/source/`; running `npm run build` validates the exercises and
-builds the browser bundle at `src/memory-leaks/js/main.js`.
 
 To use a different port in PowerShell:
 

@@ -1049,7 +1049,7 @@ export class Double extends FloatingPointType {
 //TODO: create separate function pointer type???
 
 export function toHexadecimalString(addr: number) {
-    return "0x"+addr.toString(16);
+    return "0x" + addr.toString(16).padStart(8, "0");
 }
 
 export class PointerType<PtrTo extends PotentiallyCompleteObjectType = PotentiallyCompleteObjectType> extends AtomicType {

@@ -47430,7 +47430,7 @@ Double.DOUBLE = new Double();
 // });
 //TODO: create separate function pointer type???
 function toHexadecimalString(addr) {
-    return "0x" + addr.toString(16);
+    return "0x" + addr.toString(16).padStart(8, "0");
 }
 exports.toHexadecimalString = toHexadecimalString;
 class PointerType extends AtomicType {
