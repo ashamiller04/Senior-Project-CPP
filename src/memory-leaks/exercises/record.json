@@ -1,0 +1,7 @@
+{
+  "title": "A dynamically allocated record",
+  "prompt": "This record is created with new. Release it after copying its value out of the object.",
+  "code": "class Record {\npublic:\n  int value;\n};\n\nint main() {\n  Record* record = new Record;\n  record->value = 9;\n  int result = record->value;\n  return result;\n}",
+  "solution": "class Record {\npublic:\n  int value;\n};\n\nint main() {\n  Record* record = new Record;\n  record->value = 9;\n  int result = record->value;\n  delete record;\n  return result;\n}",
+  "addedLines": ["  delete record;"]
+}

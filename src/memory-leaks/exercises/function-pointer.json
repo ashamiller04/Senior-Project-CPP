@@ -1,0 +1,7 @@
+{
+  "title": "A pointer passed to a function",
+  "prompt": "The helper updates the heap value, but main still owns the allocation. Release it after saving the result.",
+  "code": "void addOne(int* value) {\n  *value = *value + 1;\n}\n\nint main() {\n  int* count = new int(4);\n  addOne(count);\n  int result = *count;\n  return result;\n}",
+  "solution": "void addOne(int* value) {\n  *value = *value + 1;\n}\n\nint main() {\n  int* count = new int(4);\n  addOne(count);\n  int result = *count;\n  delete count;\n  return result;\n}",
+  "addedLines": ["  delete count;"]
+}

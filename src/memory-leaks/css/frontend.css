@@ -1,0 +1,430 @@
+
+.CodeMirror {
+  height: 100% !important;
+}
+
+.nav-tabs > li.disabled {
+  cursor: not-allowed;
+}
+
+.nav-tabs > li.disabled > a {
+  pointer-events: none;
+}
+
+.lobster-simulation-height {
+  height: calc(100vh - 60px);
+}
+
+.lobster-simulation-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr);
+  gap: 6px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.lobster-simulation-code,
+.lobster-simulation-code-column,
+.lobster-simulation-right {
+  min-width: 0;
+  min-height: 0;
+}
+
+.lobster-simulation-code-column,
+.lobster-simulation-right {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.lobster-simulation-code-column .memory-leak-code-area {
+  flex: 1 1 0;
+}
+
+.lobster-simulation-right {
+  overflow: hidden;
+}
+
+.lobster-simulation-controls {
+  flex: 0 0 auto;
+}
+
+.lobster-simulation-step-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  margin-bottom: 6px;
+}
+
+.lobster-simulation-code {
+  position: relative;
+  overflow: auto;
+}
+
+.lobster-simulation-code .codeStack {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  white-space: nowrap;
+}
+
+.lobster-simulation-memory {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.lobster-simulation-memory-title,
+.lobster-memcheck-title {
+  font-size: 9pt;
+  font-weight: bold;
+  text-align: center;
+}
+
+.lobster-simulation-memory-title {
+  flex: 0 0 auto;
+  margin: 5px 0;
+}
+
+.lobster-simulation-memory-canvas {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.lobster-simulation-memory-canvas > .lobster-memory {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+}
+
+.lobster-simulation-memory .code-memoryStack,
+.lobster-simulation-memory .code-memoryHeap,
+.lobster-simulation-memory .code-memoryTemporaryObjects {
+  max-width: 100%;
+}
+
+.lobster-simulation-check {
+  flex: 0 0 auto;
+  min-height: 0;
+  margin-top: 6px;
+  overflow: auto;
+}
+
+.lobster-simulation-check .lobster-memcheck {
+  flex: 0 0 auto;
+  min-height: 180px;
+  overflow: hidden;
+}
+
+.lobster-memcheck-title {
+  margin-bottom: 3px;
+}
+
+.lobster-memcheck-contents {
+  height: 180px;
+  min-height: 150px;
+  margin: 0;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid #444;
+  border-radius: 3px;
+  background: #111;
+  color: #dfe6e9;
+  font-size: 8pt;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.memory-leak-game {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.memory-leak-game-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: baseline;
+  gap: 16px;
+  padding: 4px 0 8px;
+}
+
+.memory-leak-game-header h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.memory-leak-game-header p {
+  margin: 0;
+  color: #555;
+}
+
+.memory-leak-exercise-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex: 0 0 auto;
+  padding: 4px 8px 8px;
+}
+
+.memory-leak-exercise-heading h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.memory-leak-exercise-heading p {
+  margin: 0;
+}
+
+.memory-leak-exercise-heading .memory-leak-submit {
+  flex: 0 0 auto;
+}
+
+.memory-leak-game .btn-primary-muted,
+.memory-leak-game .btn-success-muted {
+  color: #ffffff;
+  background-color: #0021a5;
+  border-color: #708db7;
+}
+
+.memory-leak-game .btn-primary-muted:hover,
+.memory-leak-game .btn-primary-muted:focus,
+.memory-leak-game .btn-success-muted:hover,
+.memory-leak-game .btn-success-muted:focus {
+  background-color: #293e68;
+  border-color: #9bc1ff;
+}
+
+.memory-leak-game .btn-warning-muted {
+  color: #ffffff;
+  background-color: #a33a18;
+  border-color: #fa4616;
+}
+
+.memory-leak-game .btn-warning-muted:hover,
+.memory-leak-game .btn-warning-muted:focus {
+  background-color: #c34d20;
+  border-color: #ff9461;
+}
+
+.memory-leak-simulation-panel {
+  position: relative;
+  flex: 1 1 0;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding-bottom: 48px;
+  overflow: hidden;
+}
+
+.memory-leak-simulation-panel .runningProgress {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  margin: 5px 20px 5px 5px;
+  padding: 5px;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.memory-leak-simulation-panel .lobster-simulation-layout {
+  height: 100%;
+}
+
+.memory-leak-code-area {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.memory-leak-code-area .lobster-source-pane {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.memory-leak-code-area .codeMirrorEditor {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.memory-leak-code-area .codeStack {
+  position: relative;
+  inset: auto;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  display: none;
+}
+
+.memory-leak-code-area.is-simulating .lobster-source-pane {
+  display: none;
+}
+
+.memory-leak-code-area.is-simulating .codeStack {
+  display: block;
+}
+
+.memory-leak-feedback {
+  display: none;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.memory-leak-feedback-correct {
+  color: #155724;
+  background: #d4edda;
+}
+
+.memory-leak-feedback-incorrect {
+  color: #721c24;
+  background: #f8d7da;
+}
+
+.memory-leak-feedback h3 {
+  margin: 8px 0 4px;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.memory-leak-solution {
+  max-height: 140px;
+  margin: 0;
+  overflow: auto;
+  padding: 6px;
+  background: #272822;
+  color: #f8f8f2;
+  font-size: 9pt;
+}
+
+.memory-leak-solution-added {
+  color: #ff6b6b;
+}
+
+/* Match the main game's dark UF blue and orange palette. */
+body {
+  background: #151922;
+  color: #edf0f5;
+}
+
+.memory-leak-game-header p,
+.memory-leak-exercise-heading p {
+  color: #b5becd;
+}
+
+.memory-leak-exercise-heading {
+  background: #202632;
+  border: 1px solid #455065;
+  border-radius: 3px;
+}
+
+.memory-leak-exercise-heading h2 {
+  color: #edf0f5;
+}
+
+.memory-leak-simulation-panel {
+  background: #202632;
+  border: 1px solid #455065;
+  border-radius: 3px;
+}
+
+.memory-leak-simulation-panel .runningProgress {
+  background: #2a3549;
+  color: #edf0f5;
+  border: 1px solid #708db7;
+}
+
+.lobster-simulation-right {
+  background: #1b212c;
+  border-left: 1px solid #455065;
+}
+
+.lobster-simulation-memory-title,
+.lobster-memcheck-title {
+  color: #dbe6ff;
+}
+
+.lobster-simulation-memory,
+.lobster-simulation-io {
+  background: #202b42;
+  border: 1px solid #405a90;
+}
+
+.lobster-memcheck-contents {
+  background: #1b212c;
+  border-color: #455065;
+  color: #dfe6f5;
+}
+
+.memory-leak-feedback-correct {
+  color: #c9f5de;
+  background: #12392a;
+  border: 1px solid #6fd6a4;
+}
+
+.memory-leak-feedback-incorrect {
+  color: #ffc6cc;
+  background: #4a1820;
+  border: 1px solid #ff8794;
+}
+
+.memory-leak-solution {
+  background: #1b212c;
+  color: #edf0f5;
+  border: 1px solid #455065;
+}
+
+.memory-leak-solution-added {
+  color: #ff9461;
+}
+
+@media (max-width: 900px) {
+  .lobster-simulation-layout {
+    grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .memory-leak-game {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
+
+  .memory-leak-simulation-panel {
+    flex: 0 0 auto;
+    height: auto;
+  }
+
+  .memory-leak-simulation-panel .lobster-simulation-layout {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(520px, 75vh) minmax(520px, 75vh);
+  }
+
+  .memory-leak-code-area {
+    min-height: 360px;
+  }
+}
+
+#lobster-left-sidebar > .panel > .panel-collapse .panel-body {
+  min-height: 70vh;
+  max-height: 70vh;
+  overflow-y: auto;
+}

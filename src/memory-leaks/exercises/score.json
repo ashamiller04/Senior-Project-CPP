@@ -1,0 +1,7 @@
+{
+  "title": "A score that never gets released",
+  "prompt": "The result is saved before the heap value is needed no more. Release the allocation before returning.",
+  "code": "int main() {\n  int* score = new int(42);\n  int result = *score;\n  return result;\n}",
+  "solution": "int main() {\n  int* score = new int(42);\n  int result = *score;\n  delete score;\n  return result;\n}",
+  "addedLines": ["  delete score;"]
+}
