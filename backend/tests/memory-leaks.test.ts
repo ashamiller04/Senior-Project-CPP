@@ -61,9 +61,45 @@ describe("leak-fix grader runs the program in Lobster", () => {
     assert.match(early.feedback.message, /already freed/);
     const changed = grade(score, "int main() {\n  int* score = new int(42);\n  delete score;\n  return 0;\n}");
     assert.deepEqual([changed.feedback.status, changed.correct], ["wrong_result", false]);
-    assert.match(changed.feedback.message, /returns 0 instead of 42/);
+    assert.equal(changed.feedback.message, "No memory leaks, but main returns 0, a different value than the original program. A fix should only add cleanup.");
+    assert.doesNotMatch(changed.feedback.message, /42/);
     const printed = grade(score, "#include <iostream>\nusing namespace std;\nint main() {\n  int* score = new int(42);\n  int result = *score;\n  delete score;\n  cout << result;\n  return result;\n}");
-    assert.match(printed.feedback.message, /prints different output/);
+    assert.match(printed.feedback.message, /prints different output than the original program/);
+  });
+
+  test("a fix must keep the starter's allocations", () => {
+    const fake = grade(array, "int main(){ return 15; }");
+    assert.deepEqual([fake.correct, fake.score, fake.feedback.status, fake.feedback.leaks], [false, 0, "removed_allocation", []]);
+    assert.equal(fake.feedback.message, "Your program no longer allocates the int[3] that the original creates. Keep the allocation and free it.");
+    const record = content.exercises.find((exercise) => exercise.id === "record")!;
+    assert.match(grade(record, "int main(){ return 9; }").feedback.message, /no longer allocates the Record/);
+    const two = content.exercises.find((exercise) => exercise.id === "two-allocations")!;
+    assert.equal(grade(two, "int main() {\n  int* first = new int(8);\n  int sum = *first + 13;\n  delete first;\n  return sum;\n}").feedback.status, "removed_allocation");
+    for (const exercise of content.exercises) assert.equal(grade(exercise, exercise.solution).correct, true, exercise.id);
+    // A starter that cannot run is the level's fault, never the student's.
+    assert.throws(() => gradeLeakFix({ ...config(score), code: "int main() {\n  int* p = nullptr;\n  return *p;\n}" }, { code: score.solution }, { code: score.solution }),
+      (error: ApiError) => error.status === 500);
+  });
+
+  test("programs that would exhaust the function's memory or CPU stop with a runtime_error", () => {
+    const cases: [string, RegExp][] = [
+      ["int g[10000000];\nint main() { return 42; }", /array of 10,000,000 elements .* limited to 32 KiB/],
+      ["int main() {\n  int a[10000000];\n  return 42;\n}", /array of 10,000,000 elements .* limited to 32 KiB/],
+      ["int g[1000000];\nint main() { return 42; }", /array of 1,000,000 elements/],
+      [`#include <iostream>\nusing namespace std;\nint main() {\n  while (true) {\n    cout << "${"x".repeat(11000)}";\n  }\n}`, /printed more than 64 KB of output/],
+      ["int main() {\n  for (int i = 0; i < 100000; i++) {\n    new char('a');\n  }\n  return 42;\n}", /did not finish within 20,000 steps/],
+      ["int main() {\n  for (int i = 0; i < 100000; i++) {\n    char* p = new char[256];\n    delete[] p;\n  }\n  return 42;\n}", /created more than 50,000 objects/],
+    ];
+    for (const [code, message] of cases) {
+      globalThis.gc?.();
+      const heap = process.memoryUsage().heapUsed, started = performance.now();
+      const result = grade(score, code);
+      const ms = performance.now() - started, grewMB = (process.memoryUsage().heapUsed - heap) / 1e6;
+      assert.deepEqual([result.correct, result.feedback.status], [false, "runtime_error"], code.slice(0, 40));
+      assert.match(result.feedback.message, message);
+      // Loose bounds: hosted functions have about 256 MB and 2 s of CPU.
+      assert.ok(ms < 3000 && grewMB < 150, `${code.slice(0, 40)}: ${ms.toFixed(0)} ms, ${grewMB.toFixed(0)} MB`);
+    }
   });
 
   test("programs that do not compile, loop forever, or wait for input fail without hanging", () => {
@@ -178,6 +214,9 @@ describe("Memory Leak Fix-It over the seeded database", () => {
     assert.match((await (await save({ solution: score.code })).json()).error.message, /solution still leaks/);
     assert.match((await (await save({ solution: "int main() {" })).json()).error.message, /solution cannot run/);
     assert.match((await (await save({ code: "int main() {" })).json()).error.message, /starter program must run and leak/);
+    const dropped = await save({ solution: "int main() {\n  return 42;\n}" });
+    assert.equal(dropped.status, 422);
+    assert.equal((await dropped.json()).error.message, "The solution no longer allocates the int that the starter creates. A fix should only add cleanup.");
     assert.match((await (await save({ prompt: "" })).json()).error.message, /prompt/);
     assert.match((await (await save({ objective: "" })).json()).error.message, /gameId, title, prompt, code, and solution/);
     assert.equal((await handler(request("/instructor/levels", { gameId: "memory-leaks", title: "x", prompt: "y", code: score.code, solution: score.solution }, DEMO_TOKEN))).status, 403);
@@ -208,5 +247,9 @@ describe("Memory Leak Fix-It over the seeded database", () => {
     assert.deepEqual(stored.publicConfig, { kind: "leak-fix", title: "T", prompt: "P", code: score.code });
     assert.deepEqual(stored.solution, { code: score.solution });
     assert.throws(() => parseLevelDefinition({ gameId: "memory-leaks", title: "T", prompt: "P", code: "", solution: score.solution }), /starter program/);
+    // Every seeded exercise passes instructor verification.
+    for (const exercise of content.exercises) {
+      assert.doesNotThrow(() => buildStoredLevel(exercise.levelId, parseLevelDefinition({ gameId: "memory-leaks", title: exercise.title, prompt: exercise.prompt, code: exercise.code, solution: exercise.solution })), exercise.id);
+    }
   });
 });

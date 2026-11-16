@@ -944,11 +944,12 @@ $('exit-preview').addEventListener('click', () => {
   loadLesson(0);
   shell.go('author');
 });
-const treasure = createTreasureGame({ memoryPrefix: PROGRESS_KEY });
+// Server progress for each online game loads on sign-in, so the home cards are right before a game opens.
+const treasure = createTreasureGame({ memoryPrefix: PROGRESS_KEY, onProgress: () => shell?.refreshHome() });
 // Memory Leak Fix-It: one client records checks and reaches the instructor routes for its levels.
 const leakClient = createGameClient({ gameId: 'memory-leaks', onStatus: showLeakSync });
 const leakStore = createLeakLevelStore(leakClient, globalThis.localStorage, new Set(leakContent.exercises.map(exercise => exercise.levelId)));
-const leaks = createLeakGame({ memoryPrefix: PROGRESS_KEY, client: leakClient, store: leakStore, onExitPreview: () => { leaks.clearPreview(); shell.go('author'); } });
+const leaks = createLeakGame({ memoryPrefix: PROGRESS_KEY, client: leakClient, store: leakStore, onExitPreview: () => { leaks.clearPreview(); shell.go('author'); }, onProgress: () => shell?.refreshHome() });
 const leakAuthor = startLeakAuthor({
   store: leakStore,
   onPublished: () => leaks.refreshLevels(),

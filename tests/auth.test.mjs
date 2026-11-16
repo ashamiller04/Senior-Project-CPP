@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { authErrorMessage, createPreviewAuth, createSupabaseAuth, LINK_ERROR, SUPABASE_STORAGE_KEY, validateCredentials } from '../src/auth.js';
+import { authErrorMessage, createPreviewAuth, createSupabaseAuth, LINK_ERROR, ROLE_RETRY_MS, SUPABASE_STORAGE_KEY, validateCredentials } from '../src/auth.js';
 import { createApiClient } from '../src/api.js';
 
 const URL_BASE = 'https://project.example.test';
@@ -248,4 +248,74 @@ test('without a user token the API client records nothing, so guests stay local'
   await api.loadProgress();
   assert.equal(calls, 1);
   assert.deepEqual(statuses, ['offline', 'saved']);
+});
+
+test('a failed role lookup is not kept: it is asked again at most every 15 s, and listeners hear the real role', async () => {
+  let clock = 1_000_000, me = 'offline';
+  const { requests, fetchImpl } = backend({
+    'POST /auth/v1/token': () => json(200, tokenResponse('user-9', 'ivy@ufl.edu', 'Ivy')),
+    'GET /functions/v1/game-api/me': () => {
+      if (me === 'offline') throw new TypeError('offline');
+      return me === 'busy' ? json(503, {}) : json(200, { id: 'user-9', role: 'instructor' });
+    }
+  });
+  const auth = adapter(fetchImpl, memoryStorage(), { now: () => clock });
+  await auth.ready;
+  const seen = [];
+  auth.onChange(session => seen.push(session));
+  const lookups = () => requests.filter(request => request.path.endsWith('/me')).length;
+  assert.equal((await auth.signIn({ email: 'ivy@ufl.edu', password: 'password1' })).role, 'student', 'Plays as a student meanwhile');
+  assert.equal(lookups(), 1);
+  me = 'busy';
+  auth.current(); await tick();
+  assert.equal(lookups(), 1, 'No request before the pause ends');
+  clock += ROLE_RETRY_MS;
+  auth.current(); auth.current(); await tick();
+  assert.equal(lookups(), 2, 'One request per pause, however often the shell asks');
+  assert.equal(auth.current().role, 'student', 'A server error is not kept either');
+  me = 'up';
+  clock += ROLE_RETRY_MS;
+  auth.current(); await tick();
+  assert.equal(lookups(), 3);
+  assert.equal(auth.current().role, 'instructor');
+  assert.equal(seen.at(-1).role, 'instructor', 'The shell hears the change and can show Create a level');
+  clock += ROLE_RETRY_MS;
+  auth.current(); await tick();
+  assert.equal(lookups(), 3, 'The real role is kept');
+});
+
+/** A fetch whose replies the test releases one at a time. */
+function heldFetch() {
+  const calls = [];
+  const fetchImpl = (url, init = {}) => new Promise(resolve => calls.push({ url, init, resolve }));
+  return { calls, fetchImpl };
+}
+
+test('API client: a retried move keeps its token; a queued move and a late progress reply are dropped after the account changes', async () => {
+  const progress = [], auths = [];
+  const api = createApiClient({ base: API, anonKey: 'anon-key', token: '', retryDelays: [1000], onProgress: items => progress.push(...items),
+    wait: async () => { api.setToken('token-b'); },
+    fetchImpl: async (url, init) => { auths.push(new Headers(init.headers).get('Authorization')); return auths.length === 1 ? json(503, {}) : json(201, { progress: { levelId: 'guided-frames', completed: true } }); } });
+  api.setToken('token-a');
+  assert.equal(await api.recordMove({ lessonId: 'frames', levelVersion: 2, stepIndex: 0, choice: 'x', target: 'stack' }), null);
+  assert.deepEqual(auths, ['Bearer token-a', 'Bearer token-a'], 'The retry is never sent under the next account');
+  assert.deepEqual(progress, [], 'The reply does not mark progress for the next account');
+
+  const held = heldFetch();
+  const statuses = [];
+  const queuedApi = createApiClient({ base: API, anonKey: 'anon-key', token: 'token-a', fetchImpl: held.fetchImpl, onProgress: items => progress.push(...items), onStatus: status => statuses.push(status) });
+  const first = queuedApi.recordMove({ lessonId: 'frames', levelVersion: 2, stepIndex: 0, choice: 'x', target: 'stack' });
+  const queued = queuedApi.recordMove({ lessonId: 'frames', levelVersion: 2, stepIndex: 1, choice: 'y', target: 'heap' });
+  const loading = queuedApi.loadProgress();
+  await tick();
+  assert.equal(held.calls.length, 2, 'The first move and the progress request are in flight');
+  queuedApi.setToken('');
+  held.calls[0].resolve(json(201, { progress: { levelId: 'guided-frames', completed: true } }));
+  held.calls[1].resolve(json(200, { progress: [{ levelId: 'guided-frames', levelVersion: 2, completed: true }] }));
+  assert.equal(await first, null);
+  assert.equal(await queued, null);
+  assert.deepEqual(await loading, []);
+  assert.equal(held.calls.length, 2, 'The queued move is never sent');
+  assert.deepEqual(progress, []);
+  assert.equal(statuses.at(-1), 'offline');
 });

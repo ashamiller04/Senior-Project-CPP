@@ -40,7 +40,7 @@ Unknown or repeated query parameters are rejected. IDs use lowercase letters, di
 }
 ```
 
-Generate `submissionId` once for each deliberate check, and reuse it only when retrying that same request. Never regenerate it for a transport retry. It is scoped to the user. Object key order is ignored by hashing; array order and value string representation are significant. A changed payload with the same ID is a conflict, not a replacement.
+Generate `submissionId` once for each deliberate check, and reuse it only when retrying that same request. Never regenerate it for a transport retry. Do not retry `546` or a body with `WORKER_LIMIT`: the function ran out of memory or CPU, and the same answer would again; `src/game-api.js` reports it as not saved. It is scoped to the user. Object key order is ignored by hashing; array order and value string representation are significant. A changed payload with the same ID is a conflict, not a replacement.
 
 Empty cells are omitted from `placements`, not sent as null. An empty placements array is a valid incomplete check. Values must be strings: signed 32-bit decimal integers or `0x` hexadecimal addresses up to 64 bits. Hex case/leading zeros compare numerically during grading. Duplicate destination IDs, unknown cells, malformed values, and extra answer fields are rejected. Repeated values at different destinations are allowed. Tile IDs are frontend identities; they are not used to claim correctness or enforce a one-use value pool.
 
@@ -150,14 +150,27 @@ Game `memory-leaks` (grader key `leak-fix`) publishes the five exercises of `con
 
 The private solution is the reference fix, `{ "code": "<full program>" }`. The answer is exactly `{ "code": "<full program>" }`: a string of 1 to 12,000 characters with no control characters other than tab and line breaks. Anything else answers `422 INVALID_ANSWER`. The whole request must still fit the 16 KiB body limit.
 
-**The server runs the program.** The grader runs the submitted program in the same Lobster engine as the browser (`lobster-vis@1.0.34`; `_shared/lobster/` is a test-checked copy of `src/leak-check.js` and `src/engine.js`), and runs the reference fix for the expected result. The engine's limits bound the work: 20,000 steps, 32 frames, 32 KiB of live heap, and 256 array elements. Checks run in this order:
+**The server runs the program.** The grader runs the submitted program in the same Lobster engine as the browser (`lobster-vis@1.0.34`; `_shared/lobster/` is a test-checked copy of `src/leak-check.js` and `src/engine.js`), runs the reference fix for the expected result, and runs the starter for the allocations a fix must keep. The starter comes from the level's public configuration (`public_config.code`), the same program the student received, so this check needs no private data. The browser runs it with the same starter. Reference results and starter profiles are cached per function instance.
+
+The engine's limits bound the work, and each runs before Lobster allocates the memory involved:
+
+- 20,000 steps, 32 frames, and 1 second of wall time per check (read every 64 steps).
+- 32 KiB per object (static, stack, temporary, or heap; arrays included), 32 KiB of globals, 32 KiB of stack, and 32 KiB of live heap. Heap arrays may have at most 256 elements.
+- 65,536 declared array elements in total, checked while compiling, because Lobster expands array initialization per element.
+- 50,000 objects created per run, counting each element and member, because Lobster keeps freed objects reachable.
+- 64 KB of output.
+
+Exceeding a limit is a `runtime_error` with its own message, such as "The program declares an array of 10,000,000 elements (40,000,000 bytes). Each object in this sandbox is limited to 32 KiB (32,768 bytes)." An unexpected failure inside the checker answers `422 INVALID_ANSWER` ("The program could not be checked within the server's limits. Simplify it and try again.") rather than a 500.
+
+Checks run in this order:
 
 | `status` | When | Example message |
 | --- | --- | --- |
 | `compile_error` | The program does not compile | `The program does not compile. Line 3: …` |
 | `runtime_error` | Undefined behavior, a crash, a failed assertion, a step/frame/heap limit, or input with `cin` | `Line 5 deletes memory that was already freed. Delete each allocation exactly once.` |
 | `leaked` | A heap object is still allocated after `main` returns | `The program finishes, but 1 allocation is never freed: the int[3] created on line 2.` |
-| `wrong_result` | `main` returns a different or invalid value (such as one read after `delete`), or prints different output, than the reference | `No memory leaks, but main now returns 0 instead of 42. …` |
+| `removed_allocation` | The run makes fewer allocations than the starter, or lacks one of its allocated types (a multiset of types such as `int[3]`, `int`, `Record`; extra freed allocations are allowed) | `Your program no longer allocates the int[3] that the original creates. Keep the allocation and free it.` |
+| `wrong_result` | `main` returns a different or invalid value (such as one read after `delete`), or prints different output, than the reference. The expected value and output are never shown. | `No memory leaks, but main returns 0, a different value than the original program. A fix should only add cleanup.` |
 | `correct` | None of the above | `Every allocation is freed, and main still returns 42.` |
 
 Double `delete`, `delete` on memory from `new[]`, `delete[]` on a single object, and deleting an address that did not come from `new` each have their own `runtime_error` message. A `main` without `return` returns 0.
@@ -166,7 +179,7 @@ Double `delete`, `delete` on memory from `new[]`, `delete[]` on a single object,
 {"kind":"leak-fix","status":"leaked","message":"…","leaks":[{"type":"int","size":4,"line":2}]}
 ```
 
-`leaks` lists allocations still live after `main` returned: type, size in bytes, and the line of their `new` (or `null`). Score is 100 or 0, so one correct fix completes the level. The browser runs the same check first for immediate feedback, and alone when offline. With a backend it posts one submission per **Check fix**, and the server's verdict is the one recorded. A level whose reference fails or leaks is `500 INVALID_LEVEL_CONFIGURATION`.
+`leaks` lists allocations still live after `main` returned: type, size in bytes, and the line of their `new` (or `null`). Score is 100 or 0, so one correct fix completes the level. The browser runs the same check first for immediate feedback, and alone when offline. With a backend it posts one submission per **Check fix**, and the server's verdict is the one recorded. A level whose reference fails or leaks, or whose starter cannot run, is `500 INVALID_LEVEL_CONFIGURATION`.
 
 ## Instructor levels
 
@@ -193,7 +206,7 @@ Create and draft requests may be up to 256 KiB:
 { "gameId": "memory-leaks", "title": "Lost total", "prompt": "Free the heap value before main returns.", "code": "<starter program>", "solution": "<reference fix>" }
 ```
 
-The title is up to 120 characters, the prompt 1 to 300, and each program 1 to 12,000. **The server runs both programs** before saving: the starter must compile, run, and leak, and the solution must pass the leak-fix check above. Otherwise it answers `422 INVALID_LEVEL` with the reason, such as "The starter program already frees all of its memory. It needs a leak to fix." Publishing publishes the newest saved version, which has passed this check.
+The title is up to 120 characters, the prompt 1 to 300, and each program 1 to 12,000. **The server runs both programs** before saving: the starter must compile, run, and leak, and the solution must pass the leak-fix check above, including keeping every allocation the starter makes ("The solution no longer allocates the int that the starter creates. A fix should only add cleanup."). Otherwise it answers `422 INVALID_LEVEL` with the reason, such as "The starter program already frees all of its memory. It needs a leak to fix." Publishing publishes the newest saved version, which has passed this check.
 
 `lesson` has the shape of a `content/puzzles.json` lesson, plus an optional `fileName`: the name shown above the code, up to 60 characters, defaulting to `main.cpp`. Each step's `when` must be `{ "step": n }`, and every wrong card needs a message. Invalid content answers `422 INVALID_LEVEL` with a message naming the problem. The server stores the title and objective from the request, and derives the grader's private solution from the steps.
 

@@ -12,17 +12,20 @@ export const sameAddress = (a, b) => {
   try { return BigInt(a) === BigInt(b); } catch { return false; }
 };
 
+/** Lowercase hex, as Memory Mapper shows addresses; leading zeros stay as authored. */
+export const displayAddress = address => String(address ?? '').toLowerCase();
+
 /** Offline check, matching the backend's pick-target grader. */
 export function gradeChoice(problem, choiceId) {
   const chest = problem.chests.find(item => item.id === choiceId);
   if (!chest) return null;
   const correct = choiceId === problem.answer;
-  const pointer = problem.map;
+  const pointer = problem.map, stored = displayAddress(pointer.address);
   return {
     correct, chest,
     message: correct
-      ? `${pointer.name} stores ${pointer.address}, the address of ${chest.name}. Following the map leads to this chest.`
-      : `&${chest.name} is ${chest.address}, but ${pointer.name} stores ${pointer.address}. Compare the address on the map with each chest’s address.`
+      ? `${pointer.name} stores ${stored}, the address of ${chest.name}. Following the map leads to this chest.`
+      : `&${chest.name} is ${displayAddress(chest.address)}, but ${pointer.name} stores ${stored}. Compare the address on the map with each chest’s address.`
   };
 }
 

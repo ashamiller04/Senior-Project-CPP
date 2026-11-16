@@ -8,7 +8,10 @@ import { pathToFileURL } from 'node:url';
 
 const portable = process.argv.includes('--portable');
 const url = portable ? pathToFileURL(resolve('portable/C++ Puzzles.html')).href : (process.env.MEMORY_MAPPER_URL || 'http://127.0.0.1:4173');
-const { problems } = JSON.parse(readFileSync('content/treasure.json', 'utf8'));
+// Addresses are shown in lowercase, like Memory Mapper, with the authored leading zeros.
+const lower = item => ({ ...item, address: item.address.toLowerCase() });
+const problems = JSON.parse(readFileSync('content/treasure.json', 'utf8')).problems
+  .map(problem => ({ ...problem, map: lower(problem.map), chests: problem.chests.map(lower) }));
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const errors = [], requests = [];
 let alerted = false;
@@ -47,6 +50,7 @@ try {
   const chestButton = id => page.getByRole('button', { name: `Chest ${id.replace(/\D/g, '')}` });
   assert.equal(await page.locator('#treasure-open').isDisabled(), true, 'Nothing to open before a chest is selected');
   assert.match(await page.locator('#treasure-prompt').textContent(), new RegExp(`stores the address ${first.map.address}`));
+  assert.equal(first.map.address, '0x00500ba1');
   // Keyboard selection works like a click.
   await chestButton(wrong.id).focus();
   await page.keyboard.press('Enter');

@@ -28,7 +28,7 @@
       "id": "record",
       "levelId": "memory-leaks-record",
       "title": "A dynamically allocated record",
-      "prompt": "This record is created with new. Release it after copying its value out of the object.",
+      "prompt": "This record is created with new. Release it after its value is copied into result.",
       "code": "class Record {\npublic:\n  int value;\n};\n\nint main() {\n  Record* record = new Record;\n  record->value = 9;\n  int result = record->value;\n  return result;\n}",
       "solution": "class Record {\npublic:\n  int value;\n};\n\nint main() {\n  Record* record = new Record;\n  record->value = 9;\n  int result = record->value;\n  delete record;\n  return result;\n}",
       "addedLines": [
@@ -39,7 +39,7 @@
       "id": "score",
       "levelId": "memory-leaks-score",
       "title": "A score that never gets released",
-      "prompt": "The result is saved before the heap value is needed no more. Release the allocation before returning.",
+      "prompt": "The result is saved before the heap value is no longer needed. Release the allocation before returning.",
       "code": "int main() {\n  int* score = new int(42);\n  int result = *score;\n  return result;\n}",
       "solution": "int main() {\n  int* score = new int(42);\n  int result = *score;\n  delete score;\n  return result;\n}",
       "addedLines": [
@@ -49,7 +49,7 @@
     {
       "id": "two-allocations",
       "levelId": "memory-leaks-two-allocations",
-      "title": "Two allocations, two cleanups",
+      "title": "Two heap values",
       "prompt": "Both heap values need to be released. Save the result first, then clean up both pointers.",
       "code": "int main() {\n  int* first = new int(8);\n  int* second = new int(13);\n  int sum = *first + *second;\n  return sum;\n}",
       "solution": "int main() {\n  int* first = new int(8);\n  int* second = new int(13);\n  int sum = *first + *second;\n  delete first;\n  delete second;\n  return sum;\n}",

@@ -84,6 +84,8 @@ export function createAuth() {
 
 export const SUPABASE_STORAGE_KEY = 'memory-mapper.auth.v1';
 const ROLES = ['student', 'instructor', 'admin'];
+// After a failed role lookup the account plays as a student and asks again at most this often.
+export const ROLE_RETRY_MS = 15000;
 const AUTH_MESSAGES = {
   invalid_credentials: 'Email or password is incorrect.',
   email_not_confirmed: 'Confirm your email first. Open the link we sent you, then sign in.',
@@ -132,7 +134,7 @@ const displayName = user => String(user?.user_metadata?.display_name ?? '').trim
  * Role comes from the backend's GET /me, never from the client or user metadata.
  */
 export function createSupabaseAuth({ url, anonKey, apiBase = '', storage = globalThis.localStorage,
-  fetchImpl = (...args) => globalThis.fetch(...args), Client = AuthClient, clientOptions = {},
+  fetchImpl = (...args) => globalThis.fetch(...args), Client = AuthClient, clientOptions = {}, now = () => Date.now(),
   redirectTo = () => `${globalThis.location.origin}${globalThis.location.pathname}` }) {
   const store = safeStorage(storage);
   const client = new Client({ url: `${url.replace(/\/+$/, '')}/auth/v1`, headers: { apikey: anonKey },
@@ -141,28 +143,46 @@ export function createSupabaseAuth({ url, anonKey, apiBase = '', storage = globa
     detectSessionInUrl: true, flowType: 'implicit', fetch: fetchImpl, ...clientOptions });
   const api = apiBase.replace(/\/+$/, '');
   const roles = new Map(), listeners = new Set();
-  let session = null, userId = null, recovering = false, linkError = '', busy = 0;
+  let session = null, userId = null, recovering = false, linkError = '', busy = 0, roleRetryAt = 0, roleLookup = null;
   try {
     const saved = JSON.parse(store.getItem(SESSION_KEY));
     if (saved?.kind === 'guest') session = { kind: 'guest', name: 'Guest' };
   } catch { /* Storage is optional. */ }
   const emit = () => { for (const listener of listeners) listener(session); };
+  // Asks again for a role that failed to load; listeners hear about it when it changes.
+  function retryRole() {
+    if (session?.kind !== 'account' || roles.has(userId) || roleLookup || now() < roleRetryAt) return;
+    const id = userId;
+    roleRetryAt = now() + ROLE_RETRY_MS;
+    roleLookup = fetchRole(session.token).then(role => {
+      if (!role || id !== userId || session?.kind !== 'account') return;
+      roles.set(id, role);
+      if (role !== session.role) { session = { ...session, role }; emit(); }
+    }, () => {}).finally(() => { roleLookup = null; });
+  }
 
+  // Resolves null when the role could not be read (network, timeout, server error); that is not cached.
   async function fetchRole(token) {
     if (!api) return 'student';
     let response;
     try {
       response = await fetchImpl(`${api}/me`, { headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
         ...(globalThis.AbortSignal?.timeout ? { signal: AbortSignal.timeout(10000) } : {}) });
-    } catch { return 'student'; } // The backend still checks the role on every instructor call.
+    } catch { return null; }
     if (response.status === 401) throw userError('This account is no longer available.');
-    const data = response.ok ? await response.json().catch(() => ({})) : {};
-    return ROLES.includes(data?.role) ? data.role : 'student';
+    if (!response.ok) return null;
+    const data = await response.json().catch(() => null);
+    if (!data) return null;
+    return ROLES.includes(data.role) ? data.role : 'student';
   }
   async function adopt(next) {
-    if (!roles.has(next.user.id)) roles.set(next.user.id, await fetchRole(next.access_token));
+    if (!roles.has(next.user.id)) {
+      const role = await fetchRole(next.access_token);
+      if (role) roles.set(next.user.id, role); else roleRetryAt = now() + ROLE_RETRY_MS;
+    }
     userId = next.user.id;
-    session = { kind: 'account', name: displayName(next.user), email: next.user.email ?? '', role: roles.get(next.user.id), token: next.access_token };
+    // The backend still checks the role on every instructor call, so the student fallback is safe.
+    session = { kind: 'account', name: displayName(next.user), email: next.user.email ?? '', role: roles.get(next.user.id) ?? 'student', token: next.access_token };
     store.removeItem(SESSION_KEY);
     return session;
   }
@@ -186,6 +206,7 @@ export function createSupabaseAuth({ url, anonKey, apiBase = '', storage = globa
     if (next.user.id === userId) session = { ...session, name: displayName(next.user), token: next.access_token };
     else try { await adopt(next); } catch { return; }
     emit();
+    retryRole();
   }
   client.onAuthStateChange((event, next) => { setTimeout(() => sync(event, next), 0); });
 
@@ -204,7 +225,7 @@ export function createSupabaseAuth({ url, anonKey, apiBase = '', storage = globa
     get recovering() { return recovering; },
     /** A failed email link, reported once. */
     get linkError() { const message = linkError; linkError = ''; return message; },
-    current: () => session,
+    current: () => { retryRole(); return session; },
     onChange(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     signIn: ({ email, password }) => own(async () => {
       const { data, error } = await client.signInWithPassword({ email: email.trim(), password });

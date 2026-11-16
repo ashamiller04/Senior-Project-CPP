@@ -1,12 +1,106 @@
 import ProgramModule from 'lobster-vis/dist/js/core/compilation/Program.js';
 import SimulationModule from 'lobster-vis/dist/js/core/runtime/Simulation.js';
+import MemoryModule from 'lobster-vis/dist/js/core/runtime/Memory.js';
+import ObjectsModule from 'lobster-vis/dist/js/core/runtime/objects.js';
+import FunctionsModule from 'lobster-vis/dist/js/core/compilation/functions.js';
+import TypesModule from 'lobster-vis/dist/js/core/compilation/types.js';
 import 'lobster-vis/dist/js/lib/standard.js';
 
 const { Program, SourceFile } = ProgramModule;
 const { Simulation } = SimulationModule;
+const { Memory } = MemoryModule;
+const { CPPObject } = ObjectsModule;
+const { RuntimeFunction } = FunctionsModule;
 const referenceLifetimes = new WeakMap();
-export const LIMITS = { source: 12000, steps: 20000, frames: 32, bytes: 32768, elements: 256 };
+// `objects` counts every object Lobster creates in one run, array elements and members included;
+// Lobster keeps freed objects reachable, so this bounds a run's memory. `declaredElements` bounds
+// the array elements a program declares, which Lobster expands one by one when it compiles.
+// `output` is in characters.
+export const LIMITS = { source: 12000, steps: 20000, frames: 32, bytes: 32768, elements: 256, objects: 50000, declaredElements: 65536, output: 65536 };
 export const hex = address => `0x${address.toString(16).toUpperCase()}`;
+
+/** Errors for exceeding the sandbox's limits; `line` is the declaration responsible, when known. */
+export const limitError = (message, line = null) => Object.assign(new Error(message), { limit: true, line });
+const declarationLine = construct => {
+  const ref = construct?.sourceReference ?? construct?.getNearestSourceReference?.();
+  return ref?.sourceFile?.name === 'main.cpp' ? ref.line : null;
+};
+const kib = LIMITS.bytes / 1024, count = value => value.toLocaleString('en-US');
+const objectLimit = () => limitError(`The program created more than ${count(LIMITS.objects)} objects. Check for a loop that keeps allocating.`);
+function checkObjectSize(type, name, line) {
+  if (type.size <= LIMITS.bytes) return;
+  throw limitError(`${line ? `Line ${line}` : 'The program'} declares ${name ? `${name}, which needs` : 'an object of'} ${count(type.size)} bytes. Each object in this sandbox is limited to ${kib} KiB (${count(LIMITS.bytes)} bytes).`, line);
+}
+
+// Objects one allocation of `type` creates: itself plus each element or member (a class is
+// estimated by its size, since every member takes at least one byte).
+const objectsIn = type => type.isBoundedArrayType() ? 1 + type.numElems * objectsIn(type.elemType) : type.isAtomicType() ? 1 : type.size + 1;
+// First object ID of each run, keyed by its Memory; `starting` covers the Simulation constructor.
+const objectBase = new WeakMap();
+let starting = null;
+function reserveObjects(memory, objects) {
+  const base = objectBase.get(memory) ?? starting;
+  if (base !== null && CPPObject._nextObjectId - base + objects > LIMITS.objects) throw objectLimit();
+}
+
+// Lobster builds an object, and every element of an array, as soon as its storage is allocated, and
+// expands an array's initialization per element when it compiles. A large declaration therefore costs
+// memory before its first step. These checks run before that happens. Patched once per loaded copy of
+// Lobster; every program and simulation shares these prototypes and module exports.
+let compiling = null;
+if (!Memory.prototype.allocateStatic.sandboxed) {
+  // Declarations construct their array types through this export (a live CommonJS binding), and
+  // the subclass keeps instanceof checks intact. Only types made while compiling are checked here;
+  // the heap check below covers new T[n] at run time.
+  const { BoundedArrayType } = TypesModule;
+  TypesModule.BoundedArrayType = class extends BoundedArrayType {
+    constructor(elemType, length) {
+      if (compiling) {
+        const bytes = elemType.size * length;
+        if (bytes > LIMITS.bytes) throw (compiling.limit = limitError(`The program declares an array of ${count(length)} elements (${count(bytes)} bytes). Each object in this sandbox is limited to ${kib} KiB (${count(LIMITS.bytes)} bytes).`));
+        compiling.elements += length;
+        if (compiling.elements > LIMITS.declaredElements) throw (compiling.limit = limitError(`The program declares more than ${count(LIMITS.declaredElements)} array elements in total. Make its arrays smaller.`));
+      }
+      super(elemType, length);
+    }
+  };
+  const allocateStatic = Memory.prototype.allocateStatic;
+  Memory.prototype.allocateStatic = function (def) {
+    const entity = def.declaredEntity, line = declarationLine(def);
+    checkObjectSize(entity.type, entity.name, line);
+    if (this.staticTop - this.staticStart + entity.type.size > LIMITS.bytes) throw limitError(`Global variables would use more than ${kib} KiB. Make them smaller.`, line);
+    reserveObjects(this, objectsIn(entity.type));
+    return allocateStatic.call(this, def);
+  };
+  Memory.prototype.allocateStatic.sandboxed = true;
+  const allocateTemporary = Memory.prototype.allocateTemporaryObject;
+  Memory.prototype.allocateTemporaryObject = function (entity) {
+    checkObjectSize(entity.type, null, null);
+    reserveObjects(this, objectsIn(entity.type));
+    return allocateTemporary.call(this, entity);
+  };
+  // A pointer to memory with no matching object makes Lobster build a placeholder of the pointee's type.
+  const dereference = Memory.prototype.dereference;
+  Memory.prototype.dereference = function (pointer) {
+    if (pointer.type.ptrTo?.size > LIMITS.bytes) throw limitError(`The program uses a pointer to an object larger than ${kib} KiB.`);
+    return dereference.call(this, pointer);
+  };
+  const pushStackFrame = RuntimeFunction.prototype.pushStackFrame;
+  RuntimeFunction.prototype.pushStackFrame = function () {
+    let bytes = 0, objects = 0;
+    for (const entity of this.model.context.functionLocals.localObjects) {
+      checkObjectSize(entity.type, entity.name, declarationLine(entity.definition));
+      bytes += entity.type.size;
+      objects += objectsIn(entity.type);
+    }
+    const memory = this.sim.memory, stack = memory.stack;
+    if (stack.top - stack.start + bytes > LIMITS.bytes) {
+      throw limitError(`Local variables would use more than ${kib} KiB of stack memory. Make arrays smaller or check for deep recursion.`, declarationLine(this.model));
+    }
+    reserveObjects(memory, objects);
+    return pushStackFrame.call(this);
+  };
+}
 
 function describe(object, name = object.name || 'allocated object', depth = 0) {
   const item = { id: String(object.objectId), name, type: object.type.toString(), address: object.address,
@@ -90,11 +184,19 @@ export function snapshot(sim) {
 
 export function compile(source) {
   if (typeof source !== 'string' || source.length > LIMITS.source) throw new Error(`Keep source under ${LIMITS.source} characters.`);
-  const program = new Program([new SourceFile('main.cpp', source)], new Set(['main.cpp']));
+  let program;
+  compiling = { elements: 0 };
+  // Lobster logs the stack of any exception that stops compilation; a size limit is expected, so skip its log.
+  const log = console.log;
+  console.log = (...args) => { if (!(typeof args[0] === 'string' && compiling?.limit?.stack === args[0])) log(...args); };
+  try { program = new Program([new SourceFile('main.cpp', source)], new Set(['main.cpp'])); } finally { compiling = null; console.log = log; }
   const notes = program.notes.allNotes.map(note => ({ kind: note.kind, message: note.message,
     line: note.primarySourceReference?.line || null }));
   if (!program.isRunnable()) return { notes, runnable: false, sim: null };
-  const sim = new Simulation(program);
+  // Starting the simulation allocates main's locals, so a size limit can stop it here.
+  let sim;
+  starting = CPPObject._nextObjectId;
+  try { sim = new Simulation(program); objectBase.set(sim.memory, starting); } finally { starting = null; }
   // References have scope lifetimes separate from their pointee. A frame's lookup
   // table retains old bindings, so observe bind/unbind events instead of using it
   // as an assertion that a reference is still in scope.
@@ -118,14 +220,30 @@ export function compile(source) {
     framePushed: ({ data }) => trackFrame(data),
     framePopped: ({ data }) => references.delete(data)
   } }, ['framePushed', 'framePopped']);
-  // Protect dynamic allocations BEFORE constructing array elements.
+  // Protect dynamic allocations BEFORE constructing array elements. The live total is kept here
+  // instead of being summed every step, which cost time in proportion to the live objects.
   const heap = sim.memory.heap;
-  const allocate = heap.allocateNewObject.bind(heap);
+  const allocate = heap.allocateNewObject.bind(heap), remove = heap.deleteObject.bind(heap);
+  let heapBytes = 0;
   heap.allocateNewObject = type => {
     if (type.size > LIMITS.bytes || (type.isBoundedArrayType() && type.numElems > LIMITS.elements)) {
       throw new Error('Allocation is too large for this teaching sandbox (maximum 256 array elements / 32 KiB per object).');
     }
-    return allocate(type);
+    if (heapBytes + type.size > LIMITS.bytes) throw new Error('Live heap limit reached (32 KiB). Free allocations or reduce their size.');
+    reserveObjects(sim.memory, objectsIn(type));
+    const object = allocate(type);
+    heapBytes += object.size;
+    return object;
+  };
+  heap.deleteObject = (object, killer) => {
+    if (heap.objectMap[object.address] === object) heapBytes -= object.size;
+    return remove(object, killer);
+  };
+  Object.defineProperty(sim, 'liveHeapBytes', { get: () => heapBytes });
+  const cout = sim.cout.bind(sim);
+  sim.cout = value => {
+    cout(value);
+    if (sim.allOutput.length > LIMITS.output) throw limitError(`The program printed more than ${LIMITS.output / 1024} KB of output. Check for a loop that prints without stopping.`);
   };
   return { notes, runnable: true, sim };
 }
@@ -134,8 +252,7 @@ export function advance(sim) {
   if (sim.stepsTaken >= LIMITS.steps) throw new Error('Execution limit reached. Reset the run or simplify the program.');
   if (sim.memory.stack.frames.length >= LIMITS.frames) throw new Error('Call stack limit reached (32 frames). Check recursive calls.');
   sim.stepForward();
-  const bytes = Object.values(sim.memory.heap.objectMap).reduce((sum, object) => sum + object.size, 0);
-  if (bytes > LIMITS.bytes) throw new Error('Live heap limit reached (32 KiB). Free allocations or reduce their size.');
+  reserveObjects(sim.memory, 0);
 }
 
 export function meaningfulStep(sim) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { completedFromServer, gradeChoice, nextProblemIndex, parseStoredProgress, sameAddress, TREASURE_GAME_ID, treasureProgressKey } from '../src/treasure-logic.js';
+import { completedFromServer, displayAddress, gradeChoice, nextProblemIndex, parseStoredProgress, sameAddress, TREASURE_GAME_ID, treasureProgressKey } from '../src/treasure-logic.js';
 import { createGameClient, newSubmissionId } from '../src/game-api.js';
 import { PROGRESS_KEY, progressStorageKey } from '../src/auth.js';
 import { games } from '../src/games.js';
@@ -28,10 +28,10 @@ test('grading: the matching chest is correct; another chest explains with both a
   const [first] = problems;
   const right = gradeChoice(first, 'chest1');
   assert.equal(right.correct, true);
-  assert.match(right.message, /map stores 0x00500BA1, the address of chest_1/);
+  assert.match(right.message, /map stores 0x00500ba1, the address of chest_1/, 'Addresses read in lowercase, like Memory Mapper');
   const wrong = gradeChoice(first, 'chest2');
   assert.equal(wrong.correct, false);
-  assert.match(wrong.message, /&chest_2 is 0x001200FF, but map stores 0x00500BA1/);
+  assert.match(wrong.message, /&chest_2 is 0x001200ff, but map stores 0x00500ba1/);
   assert.doesNotMatch(wrong.message, /chest_1/, 'A wrong answer does not name the right chest');
   assert.equal(gradeChoice(first, 'chest9'), null);
 });
@@ -40,6 +40,7 @@ test('addresses compare by value', () => {
   assert.equal(sameAddress('0x00500BA1', '0x500ba1'), true);
   assert.equal(sameAddress('0x1', '0x2'), false);
   assert.equal(sameAddress('not an address', '0x1'), false);
+  assert.equal(displayAddress('0x00500BA1'), '0x00500ba1', 'Shown in lowercase with the authored leading zeros');
 });
 
 test('next problem: the next unfinished one, wrapping, or -1 when all are done', () => {
@@ -129,6 +130,24 @@ test('game client: rejected answers and network failures resolve to null and rep
   assert.deepEqual(await denied.loadProgress(), []);
 });
 
+test('game client: a grader that hit its resource limit (546 or WORKER_LIMIT) is not retried', async () => {
+  const limited = body => ({ ...response(body ? 503 : 546), clone: () => ({ text: async () => body }) });
+  for (const reply of [limited(''), limited('{"code":"WORKER_LIMIT","message":"Function failed due to not having enough compute resources"}')]) {
+    let calls = 0;
+    const statuses = [];
+    const client = createGameClient({ gameId: 'memory-leaks', base: 'http://api.test', token: 'session', retryDelays: [0, 0], wait: async () => {},
+      onStatus: status => statuses.push(status), fetchImpl: async () => { calls++; return reply; } });
+    assert.equal(await client.submit({ levelId: 'memory-leaks-array', levelVersion: 1, answer: { code: 'int main() {}' } }), null);
+    assert.deepEqual([calls, statuses.at(-1)], [1, 'failed']);
+  }
+  // Other server errors are still retried.
+  let calls = 0;
+  const client = createGameClient({ gameId: 'memory-leaks', base: 'http://api.test', token: 'session', retryDelays: [0, 0], wait: async () => {},
+    fetchImpl: async () => (++calls < 3 ? { ...response(503), clone: () => ({ text: async () => '{"error":{"code":"DATABASE_UNAVAILABLE"}}' }) } : response(201, { correct: true })) });
+  assert.deepEqual(await client.submit({ levelId: 'memory-leaks-array', levelVersion: 1, answer: { code: 'int main() {}' } }), { correct: true });
+  assert.equal(calls, 3);
+});
+
 test('game client: a guest without a token records nothing and is not shown as Not saved', async () => {
   const statuses = [];
   let calls = 0;
@@ -145,4 +164,55 @@ test('submission IDs are version-4 UUIDs, with or without randomUUID', () => {
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   assert.match(newSubmissionId(), uuid);
   assert.match(newSubmissionId({ getRandomValues: bytes => bytes.fill(255) }), uuid);
+});
+
+/** A fetch whose replies the test releases one at a time, to order replies around account changes. */
+function heldFetch() {
+  const calls = [];
+  const fetchImpl = (url, init = {}) => new Promise(resolve => calls.push({ url, init, resolve }));
+  return { calls, fetchImpl };
+}
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+test('game client: a retried answer keeps the token it was queued with, even if the account changes during the wait', async () => {
+  const auths = [];
+  const client = createGameClient({ gameId: 'treasure-map', base: 'http://api.test', token: '', retryDelays: [1000],
+    // The student signs out and someone else signs in while the retry waits.
+    wait: async () => { client.setToken('token-b'); },
+    fetchImpl: async (url, init) => { auths.push(init.headers.Authorization); return auths.length === 1 ? response(503) : response(201, { correct: true, progress: { completed: true } }); } });
+  client.setToken('token-a');
+  const result = await client.submit({ levelId: 'treasure-ex1-p1', levelVersion: 1, answer: { choice: 'chest1' } });
+  assert.deepEqual(auths, ['Bearer token-a', 'Bearer token-a'], 'Never sent under the next account');
+  assert.equal(result, null, 'The reply belongs to the earlier account, so the caller does not apply it');
+});
+
+test('game client: an answer still queued when the account changes is dropped, and the status follows the new account', async () => {
+  const statuses = [];
+  const { calls, fetchImpl } = heldFetch();
+  const client = createGameClient({ gameId: 'treasure-map', base: 'http://api.test', token: 'token-a', fetchImpl, onStatus: status => statuses.push(status) });
+  const first = client.submit({ levelId: 'treasure-ex1-p1', levelVersion: 1, answer: { choice: 'chest2' } });
+  const queued = client.submit({ levelId: 'treasure-ex1-p1', levelVersion: 1, answer: { choice: 'chest1' } });
+  await settle();
+  assert.equal(calls.length, 1);
+  client.setToken('');
+  calls[0].resolve(response(201, { correct: false }));
+  assert.equal(await first, null);
+  assert.equal(await queued, null);
+  assert.equal(calls.length, 1, 'The queued answer is never sent');
+  assert.equal(statuses.at(-1), 'offline', 'A guest is shown as Offline, not Saved');
+});
+
+test('game client: a progress reply that arrives after the account changed is ignored', async () => {
+  const { calls, fetchImpl } = heldFetch();
+  const client = createGameClient({ gameId: 'treasure-map', base: 'http://api.test', token: 'token-a', fetchImpl });
+  const loading = client.loadProgress();
+  await settle();
+  client.setToken('token-b');
+  calls[0].resolve(response(200, { progress: [{ levelId: 'treasure-ex1-p1', levelVersion: 1, completed: true }] }));
+  assert.deepEqual(await loading, []);
+  const again = client.loadProgress();
+  client.setToken('token-b');
+  await settle();
+  calls[1].resolve(response(200, { progress: [{ levelId: 'treasure-ex1-p2' }] }));
+  assert.deepEqual(await again, [{ levelId: 'treasure-ex1-p2' }], 'Setting the same token again is not an account change');
 });

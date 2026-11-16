@@ -29,20 +29,21 @@ export function createApiClient({ base = configured.base, anonKey = configured.a
   fetchImpl = (...args) => globalThis.fetch(...args), onStatus = () => {}, onProgress = () => {},
   retryDelays = [1000, 3000], wait = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
   const online = !!base;
-  let token = initialToken;
+  // `session` counts token changes, so work started for one account never lands on the next.
+  let token = initialToken, session = 0;
   const root = base.replace(/\/+$/, '');
-  const headers = () => ({ 'Content-Type': 'application/json',
-    ...(anonKey ? { apikey: anonKey } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) });
+  const headers = (bearer = token) => ({ 'Content-Type': 'application/json',
+    ...(anonKey ? { apikey: anonKey } : {}), ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) });
   let queue = Promise.resolve(), pending = 0, lastFailed = false;
   // Without a user token (a guest) nothing is recorded, so progress stays in this browser.
   const idle = () => onStatus(online && token ? 'saved' : 'offline');
   idle();
 
-  async function post(body) {
-    // The same submissionId is reused for every transport retry of one move.
+  async function post(body, bearer) {
+    // The same submissionId and token are reused for every transport retry of one move.
     for (let attempt = 0; ; attempt++) {
       try {
-        const response = await fetchImpl(`${root}/submissions`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+        const response = await fetchImpl(`${root}/submissions`, { method: 'POST', headers: headers(bearer), body: JSON.stringify(body) });
         if (response.ok) return await response.json().catch(() => ({}));
         const retryable = response.status === 408 || response.status === 429 || response.status >= 500;
         if (!retryable || attempt >= retryDelays.length) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
@@ -67,7 +68,11 @@ export function createApiClient({ base = configured.base, anonKey = configured.a
   return {
     online,
     /** A signed-in session replaces the build-time token; signing out restores it. */
-    setToken(next) { token = next ?? initialToken; if (!pending) idle(); },
+    setToken(next) {
+      const value = next ?? initialToken;
+      if (value !== token) { token = value; session++; lastFailed = false; }
+      if (!pending) idle();
+    },
     /** Published instructor levels, in the same shape as content/puzzles.json lessons. */
     async loadLevels() {
       if (!online) return [];
@@ -90,25 +95,31 @@ export function createApiClient({ base = configured.base, anonKey = configured.a
       if (!online || !token) return Promise.resolve(null);
       const body = { submissionId: newSubmissionId(), gameId: GAME_ID, levelId: levelIdFor(lessonId), levelVersion,
         answer: { stepIndex, choice, target } };
+      const owner = session, bearer = token, stale = Symbol('stale');
       pending++; onStatus('saving');
-      // Serialize so the server sees moves in the order the student made them.
-      const result = queue.then(() => post(body)).then(response => {
+      // Serialize so the server sees moves in the order the student made them. A move whose
+      // account signed out before it started is dropped, never sent under the new token.
+      const result = queue.then(() => (owner === session ? post(body, bearer) : stale)).then(response => {
+        if (response === stale || owner !== session) return null;
         lastFailed = false;
         if (response?.progress) onProgress([response.progress]);
         return response;
-      }, () => { lastFailed = true; return null; }).finally(() => {
+      }, () => { if (owner === session) lastFailed = true; return null; }).finally(() => {
         pending--;
-        if (!pending) onStatus(lastFailed ? 'failed' : 'saved');
+        if (!pending) { if (lastFailed) onStatus('failed'); else idle(); }
       });
       queue = result;
       return result;
     },
     async loadProgress() {
       if (!online || !token) return [];
+      const owner = session;
       try {
         const response = await fetchImpl(`${root}/progress?gameId=${GAME_ID}`, { headers: headers() });
         if (!response.ok) return [];
         const data = await response.json();
+        // A reply for an account that has since signed out is not applied to the current one.
+        if (owner !== session) return [];
         const progress = Array.isArray(data?.progress) ? data.progress : [];
         onProgress(progress);
         return progress;

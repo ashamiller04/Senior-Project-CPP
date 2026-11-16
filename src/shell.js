@@ -63,7 +63,7 @@ function renderPath(progress) {
 export function startShell({ gameHandlers, onEnterAuthor, onSession = () => {} }) {
   const auth = createAuth();
   const startedGames = new Set();
-  let next = 'home', layout = readLayout(), firstRoute = true, currentView = null, started = false, owner = null, recovering = false;
+  let next = 'home', layout = readLayout(), firstRoute = true, currentView = null, started = false, owner = null, recovering = false, role = null;
   const formFor = view => $(`${authViews[view].mode}-form`);
   renderLoginCode($('login-code'), $('login-code-result'));
 
@@ -126,6 +126,7 @@ export function startShell({ gameHandlers, onEnterAuthor, onSession = () => {} }
   function apply() {
     if (!started) return;
     recovering = auth.recovering;
+    role = auth.current()?.role ?? null;
     onSession(auth.current());
     // A reset link signs the student in; they choose a new password before anything else.
     const route = auth.recovering && auth.current()?.kind === 'account' ? { view: 'password' } : resolveRoute(location.hash, auth.current(), routes);
@@ -252,7 +253,8 @@ export function startShell({ gameHandlers, onEnterAuthor, onSession = () => {} }
     if (!started) return;
     onSession(session);
     const key = progressStorageKey(session);
-    if (key === owner && auth.recovering === recovering) return;
+    // A role that loads late (after a failed lookup) re-renders home, so Create a level appears.
+    if (key === owner && auth.recovering === recovering && (session?.role ?? null) === role) return;
     if (key !== owner) sessionChanged();
     apply();
   });

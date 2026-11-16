@@ -46,7 +46,7 @@ npx supabase db push --linked --include-seed --dry-run
 npm run db:push
 ```
 
-`npm run db:push` runs `supabase db push --linked --include-seed`. It applies every migration in `supabase/migrations/`, then the seed files listed in `[db.seed] sql_paths` in [`backend/supabase/config.toml`](../backend/supabase/config.toml). That list is the source of truth. It currently holds `seed.sql` (Memory Mapper fixture), `seed-guided.sql` (the 15 guided lessons), and `seed-treasure.sql` (the treasure-map game). The seeds use `on conflict`, so running the command again after a change is safe. The CLI records which seed files it has applied and re-runs only changed ones.
+`npm run db:push` runs `supabase db push --linked --include-seed`. It applies every migration in `supabase/migrations/`, then the seed files listed in `[db.seed] sql_paths` in [`backend/supabase/config.toml`](../backend/supabase/config.toml). That list is the source of truth. It currently holds `seed.sql` (Memory Mapper fixture), `seed-guided.sql` (the 15 guided lessons), `seed-treasure.sql` (the treasure-map game), and `seed-memory-leaks.sql` (the five Memory Leak Fix-It exercises). The seeds use `on conflict`, so running the command again after a change is safe. The CLI records which seed files it has applied and re-runs only changed ones.
 
 ## 5. Deploy the API
 
@@ -132,6 +132,7 @@ Use two browsers, or a normal window and a private window.
 - [ ] **Progress persists.** Sign out and sign in again. The home page still counts the finished lesson. Signing in from another browser shows the same count after the page loads. In the dashboard, **Table Editor → progress** shows the rows.
 - [ ] **Instructor.** Promote a second account (step 8), sign in as it, choose **Create a level**, paste a short program, then save and publish.
 - [ ] **Student sees it.** In the student's browser, reload. The published level appears in Memory Mapper's lesson list.
+- [ ] **Leak fix.** Open Memory Leak Fix-It, add the missing `delete[]` to the first exercise, and choose **Check fix**. The badge shows Saved, and **Table Editor → progress** has a `memory-leaks-array` row.
 - [ ] **Guest.** Choose **Continue as guest**. The game works and the badge shows Offline. Guest progress stays in that browser.
 - [ ] **Password reset** (needs email delivery; see step 6.3). Use **Forgot password?**, open the emailed link, and set a new password in **Set a new password**. You land on the home page signed in.
 - [ ] **Session restore.** Reload while signed in. You stay signed in and never see the login page.

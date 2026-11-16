@@ -38,7 +38,7 @@ insert into private.level_solutions(level_id, level_version, solution) values (
 
 insert into public.levels(id, version, game_id, title, status, sort_order, public_config) values (
   'memory-leaks-record', 1, 'memory-leaks', 'A dynamically allocated record', 'published', 3,
-  $json${"kind":"leak-fix","title":"A dynamically allocated record","prompt":"This record is created with new. Release it after copying its value out of the object.","code":"class Record {\npublic:\n  int value;\n};\n\nint main() {\n  Record* record = new Record;\n  record->value = 9;\n  int result = record->value;\n  return result;\n}"}$json$::jsonb
+  $json${"kind":"leak-fix","title":"A dynamically allocated record","prompt":"This record is created with new. Release it after its value is copied into result.","code":"class Record {\npublic:\n  int value;\n};\n\nint main() {\n  Record* record = new Record;\n  record->value = 9;\n  int result = record->value;\n  return result;\n}"}$json$::jsonb
 ) on conflict (id, version) do update set title = excluded.title, status = excluded.status,
   sort_order = excluded.sort_order, public_config = excluded.public_config;
 insert into private.level_solutions(level_id, level_version, solution) values (
@@ -48,7 +48,7 @@ insert into private.level_solutions(level_id, level_version, solution) values (
 
 insert into public.levels(id, version, game_id, title, status, sort_order, public_config) values (
   'memory-leaks-score', 1, 'memory-leaks', 'A score that never gets released', 'published', 4,
-  $json${"kind":"leak-fix","title":"A score that never gets released","prompt":"The result is saved before the heap value is needed no more. Release the allocation before returning.","code":"int main() {\n  int* score = new int(42);\n  int result = *score;\n  return result;\n}"}$json$::jsonb
+  $json${"kind":"leak-fix","title":"A score that never gets released","prompt":"The result is saved before the heap value is no longer needed. Release the allocation before returning.","code":"int main() {\n  int* score = new int(42);\n  int result = *score;\n  return result;\n}"}$json$::jsonb
 ) on conflict (id, version) do update set title = excluded.title, status = excluded.status,
   sort_order = excluded.sort_order, public_config = excluded.public_config;
 insert into private.level_solutions(level_id, level_version, solution) values (
@@ -57,8 +57,8 @@ insert into private.level_solutions(level_id, level_version, solution) values (
 ) on conflict (level_id, level_version) do update set solution = excluded.solution;
 
 insert into public.levels(id, version, game_id, title, status, sort_order, public_config) values (
-  'memory-leaks-two-allocations', 1, 'memory-leaks', 'Two allocations, two cleanups', 'published', 5,
-  $json${"kind":"leak-fix","title":"Two allocations, two cleanups","prompt":"Both heap values need to be released. Save the result first, then clean up both pointers.","code":"int main() {\n  int* first = new int(8);\n  int* second = new int(13);\n  int sum = *first + *second;\n  return sum;\n}"}$json$::jsonb
+  'memory-leaks-two-allocations', 1, 'memory-leaks', 'Two heap values', 'published', 5,
+  $json${"kind":"leak-fix","title":"Two heap values","prompt":"Both heap values need to be released. Save the result first, then clean up both pointers.","code":"int main() {\n  int* first = new int(8);\n  int* second = new int(13);\n  int sum = *first + *second;\n  return sum;\n}"}$json$::jsonb
 ) on conflict (id, version) do update set title = excluded.title, status = excluded.status,
   sort_order = excluded.sort_order, public_config = excluded.public_config;
 insert into private.level_solutions(level_id, level_version, solution) values (

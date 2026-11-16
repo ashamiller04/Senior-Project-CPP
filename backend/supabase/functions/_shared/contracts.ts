@@ -62,7 +62,7 @@ export interface PickTargetFeedback extends Record<string, unknown> {
 
 export interface LeakFixFeedback extends Record<string, unknown> {
   kind: "leak-fix";
-  status: "compile_error" | "runtime_error" | "leaked" | "wrong_result" | "correct";
+  status: "compile_error" | "runtime_error" | "leaked" | "removed_allocation" | "wrong_result" | "correct";
   message: string;
   leaks: { type: string; size: number; line: number | null }[];
 }

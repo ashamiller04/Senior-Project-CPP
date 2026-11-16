@@ -195,7 +195,9 @@ test('Sandbox Step skips library-only setup but preserves the actual runtime obj
   assert.equal(state.statics.filter(object => object.library).length, 3);
 });
 test('Large dynamic allocation is rejected before creating array elements', () => {
-  assert.throws(() => run('int main(){int* p=new int[100000000];}'), /Allocation is too large/);
+  // A constant length is rejected while compiling; a run-time length when new runs.
+  assert.throws(() => run('int main(){int* p=new int[100000000];}'), /array of 100,000,000 elements .* limited to 32 KiB/);
+  assert.throws(() => run('int main(){int n=100000000; int* p=new int[n];}'), /Allocation is too large/);
 });
 test('One-past array pointer has no false connection to another object', () => {
   const { state } = run('int main(){int* neighbor=new int(7); int* array=new int[2]; int* end=array+2; return 0;}', state=>!!state.frames[0]?.objects.find(object=>object.name==='end'));

@@ -29,7 +29,8 @@ function readStorage(key) { try { return localStorage.getItem(key); } catch { re
 function writeStorage(key, value) { try { localStorage.setItem(key, value); } catch { /* Storage is optional. */ } }
 
 /** `client` is a createGameClient for memory-leaks; `store` lists published instructor levels. */
-export function createLeakGame({ memoryPrefix, client: given, store, onExitPreview = () => {} }) {
+/** `onProgress` runs when server progress adds completed exercises, so the home page can update. */
+export function createLeakGame({ memoryPrefix, client: given, store, onExitPreview = () => {}, onProgress = () => {} }) {
   const client = given ?? createGameClient({ gameId: LEAKS_GAME_ID, onStatus: showLeakSync });
   const builtIn = builtInExercises(content);
   const exercises = [...builtIn];
@@ -42,10 +43,16 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
   const solvedNow = () => check?.passed && check.source === $('leaks-source').value;
 
   function save() { writeStorage(storageKey, JSON.stringify([...done])); }
-  function markDone(ids) {
+  // `owner` is the storage key when the request started; a reply for an earlier account is ignored.
+  function markDone(ids, owner) {
+    if (owner !== storageKey) return;
     const before = done.size;
     for (const id of ids) done.add(id);
-    if (done.size !== before) { save(); renderRail(); renderProgress(); }
+    if (done.size !== before) { save(); renderRail(); renderProgress(); onProgress(); }
+  }
+  function loadServerProgress() {
+    const owner = storageKey;
+    client.loadProgress().then(progress => markDone(completedFromServer(progress, exercises), owner));
   }
 
   function renderRail() {
@@ -134,10 +141,10 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
   }
 
   async function runCheck() {
-    const current = exercise(), source = $('leaks-source').value, ticket = ++generation;
+    const current = exercise(), source = $('leaks-source').value, ticket = ++generation, owner = storageKey;
     checking = true; showFix = false; render(); renderMemory();
     let result;
-    try { result = await runner.run('leak-check', source, current.solution); }
+    try { result = await runner.run('leak-check', source, current.solution, current.code); }
     catch (error) { result = { passed: false, status: 'error', error: error.message, leaks: [], state: null }; }
     if (ticket !== generation) return;
     checking = false; check = { ...result, source };
@@ -147,8 +154,9 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
     // Local feedback is immediate; when online the server runs the program again, and its verdict counts.
     if (current.preview || !current.levelId || result.status === 'error') return;
     const response = await client.submit({ levelId: current.levelId, levelVersion: current.version, answer: { code: source } });
+    if (owner !== storageKey) return;
     if (!response?.feedback || ticket !== generation) {
-      if (response?.progress?.completed) markDone([current.id]);
+      if (response?.progress?.completed) markDone([current.id], owner);
       return;
     }
     if (response.correct !== result.passed || result.unverified) {
@@ -156,7 +164,7 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
       if (response.correct) done.add(current.id); else if (!response.progress?.completed) done.delete(current.id);
       save(); render();
     }
-    if (response.progress?.completed) markDone([current.id]);
+    if (response.progress?.completed) markDone([current.id], owner);
   }
 
   function primary() {
@@ -216,12 +224,16 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
       const first = preview >= 0 ? preview : nextExerciseIndex(exercises, done, exercises.length - 1);
       load(first === -1 ? 0 : first);
       refreshLevels();
-      client.loadProgress().then(progress => markDone(completedFromServer(progress, exercises)));
+      loadServerProgress();
     },
+    // Runs after the shell sets the new token. The next account starts from the starter code.
     sessionChanged(memoryKey) {
       storageKey = leakProgressKey(memoryKey, memoryPrefix);
       done = parseLeakProgress(readStorage(storageKey));
+      edits.clear(); generation++; checking = false; check = null; showFix = false;
+      if (entered) $('leaks-source').value = exercise().code;
       entered = false;
+      loadServerProgress();
     },
     progress: () => ({ done: counted().filter(item => done.has(item.id)).length, total: counted().length }),
     setToken: token => client.setToken(token),

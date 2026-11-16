@@ -23,20 +23,23 @@ export function createGameClient({ gameId, base = configured.base, anonKey = con
   wait = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
   const online = !!base;
   const root = base.replace(/\/+$/, '');
-  let token = initialToken, queue = Promise.resolve(), pending = 0, lastFailed = false;
-  const headers = () => ({ 'Content-Type': 'application/json',
-    ...(anonKey ? { apikey: anonKey } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) });
+  // `session` counts token changes, so work started for one account never lands on the next.
+  let token = initialToken, session = 0, queue = Promise.resolve(), pending = 0, lastFailed = false;
+  const headers = (bearer = token) => ({ 'Content-Type': 'application/json',
+    ...(anonKey ? { apikey: anonKey } : {}), ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) });
   // Without a user token (a guest) nothing is recorded, so progress stays in this browser.
   const idle = () => onStatus(online && token ? 'saved' : 'offline');
   idle();
 
-  async function post(body) {
-    // One submissionId per deliberate answer, reused for its transport retries.
+  async function post(body, bearer) {
+    // One submissionId per deliberate answer, reused for its transport retries under the token it was queued with.
     for (let attempt = 0; ; attempt++) {
       try {
-        const response = await fetchImpl(`${root}/submissions`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+        const response = await fetchImpl(`${root}/submissions`, { method: 'POST', headers: headers(bearer), body: JSON.stringify(body) });
         if (response.ok) return await response.json().catch(() => ({}));
-        const retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+        // 546 / WORKER_LIMIT: the grader hit its memory or CPU limit, which the same program would hit again.
+        const retryable = (response.status === 408 || response.status === 429 || response.status >= 500) && response.status !== 546 &&
+          !/WORKER_LIMIT/.test(await Promise.resolve(response.clone?.().text()).catch(() => ''));
         if (!retryable || attempt >= retryDelays.length) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
       } catch (error) {
         if (error.status || attempt >= retryDelays.length) throw error;
@@ -47,14 +50,25 @@ export function createGameClient({ gameId, base = configured.base, anonKey = con
 
   return {
     online,
-    setToken(next) { token = next ?? initialToken; if (!pending) idle(); },
-    /** Resolves to the server's result, or null when offline or not recorded. */
+    setToken(next) {
+      const value = next ?? initialToken;
+      if (value !== token) { token = value; session++; lastFailed = false; }
+      if (!pending) idle();
+    },
+    /** Resolves to the server's result, or null when offline, not recorded, or the account changed meanwhile. */
     submit({ levelId, levelVersion, answer }) {
       if (!online || !token) return Promise.resolve(null);
       const body = { submissionId: newSubmissionId(), gameId, levelId, levelVersion, answer };
+      const owner = session, bearer = token;
+      const stale = Symbol('stale');
       pending++; onStatus('saving');
-      const result = queue.then(() => post(body)).then(response => { lastFailed = false; return response; }, () => { lastFailed = true; return null; })
-        .finally(() => { pending--; if (!pending) onStatus(lastFailed ? 'failed' : 'saved'); });
+      // A queued answer whose account signed out before it started is dropped, never sent under the new token.
+      const result = queue.then(() => (owner === session ? post(body, bearer) : stale))
+        .then(response => {
+          if (response === stale || owner !== session) return null;
+          lastFailed = false; return response;
+        }, () => { if (owner === session) lastFailed = true; return null; })
+        .finally(() => { pending--; if (!pending) { if (lastFailed) onStatus('failed'); else idle(); } });
       queue = result;
       return result;
     },
@@ -78,12 +92,15 @@ export function createGameClient({ gameId, base = configured.base, anonKey = con
       if (!response.ok) throw new Error(data?.error?.message || `The server answered with an error (${response.status}).`);
       return data;
     },
+    /** The signed-in account's progress rows; [] when offline, a guest, unreachable, or the account changed meanwhile. */
     async loadProgress() {
       if (!online || !token) return [];
+      const owner = session;
       try {
         const response = await fetchImpl(`${root}/progress?gameId=${encodeURIComponent(gameId)}`, { headers: headers() });
         if (!response.ok) return [];
         const data = await response.json();
+        if (owner !== session) return [];
         return Array.isArray(data?.progress) ? data.progress : [];
       } catch { return []; }
     }

@@ -20,14 +20,17 @@ export function createLeakRunner({ timeout = 8000 } = {}) {
     worker.onerror = event => { event.preventDefault(); fail(new Error('The C++ engine could not load. Reload the page and try again.')); };
   }
   return {
-    /** `command` is 'leak-check' (reference: a program, result, or null) or 'leak-level' (reference: the solution). */
-    run(command, source, reference) {
+    /**
+     * `command` is 'leak-check' (reference: a program, result, or null; starter: the program the
+     * student was given, whose allocations a fix must keep) or 'leak-level' (reference: the solution).
+     */
+    run(command, source, reference, starter = null) {
       if (pending) fail(new Error('Replaced by a newer check.'));
       if (!worker) start();
       const id = ++sequence;
       return new Promise((resolve, reject) => {
         pending = { id, resolve, reject, timer: setTimeout(() => fail(new Error('The check took too long. Look for a loop that never ends.')), timeout) };
-        worker.postMessage({ id, command, source, reference });
+        worker.postMessage({ id, command, source, reference, starter });
       });
     }
   };

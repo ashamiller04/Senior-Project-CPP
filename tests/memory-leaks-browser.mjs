@@ -81,7 +81,15 @@ try {
   // Saving the result before deleting still has to keep main's value.
   await page.fill('#leaks-source', second.code.replace('  int result = *count;', '  delete count;\n  int result = 0;'));
   await check(page);
-  assert.match(await page.locator('#leaks-feedback').textContent(), /main now returns 0 instead of 5/);
+  // The student's value is shown, never the expected one.
+  const wrong = await page.locator('#leaks-feedback').textContent();
+  assert.match(wrong, /main returns 0, a different value than the original program\. A fix should only add cleanup\./);
+  assert.doesNotMatch(wrong, /\b5\b/);
+
+  // Removing the allocation removes the leak too, but it is not a fix.
+  await page.fill('#leaks-source', 'int main() {\n  return 5;\n}');
+  await check(page);
+  assert.equal(await page.locator('#leaks-feedback').textContent(), 'Your program no longer allocates the int that the original creates. Keep the allocation and free it.');
 
   // Progress survives a reload, per account.
   await page.reload();

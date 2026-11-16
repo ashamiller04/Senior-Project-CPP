@@ -3,7 +3,7 @@
 import content from '../content/treasure.json';
 import { createGameClient } from './game-api.js';
 import { treasureAsset } from './treasure-assets.js';
-import { completedFromServer, gradeChoice, nextProblemIndex, parseStoredProgress, TREASURE_GAME_ID, treasureProgressKey } from './treasure-logic.js';
+import { completedFromServer, displayAddress, gradeChoice, nextProblemIndex, parseStoredProgress, TREASURE_GAME_ID, treasureProgressKey } from './treasure-logic.js';
 
 const $ = id => document.getElementById(id);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[character]));
@@ -24,9 +24,10 @@ const slides = [
 function readStorage(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function writeStorage(key, value) { try { localStorage.setItem(key, value); } catch { /* Storage is optional. */ } }
 
-export function createTreasureGame({ memoryPrefix, clientOptions = {} }) {
+/** `onProgress` runs when server progress adds completed problems, so the home page can update. */
+export function createTreasureGame({ memoryPrefix, clientOptions = {}, onProgress = () => {} }) {
   const client = createGameClient({ ...clientOptions, gameId: TREASURE_GAME_ID, onStatus: showStatus });
-  let index = 0, selected = null, result = null, done = new Set(), storageKey = treasureProgressKey('', memoryPrefix), slide = 0, focusAfterRender = null;
+  let index = 0, selected = null, result = null, done = new Set(), storageKey = treasureProgressKey('', memoryPrefix), slide = 0, focusAfterRender = null, entered = false;
   const problem = () => problems[index];
   const solved = () => result?.correct === true;
 
@@ -35,10 +36,16 @@ export function createTreasureGame({ memoryPrefix, clientOptions = {} }) {
     element.textContent = syncLabels[status]; element.dataset.state = status; element.title = syncTitles[status];
   }
   function save() { writeStorage(storageKey, JSON.stringify([...done])); }
-  function markDone(ids) {
+  // `owner` is the storage key when the request started; a reply for an earlier account is ignored.
+  function markDone(ids, owner) {
+    if (owner !== storageKey) return;
     const before = done.size;
     for (const id of ids) done.add(id);
-    if (done.size !== before) { save(); render(); }
+    if (done.size !== before) { save(); if (entered) render(); onProgress(); }
+  }
+  function loadServerProgress() {
+    const owner = storageKey;
+    client.loadProgress().then(progress => markDone(completedFromServer(progress, problems, content.version), owner));
   }
 
   function renderRail() {
@@ -52,12 +59,12 @@ export function createTreasureGame({ memoryPrefix, clientOptions = {} }) {
   function buildScene() {
     const current = problem();
     $('treasure-map-image').src = treasureAsset(current.map.image);
-    $('treasure-map-image').alt = `Treasure map held by a gator. It reads: ${current.map.name} = treasure_chest; treasure_chest = ${current.map.address}`;
+    $('treasure-map-image').alt = `Treasure map held by a gator. It reads: ${current.map.name} = treasure_chest; treasure_chest = ${displayAddress(current.map.address)}`;
     $('treasure-chests').innerHTML = current.chests.map(chest => {
       const spot = scene.spots[chest.id];
       // Labels for chests on the right half extend leftward so they stay inside the picture.
       const side = spot.x + scene.chestWidth / 2 > 60 ? 'end' : 'start';
-      return `<div class="treasure-spot" style="left:${spot.x}%;top:${spot.y}%;width:${scene.chestWidth}%" data-side="${side}"><button type="button" class="treasure-chest" data-chest="${chest.id}" aria-label="${chestLabel(chest.id)}" aria-pressed="false"><img src="${treasureAsset('chest.webp')}" alt="" draggable="false"></button><span class="treasure-address" hidden><code>&amp;${escape(chest.name)}</code><code>${escape(chest.address)}</code></span></div>`;
+      return `<div class="treasure-spot" style="left:${spot.x}%;top:${spot.y}%;width:${scene.chestWidth}%" data-side="${side}"><button type="button" class="treasure-chest" data-chest="${chest.id}" aria-label="${chestLabel(chest.id)}" aria-pressed="false"><img src="${treasureAsset('chest.webp')}" alt="" draggable="false"></button><span class="treasure-address" hidden><code>&amp;${escape(chest.name)}</code><code>${escape(displayAddress(chest.address))}</code></span></div>`;
     }).join('');
   }
 
@@ -67,11 +74,11 @@ export function createTreasureGame({ memoryPrefix, clientOptions = {} }) {
     $('treasure-title').textContent = `Problem ${index + 1}`;
     $('treasure-progress-label').textContent = `${done.size} of ${total} complete`;
     $('treasure-progress-bar').max = total; $('treasure-progress-bar').value = done.size;
-    $('treasure-prompt').innerHTML = `<code>${escape(current.map.name)}</code> is a pointer. It stores the address <code>${escape(current.map.address)}</code>. Find the chest at that address.`;
+    $('treasure-prompt').innerHTML = `<code>${escape(current.map.name)}</code> is a pointer. It stores the address <code>${escape(displayAddress(current.map.address))}</code>. Find the chest at that address.`;
     const chest = current.chests.find(item => item.id === selected);
     $('treasure-selection').hidden = solved();
     $('treasure-selection').innerHTML = chest
-      ? `<strong>${chestLabel(chest.id)}</strong><span><code>&amp;${escape(chest.name)}</code> is <code>${escape(chest.address)}</code></span>`
+      ? `<strong>${chestLabel(chest.id)}</strong><span><code>&amp;${escape(chest.name)}</code> is <code>${escape(displayAddress(chest.address))}</code></span>`
       : '<span class="muted">Select a chest to see its address.</span>';
     for (const button of document.querySelectorAll('#treasure-chests [data-chest]')) {
       const id = button.dataset.chest, isSelected = id === selected, opened = solved() && result.chest.id === id;
@@ -112,7 +119,7 @@ export function createTreasureGame({ memoryPrefix, clientOptions = {} }) {
       return;
     }
     if (!selected) return;
-    const current = problem(), choice = selected;
+    const current = problem(), choice = selected, owner = storageKey;
     result = gradeChoice(current, choice);
     selected = null;
     if (result.correct) { done.add(current.id); save(); focusAfterRender = $('treasure-open'); }
@@ -120,7 +127,7 @@ export function createTreasureGame({ memoryPrefix, clientOptions = {} }) {
     render();
     // Local feedback is immediate; the server records the attempt and its own grade.
     client.submit({ levelId: current.levelId, levelVersion: content.version, answer: { choice } }).then(response => {
-      if (response?.progress?.completed) markDone([current.id]);
+      if (response?.progress?.completed) markDone([current.id], owner);
     });
   }
 
@@ -151,14 +158,18 @@ export function createTreasureGame({ memoryPrefix, clientOptions = {} }) {
 
   return {
     enter() {
+      entered = true;
       const first = nextProblemIndex(problems, done, problems.length - 1);
       load(first === -1 ? 0 : first);
       if (!readStorage(HELP_SEEN_KEY)) openHelp();
-      client.loadProgress().then(progress => markDone(completedFromServer(progress, problems, content.version)));
+      loadServerProgress();
     },
+    // Runs after the shell sets the new token, so a signed-in account's server progress reaches the home page.
     sessionChanged(memoryKey) {
       storageKey = treasureProgressKey(memoryKey, memoryPrefix);
       done = parseStoredProgress(readStorage(storageKey), problems);
+      entered = false;
+      loadServerProgress();
     },
     progress: () => ({ done: done.size, total: problems.length }),
     setToken: token => client.setToken(token)
