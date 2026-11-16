@@ -14,6 +14,9 @@ Requests through the Supabase gateway include `apikey: <publishable-or-anon-key>
 | `GET /levels/:levelId?version=1` | No | `{level:PublicLevel}`; omitted version selects the published version |
 | `POST /submissions` | Yes | Calculated result and updated progress; `201` new, `200` replay |
 | `GET /progress?gameId=memory-map` | Yes | `{progress:[Progress]}` for the caller; game filter optional |
+| `GET /leaderboard` | Yes | `{games:[{id,title}], entries:[{rank,name,total,byGame,isYou}], you}` for any role; top 50 students, `you` is the caller's row or `null` |
+
+The leaderboard ranks students only. A student's total is the number of distinct levels with a completed progress row (any version) whose level currently has a published version in an active game. Ties on total and the time that total was reached share a rank. User IDs are never returned.
 
 Unknown or repeated query parameters are rejected. IDs use lowercase letters, digits, and hyphens. Version numbers are positive 32-bit integers. Catalog and progress reads currently use the Supabase API's configured 1,000-row cap, suitable for the initial small level catalog; add explicit pagination before growing an individual result set beyond that size.
 

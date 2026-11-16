@@ -29,7 +29,7 @@ export function gradeChoice(problem, choiceId) {
   };
 }
 
-/** The next unfinished problem after `current`, wrapping around; -1 when all are done. */
+/** The next unfinished exercise after `current`, wrapping around; -1 when all are done. */
 export function nextProblemIndex(problems, done, current) {
   for (let step = 1; step <= problems.length; step++) {
     const index = (current + step) % problems.length;
@@ -38,7 +38,7 @@ export function nextProblemIndex(problems, done, current) {
   return -1;
 }
 
-/** Problem IDs the server records as completed for this content version. */
+/** Exercise IDs the server records as completed for this content version. */
 export function completedFromServer(progress, problems, version) {
   const ids = new Set();
   for (const row of Array.isArray(progress) ? progress : []) {
@@ -48,7 +48,7 @@ export function completedFromServer(progress, problems, version) {
   return ids;
 }
 
-/** Stored progress is a list of problem IDs; anything malformed is ignored. */
+/** Stored progress is a list of exercise IDs; anything malformed is ignored. */
 export function parseStoredProgress(raw, problems) {
   try {
     const list = JSON.parse(raw);

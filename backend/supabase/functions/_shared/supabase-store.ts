@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { BackendStore, Game, GradingLevel, InstructorLevel, Progress, PublicLevel, RecordAttempt, RecordedAttempt, StoredAttempt, UserRole } from "./contracts.ts";
+import type { BackendStore, Game, GradingLevel, InstructorLevel, Leaderboard, Progress, PublicLevel, RecordAttempt, RecordedAttempt, StoredAttempt, UserRole } from "./contracts.ts";
 import { ApiError } from "./errors.ts";
 
 const PUBLIC_LEVEL_FIELDS = "id,version,game_id,title,sort_order,public_config";
@@ -119,6 +119,10 @@ export function createSupabaseStore(settings: Settings): BackendStore {
     async retireLevel(userId, levelId) {
       const { data, error } = await admin.rpc("retire_level", { p_user_id: userId, p_level_id: levelId });
       databaseFailure(error); return data as InstructorLevel;
+    },
+    async getLeaderboard(userId) {
+      const { data, error } = await admin.rpc("get_leaderboard", { p_user_id: userId });
+      databaseFailure(error); return data as Leaderboard;
     },
   };
 }

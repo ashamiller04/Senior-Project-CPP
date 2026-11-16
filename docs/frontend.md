@@ -1,13 +1,20 @@
-# Frontend maintenance
+# Frontend
+
+Module guide for the browser app. Most of this document covers Memory Mapper, the largest game; the other games follow the same structure in fewer files.
 
 ## Module boundaries
 
 | Module | Responsibility |
 | --- | --- |
-| `src/shell.js` | Login, home, and hash routing (`#/login`, `#/signup`, `#/reset`, `#/home`, `#/author`, `#/memory-mapper`) around the game, which starts on first entry |
+| `src/shell.js` | Login, home (game cards and leaderboard tabs), and hash routing (`#/login`, `#/signup`, `#/reset`, `#/home`, `#/author`, and one route per game); each game starts on first entry |
 | `src/login-code.js` | The login page's example program and the trace it steps through |
-| `src/auth.js` | Credential validation, route guard, and the preview sign-in adapter. It checks format only: no account exists, and passwords are never stored. Replace it with Supabase Auth behind the same methods |
-| `src/games.js` | Home-page catalog and the site name; add a puzzle here |
+| `src/auth.js` | Sign-in through Supabase Auth when `SUPABASE_URL` is set, otherwise the preview adapter (format checks only; no account is created and passwords are never stored). Reads the role from the API's `/me` |
+| `src/games.js` | Home-page catalog and the site name; add a game here |
+| `src/leaderboard.js` | Leaderboard request and table markup |
+| `src/game-api.js` | Submission and progress client shared by Point the Way to Treasure and Memory Leak Fix-It |
+| `src/treasure.js`, `src/treasure-logic.js`, `src/treasure-assets.js` | Point the Way to Treasure view, rules, and artwork paths (`content/treasure.json`) |
+| `src/memory-leaks.js`, `src/leak-logic.js`, `src/leak-memory.js`, `src/leak-worker.js`, `src/leak-check.js` | Memory Leak Fix-It view, rules, heap diagram, worker, and the leak checker shared with the server grader (`content/memory-leaks.json`) |
+| `src/leak-author.js` | The level editor's Memory Leak Fix-It tab |
 | `src/app.js` | UI state, worker requests, lesson navigation, selection, shared memory rendering, and DOM measurements |
 | `src/interaction.js` | Guard and validate a guided move |
 | `src/pieces.js` | Translate authored operation labels into piece descriptions and routing metadata |
@@ -64,7 +71,7 @@ Guided step back (button or Ctrl/Cmd+Z outside text fields) undoes the most rece
 
 A wrong action uses the authored `errors[index]` (or `errors[label]`) message. A wrong destination uses `targetErrors[target]`, then the step's `targetError`, then a generated message describing the chosen destination; none of these name the expected destination.
 
-`src/api.js` reads `__MEMORY_MAPPER_API__`, `__MEMORY_MAPPER_ANON_KEY__`, and `__MEMORY_MAPPER_TOKEN__`, which `scripts/build.mjs` defines from the environment variables of the same names. The portable build always defines them as empty strings, so it makes no requests. When configured, every deliberate placement (correct, wrong action, or wrong destination) posts `{stepIndex, choice, target}` with `levelId: "guided-" + lesson.id` and `levelVersion` = catalog `version`. `choice` is the authored label and `target` is the routed destination ID passed to `validateMove()`. Each move gets a new `crypto.randomUUID()`; transport retries (network errors, 408, 429, 5xx; two retries) reuse it. Posts are serialized and never awaited by the UI. The heading shows Offline, Saving…, Saved, or Not saved. On load, `GET /progress?gameId=memory-map` adds "saved n/N" or "saved ✓" to the lesson list for the current catalog version. The token is compiled into the bundle, so use only local demo tokens until real sign-in exists.
+`src/api.js` reads `__MEMORY_MAPPER_API__`, `__MEMORY_MAPPER_ANON_KEY__`, and `__MEMORY_MAPPER_TOKEN__`, which `scripts/build.mjs` defines from the environment variables of the same names. The portable build always defines them as empty strings, so it makes no requests. When configured, every deliberate placement (correct, wrong action, or wrong destination) posts `{stepIndex, choice, target}` with `levelId: "guided-" + lesson.id` and `levelVersion` = catalog `version`. `choice` is the authored label and `target` is the routed destination ID passed to `validateMove()`. Each move gets a new `crypto.randomUUID()`; transport retries (network errors, 408, 429, 5xx; two retries) reuse it. Posts are serialized and never awaited by the UI. The heading shows Offline, Saving…, Saved, or Not saved. On load, `GET /progress?gameId=memory-map` adds "saved n/N" or "saved ✓" to the lesson list for the current catalog version. In a Supabase build the signed-in user's token replaces the build-time token; a compiled-in token is only for the local demo server.
 
 ## Adding or changing a lesson
 

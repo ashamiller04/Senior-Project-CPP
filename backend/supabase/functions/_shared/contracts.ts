@@ -142,6 +142,20 @@ export interface SaveLevelDraft {
   authoring: Record<string, unknown>;
 }
 
+export interface LeaderboardEntry {
+  rank: number;
+  name: string;
+  total: number;
+  byGame: Record<string, number>;
+  isYou: boolean;
+}
+
+export interface Leaderboard {
+  games: { id: string; title: string }[];
+  entries: LeaderboardEntry[];
+  you: LeaderboardEntry | null;
+}
+
 export interface BackendStore {
   listGames(): Promise<Game[]>;
   getGame(id: string): Promise<Game | null>;
@@ -157,4 +171,5 @@ export interface BackendStore {
   saveLevelDraft(input: SaveLevelDraft): Promise<InstructorLevel>;
   publishLevel(userId: string, levelId: string): Promise<InstructorLevel>;
   retireLevel(userId: string, levelId: string): Promise<InstructorLevel>;
+  getLeaderboard(userId: string): Promise<Leaderboard>;
 }

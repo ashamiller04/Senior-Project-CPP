@@ -223,6 +223,7 @@ describe("PostgreSQL migrations, real row policies, and atomic submission RPCs",
       saveLevelDraft: instructorRoutes.saveLevelDraft.bind(instructorRoutes),
       publishLevel: instructorRoutes.publishLevel.bind(instructorRoutes),
       retireLevel: instructorRoutes.retireLevel.bind(instructorRoutes),
+      getLeaderboard: instructorRoutes.getLeaderboard.bind(instructorRoutes),
     };
     const handler = createHandler({ store, allowedOrigins: ["http://localhost:5173"] });
     const response = await handler(request("/submissions", submission(), "user-a"));

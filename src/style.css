@@ -700,10 +700,14 @@ dialog>.primary { margin-top: 10px; }
 .login-code-title { display: flex; padding: 0 10px; border-bottom: 1px solid #34363c; background: #1f2125; }
 .login-code-title code { padding: 9px 12px 8px; border-bottom: 2px solid var(--uf-orange); color: #f0f1f3; font-size: 13px; margin-bottom: -1px; }
 .login-code-lines { padding: 12px 0; overflow-x: auto; }
-.login-code-line { display: flex; gap: 16px; min-width: max-content; padding: 1px 16px; color: var(--code-text); white-space: pre; font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; line-height: 1.6; }
+.login-code-line { display: flex; gap: 16px; min-width: max-content; padding: 1px 16px 1px 14px; border-left: 2px solid transparent; color: var(--code-text); white-space: pre; font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; line-height: 1.6;; transition: background-color .4s ease, border-color .4s ease; }
 .login-code-line code { color: inherit; font: inherit; }
 .login-code-line { font-variant-ligatures: none; }
 .login-code-line > span:first-child { width: 18px; flex-shrink: 0; color: #80838c; text-align: right; }
+/* A soft neutral marker instead of a bright bar. */
+.login-code-line.running { border-left-color: #4c4f57; background: rgba(255, 255, 255, .04); }
+.login-code-line.running > span:first-child { color: #c3c5cb; }
+.login-code-note { color: #80838c; font-style: italic; }
 .login-code-output { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 16px; border-top: 1px solid #34363c; background: #1f2125; font-size: 13px; }
 .login-code-output span { color: #a9acb4; font-weight: 600; }
 .login-code-output code { color: #c3e88d; white-space: pre; font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; }
@@ -758,11 +762,11 @@ dialog>.primary { margin-top: 10px; }
 .layout-option:hover { color: white; background: #2d2f35; }
 .layout-option.active { background: #2d2f35; border-color: #7d818b; color: white; }
 
-.game-grid, .game-path { display: grid; margin: 0; padding: 0; list-style: none; }
+.game-grid { display: grid; margin: 0; padding: 0; list-style: none; }
 .game-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
 .game-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid #34363c; border-radius: 10px; background: #1f2125; }
 .game-card.active { border-color: #4c4f57; box-shadow: 0 16px 40px rgba(0, 0, 0, .4); }
-.game-card.planned, .path-stop.planned .path-card { border-style: dashed; background: none; }
+.game-card.planned { border-style: dashed; background: none; }
 .game-thumb { display: grid; place-items: center; height: 128px; padding: 16px; background: #111215; border-bottom: 1px solid #34363c; }
 /* Planned cards stay empty: the spare height goes to the blank area, not below the text. */
 .game-card.planned .game-thumb { flex: 1; height: auto; min-height: 56px; background: none; border-bottom-style: dashed; }
@@ -775,7 +779,9 @@ dialog>.primary { margin-top: 10px; }
 .thumb-heap { background: var(--heap-region); border-color: var(--heap-edge); color: var(--heap-title); }
 .thumb-heap i { background: var(--tile-heap); border-color: var(--tile-heap-edge); color: var(--tile-heap-text); }
 .game-body { display: grid; align-content: start; gap: 8px; padding: 16px 18px 14px; }
-.game-card.active .game-body { flex: 1; }
+/* The description grows, so progress and the action line up across cards. */
+.game-card.active .game-body { display: flex; flex: 1; flex-direction: column; }
+.game-card.active .game-body p { flex: 1; }
 .game-body h2 { font-size: 18px; }
 .game-body p { color: var(--muted); }
 .game-progress { display: grid; gap: 5px; margin-top: 4px; color: #cfd1d6; font-size: 13px; }
@@ -783,20 +789,6 @@ dialog>.primary { margin-top: 10px; }
 .game-action { padding: 0 18px 18px; }
 .game-action:empty { display: none; }
 .game-card .link-button { width: 100%; }
-
-.game-path { gap: 14px; max-width: 760px; }
-.path-stop { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 16px; align-items: center; }
-/* One segment per stop, so the line stays continuous whatever the card heights. */
-.path-stop::before { content: ""; position: absolute; top: 0; bottom: -14px; left: 19px; border-left: 2px solid #34363c; }
-.path-stop:first-child::before { top: 50%; }
-.path-stop:last-child::before { bottom: 50%; }
-.path-stop.planned::before { border-left-style: dashed; }
-.path-node { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid #4c4f57; border-radius: 50%; background: #18191d; color: var(--muted); font-weight: 700; }
-.path-stop.active .path-node { border-color: var(--uf-orange); background: var(--uf-blue); color: white; }
-.path-card { display: flex; align-items: center; border: 1px solid #4c4f57; border-radius: 10px; background: #1f2125; }
-.path-card .game-body { flex: 1; }
-.path-stop.planned .path-card { border-color: #34363c; }
-.path-card .game-action { flex-shrink: 0; padding: 16px 18px; }
 
 @media (max-width: 900px) {
   .login-page { grid-template-columns: minmax(0, 1fr); }
@@ -808,11 +800,8 @@ dialog>.primary { margin-top: 10px; }
 @media (max-width: 600px) {
   .home-user-text small { display: none; }
   .home-main { padding-top: 24px; }
-  .path-card { flex-direction: column; align-items: stretch; }
-  .path-card .game-action { padding: 0 18px 16px; }
-  .path-card .link-button { width: 100%; }
 }
-@media (prefers-reduced-motion: reduce) { .field input, .auth-submit, .auth-secondary, .link-button, #sign-out { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .login-code-line, .field input, .auth-submit, .auth-secondary, .link-button, #sign-out { transition: none; } }
 
 #code-title { min-width: 0; overflow-wrap: anywhere; }
 
@@ -962,6 +951,25 @@ input.author-title:focus, input.author-file:focus { border-bottom: 2px solid #86
 #home-create-level { margin-left: auto; }
 .home-heading > div:first-child { margin-right: auto; }
 #home-create-level + .home-layout { margin-left: 0; }
+/* Create a level matches the tab buttons' size so the row sits even. */
+#home-create-level { min-height: 36px; padding: 5px 14px; border-radius: 6px; font-size: 13px; }
+
+/* Leaderboard: scrolls inside its own wrapper at phone width, never the page. */
+#home-games { min-width: 0; }
+.board-wrap { min-width: 0; max-width: 100%; overflow-x: auto; border: 1px solid #34363c; border-radius: 10px; background: #1f2125; }
+.board { width: 100%; border-collapse: collapse; font-size: 14px; }
+.board th, .board td { padding: 10px 14px; border-bottom: 1px solid #2a2c31; text-align: left; white-space: nowrap; }
+.board thead th { color: var(--muted); font-size: 13px; font-weight: 600; background: #18191d; }
+.board tbody tr:last-child > * { border-bottom: 0; }
+.board tbody th { font-weight: 600; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.board .board-num { text-align: right; font-variant-numeric: tabular-nums; }
+.board-total { font-weight: 700; }
+.board-you > * { background: #2d2f35; }
+.board-gap td { padding: 2px 14px; color: var(--muted); text-align: center; }
+.board-message { margin: 0; color: var(--muted); font-size: 14px; }
+.board-wrap + .board-message { margin-top: 12px; }
+.board-retry { padding: 0; border: 0; background: none; color: #adcaff; font: inherit; text-decoration: underline; cursor: pointer; }
+.board-retry:hover { color: white; }
 
 /* ---- Theme: the login and home pages' colors, type, and shapes across the game and editor. Memory colors keep their meaning.
    :root raises these rules above the earlier layers they replace. ---- */
@@ -1165,8 +1173,16 @@ dialog.treasure-help p { font-size: 14px; }
 /* A leaked allocation uses the dangling pointer's red: still allocated, and nothing will free it. */
 .heap-allocation.leaked { border: 1px dashed var(--tile-dangling-edge); background: #3a1a1f; }
 .heap-allocation.leaked .leak-label { padding: 1px 8px; border: 1px solid var(--tile-dangling-edge); border-radius: 4px; color: var(--tile-dangling-text); font-size: 12px; font-weight: 700; }
-.thumb-freed { border-style: dashed !important; background: none !important; color: var(--heap-title) !important; }
-.thumb-leaks .thumb-pointer i { font-size: 13px; }
+/* Game 3 thumbnail: an editor card with one inserted line, and the check result. */
+.thumb-leaks { display: grid; gap: 6px; width: 100%; max-width: 230px; font-family: Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; line-height: 17px; }
+.thumb-code { border: 1px solid #34363c; border-radius: 3px; background: #111215; overflow: hidden; }
+.thumb-tab { height: 20px; padding: 0 8px; border-bottom: 1px solid #34363c; background: #18191d; color: #e3e4e8; font-size: 12px; line-height: 19px; }
+.thumb-line { display: grid; grid-template-columns: 22px 12px 1fr; border-left: 2px solid transparent; color: #e3e4e8; white-space: nowrap; }
+.thumb-line b { padding-right: 6px; color: #7d818a; font-weight: 400; text-align: right; }
+.thumb-line u { color: #6fd6a4; text-decoration: none; }
+.thumb-line.added { border-left-color: #5aa77f; background: #1c3a2c; }
+.thumb-result { display: flex; align-items: center; gap: 6px; color: #6fd6a4; }
+.thumb-result svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 
 /* Level editor: the game switch and the leak level's two programs. */
 .author-games { display: grid; grid-template-columns: 1fr; gap: 4px; }
@@ -1198,3 +1214,5 @@ dialog.treasure-help p { font-size: 14px; }
 @media (max-width: 860px) {
   .author-games { grid-template-columns: 1fr 1fr; }
 }
+/* Phones show rank, name, and total; the per-game counts need the wider layout. */
+@media (max-width: 600px) { .board .board-game { display: none; } .board th, .board td { padding: 10px 12px; } }

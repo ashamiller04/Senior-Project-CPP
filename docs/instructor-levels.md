@@ -82,7 +82,7 @@ Instructor status is `profiles.role`. Signing up can never set it, and clients h
 update public.profiles set role = 'instructor' where id = '<user id>';
 ```
 
-`backend/supabase/snippets/make-instructor.sql` does the same by email. In a Supabase build (see [supabase-setup.md](supabase-setup.md)), `src/auth.js` signs in through Supabase Auth and reads the role from the backend's `/me` after each sign-in or session restore; the account must sign in again (or reload) after being promoted. Preview builds keep the preview adapter, which treats `instructor@ufl.edu` as an instructor. The editor being hidden from students is a convenience only. The backend checks the role on every call, and its database functions check the role and ownership again.
+`backend/supabase/snippets/make-instructor.sql` does the same by email. In a Supabase build (see [setup.md](setup.md)), `src/auth.js` signs in through Supabase Auth and reads the role from the backend's `/me` after each sign-in or session restore; the account must sign in again (or reload) after being promoted. Preview builds keep the preview adapter, which treats `instructor@ufl.edu` as an instructor. The editor being hidden from students is a convenience only. The backend checks the role on every call, and its database functions check the role and ownership again.
 
 ## Versions
 

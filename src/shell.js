@@ -2,11 +2,12 @@
 import { AUTH_ROUTES, createAuth, progressStorageKey, resolveRoute, validateCredentials } from './auth.js';
 import { activeGames, gameForRoute, games, PLATFORM_NAME } from './games.js';
 import { treasureAsset } from './treasure-assets.js';
-import { renderLoginCode } from './login-code.js';
+import { createLoginCode } from './login-code.js';
+import { escapeHtml, LEADERBOARD_ANON_KEY, LEADERBOARD_DEMO_TOKEN, LEADERBOARD_ROOT, loadLeaderboard, renderLeaderboard } from './leaderboard.js';
 
 const $ = id => document.getElementById(id);
-const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[character]));
-const LAYOUT_KEY = 'memory-mapper.home-layout.v1';
+const escape = escapeHtml;
+const TAB_KEY = 'memory-mapper.home-tab.v1';
 const routes = [...AUTH_ROUTES, 'home', 'author', ...games.filter(game => game.route).map(game => game.route)];
 const titles = {
   login: `Sign in · ${PLATFORM_NAME}`, signup: `Create account · ${PLATFORM_NAME}`, reset: `Reset password · ${PLATFORM_NAME}`,
@@ -23,15 +24,16 @@ const authViews = {
 const AUTH_FORMS = [...AUTH_ROUTES, 'password'];
 const NETWORK_ERROR = 'We could not reach the sign-in service. Check your connection and try again.';
 
-function readLayout() {
-  try { return localStorage.getItem(LAYOUT_KEY) === 'path' ? 'path' : 'cards'; } catch { return 'cards'; }
+// An old saved value (such as the removed 'path' layout) falls back to Puzzles.
+function readTab() {
+  try { return localStorage.getItem(TAB_KEY) === 'leaderboard' ? 'leaderboard' : 'puzzles'; } catch { return 'puzzles'; }
 }
-function saveLayout(value) { try { localStorage.setItem(LAYOUT_KEY, value); } catch { /* Storage is optional. */ } }
+function saveTab(value) { try { localStorage.setItem(TAB_KEY, value); } catch { /* Storage is optional. */ } }
 
 const thumbnails = {
   memory: () => `<div class="thumb-memory" aria-hidden="true"><div class="thumb-region thumb-stack"><span>Stack</span><i>p</i></div><svg viewBox="0 0 28 10"><path d="M0 5H25M21 1l4 4-4 4"/></svg><div class="thumb-region thumb-heap"><span>Heap</span><i>8</i></div></div>`,
   treasure: () => `<div class="thumb-treasure" aria-hidden="true"><div class="thumb-region thumb-pointer"><span>map</span><i>&amp;chest_1</i></div><svg viewBox="0 0 28 10"><path d="M0 5H25M21 1l4 4-4 4"/></svg><img src="${treasureAsset('thumb-chest.webp')}" alt="" width="200" height="123"></div>`,
-  leaks: () => `<div class="thumb-memory thumb-leaks" aria-hidden="true"><div class="thumb-region thumb-pointer"><span>main.cpp</span><i>delete p;</i></div><svg viewBox="0 0 28 10"><path d="M0 5H25M21 1l4 4-4 4"/></svg><div class="thumb-region thumb-heap"><span>Heap</span><i class="thumb-freed">freed</i></div></div>`
+  leaks: () => `<div class="thumb-leaks" aria-hidden="true"><div class="thumb-code"><div class="thumb-tab"><span>main.cpp</span></div><div class="thumb-line"><b>1</b><u></u><code><span class="tok-type">int</span>* p = <span class="tok-keyword">new</span> <span class="tok-type">int</span>(<span class="tok-number">8</span>);</code></div><div class="thumb-line"><b>2</b><u></u><code><span class="tok-function">use</span>(p);</code></div><div class="thumb-line added"><b>3</b><u>+</u><code><span class="tok-keyword">delete</span> p;</code></div></div><div class="thumb-result"><svg viewBox="0 0 12 12"><path d="M2 6.5l3 3 5-6.5"/></svg>0 leaks</div></div>`
 };
 
 function gameAction(game, stats) {
@@ -49,13 +51,6 @@ function renderCards(progress) {
     return `<li class="game-card ${game.status}" data-game="${game.id}"><div class="game-thumb">${thumbnails[game.thumbnail]?.() ?? ''}</div><div class="game-body"><h2>${escape(game.title)}</h2><p>${escape(game.description)}</p>${gameProgress(game, stats)}</div><div class="game-action">${gameAction(game, stats)}</div></li>`;
   }).join('')}</ul>`;
 }
-function renderPath(progress) {
-  return `<ol class="game-path">${games.map((game, index) => {
-    const stats = progress[game.id];
-    return `<li class="path-stop ${game.status}" data-game="${game.id}"><span class="path-node" aria-hidden="true">${index + 1}</span><div class="path-card"><div class="game-body"><h2>${escape(game.title)}</h2><p>${escape(game.description)}</p>${gameProgress(game, stats)}</div><div class="game-action">${gameAction(game, stats)}</div></div></li>`;
-  }).join('')}</ol>`;
-}
-
 /**
  * `gameHandlers` maps each active game's ID (games.js) to { enter(), sessionChanged(progressKey), progress() → { done, total } }.
  * A game's enter() runs on its first visit after each sign-in.
@@ -63,9 +58,9 @@ function renderPath(progress) {
 export function startShell({ gameHandlers, onEnterAuthor, onSession = () => {} }) {
   const auth = createAuth();
   const startedGames = new Set();
-  let next = 'home', layout = readLayout(), firstRoute = true, currentView = null, started = false, owner = null, recovering = false, role = null;
+  let next = 'home', tab = readTab(), board = { token: null, status: 'loading' }, firstRoute = true, currentView = null, started = false, owner = null, recovering = false, role = null;
   const formFor = view => $(`${authViews[view].mode}-form`);
-  renderLoginCode($('login-code'), $('login-code-result'));
+  const loginCode = createLoginCode($('login-code'), $('login-code-result'), () => Boolean(document.activeElement?.closest('.login-card input')));
 
   // Each account sees its own progress, and the game restarts for the new owner.
   function sessionChanged() {
@@ -82,12 +77,30 @@ export function startShell({ gameHandlers, onEnterAuthor, onSession = () => {} }
     $('home-user-note').textContent = session.kind === 'guest' ? 'Progress stays on this device' : session.email;
     $('sign-out').textContent = session.kind === 'guest' ? 'Sign in' : 'Sign out';
     $('home-create-level').hidden = session.role !== 'instructor';
-    for (const button of document.querySelectorAll('[data-layout]')) {
-      const active = button.dataset.layout === layout;
+    for (const button of document.querySelectorAll('[data-tab]')) {
+      const active = button.dataset.tab === tab;
       button.classList.toggle('active', active); button.setAttribute('aria-pressed', active);
     }
+    $('home-heading').textContent = tab === 'leaderboard' ? 'Leaderboard' : 'Choose a puzzle';
+    if (tab === 'leaderboard') { renderBoard(); return; }
     const progress = Object.fromEntries(activeGames.map(game => [game.id, gameHandlers[game.id].progress()]));
-    $('home-games').innerHTML = layout === 'path' ? renderPath(progress) : renderCards(progress);
+    $('home-games').innerHTML = renderCards(progress);
+  }
+
+  // Refetches on each home visit or tab click so new completions show; the last rows stay up meanwhile.
+  function renderBoard() {
+    const session = auth.current(), token = session?.token || (session?.kind === 'account' ? LEADERBOARD_DEMO_TOKEN : '');
+    if (LEADERBOARD_ROOT && token && (board.token !== token || board.stale)) {
+      const keep = board.token === token && board.status === 'ready';
+      const mine = keep ? { token, status: 'ready', data: board.data } : { token, status: 'loading' };
+      board = mine;
+      loadLeaderboard({ root: LEADERBOARD_ROOT, token, anonKey: LEADERBOARD_ANON_KEY })
+        .then(data => { mine.status = 'ready'; mine.data = data; }, () => { mine.status = 'error'; })
+        .finally(() => { if (board === mine && tab === 'leaderboard' && currentView === 'home') renderBoard(); });
+    }
+    const state = !LEADERBOARD_ROOT ? { status: 'offline' } : !token ? { status: 'guest' } : board;
+    const shortTitles = Object.fromEntries(games.map(game => [game.id, game.shortTitle ?? game.title]));
+    $('home-games').innerHTML = renderLeaderboard(state, { shortTitles, instructor: session?.role === 'instructor' || session?.role === 'admin' });
   }
 
   function showErrors(form, errors) {
@@ -142,6 +155,7 @@ export function startShell({ gameHandlers, onEnterAuthor, onSession = () => {} }
     }
     currentView = route.view;
     $('login-view').hidden = !authView;
+    if (authView) loginCode.start(); else loginCode.stop();
     for (const view of AUTH_FORMS) $(`auth-${view}`).hidden = view !== route.view;
     if (authView) {
       $('auth-guest-group').hidden = route.view === 'reset' || route.view === 'password';
@@ -156,7 +170,7 @@ export function startShell({ gameHandlers, onEnterAuthor, onSession = () => {} }
     $('skip-link').hidden = !game;
     if (game) $('skip-link').dataset.target = game.skipTo;
     document.title = game ? game.documentTitle : titles[route.view];
-    if (route.view === 'home') renderHome();
+    if (route.view === 'home') { board.stale = true; renderHome(); }
     if (game && !startedGames.has(game.id)) { startedGames.add(game.id); gameHandlers[game.id].enter(); }
     // Announce view changes to assistive technology without stealing focus on page load.
     if (!firstRoute) {
@@ -238,9 +252,13 @@ export function startShell({ gameHandlers, onEnterAuthor, onSession = () => {} }
     go('login');
   });
   $('home-layout').addEventListener('click', event => {
-    const button = event.target.closest('[data-layout]');
+    const button = event.target.closest('[data-tab]');
     if (!button) return;
-    layout = button.dataset.layout; saveLayout(layout); renderHome();
+    tab = button.dataset.tab; saveTab(tab); board.stale = true; renderHome();
+  });
+  $('home-games').addEventListener('click', event => {
+    if (!event.target.closest('[data-board-retry]')) return;
+    board = { token: null, status: 'loading' }; renderBoard();
   });
   // The hash holds the route, so the skip link moves focus instead of following its href.
   $('skip-link').addEventListener('click', event => {

@@ -51,7 +51,7 @@ export function createTreasureGame({ memoryPrefix, clientOptions = {}, onProgres
   function renderRail() {
     $('treasure-path').innerHTML = problems.map((item, position) => {
       const active = position === index, complete = done.has(item.id);
-      return `<button class="path-item${active ? ' active' : ''}${complete ? ' done' : ''}" data-problem="${position}" aria-label="Problem ${position + 1}${complete ? ', completed' : ''}"${active ? ' aria-current="step"' : ''}><span class="path-number">${complete ? '✓' : position + 1}</span><span class="path-name">Problem ${position + 1}<small>${item.chests.length} chests${complete ? ' · completed' : ''}</small></span></button>`;
+      return `<button class="path-item${active ? ' active' : ''}${complete ? ' done' : ''}" data-problem="${position}" aria-label="Exercise ${position + 1}${complete ? ', completed' : ''}"${active ? ' aria-current="step"' : ''}><span class="path-number">${complete ? '✓' : position + 1}</span><span class="path-name">Exercise ${position + 1}<small>${item.chests.length} chests${complete ? ' · completed' : ''}</small></span></button>`;
     }).join('');
   }
 
@@ -71,7 +71,7 @@ export function createTreasureGame({ memoryPrefix, clientOptions = {}, onProgres
   function render() {
     const current = problem(), total = problems.length;
     renderRail();
-    $('treasure-title').textContent = `Problem ${index + 1}`;
+    $('treasure-title').textContent = `Exercise ${index + 1}`;
     $('treasure-progress-label').textContent = `${done.size} of ${total} complete`;
     $('treasure-progress-bar').max = total; $('treasure-progress-bar').value = done.size;
     $('treasure-prompt').innerHTML = `<code>${escape(current.map.name)}</code> is a pointer. It stores the address <code>${escape(displayAddress(current.map.address))}</code>. Find the chest at that address.`;
@@ -96,7 +96,7 @@ export function createTreasureGame({ memoryPrefix, clientOptions = {}, onProgres
     if (solved()) $('treasure-solved').innerHTML = `<strong>Correct</strong><p>${codeText(result.message)}</p>`;
     const next = nextProblemIndex(problems, done, index);
     $('treasure-open').disabled = !solved() && !selected;
-    $('treasure-open').textContent = !solved() ? 'Open chest' : next === -1 ? 'Back to all puzzles' : 'Next problem';
+    $('treasure-open').textContent = !solved() ? 'Open chest' : next === -1 ? 'Back to all puzzles' : 'Next exercise';
     if (focusAfterRender) { focusAfterRender.focus({ preventScroll: true }); focusAfterRender = null; }
   }
 

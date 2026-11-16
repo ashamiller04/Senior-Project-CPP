@@ -103,7 +103,7 @@ export function createHandler(options: Options): (request: Request) => Promise<R
 
       const instructorLevel = /^\/instructor\/levels\/([a-z][a-z0-9-]{1,63})\/(draft|publish|retire)$/.exec(path);
       const instructorRoute = path === "/instructor/levels" || (request.method === "POST" && instructorLevel !== null);
-      const protectedRoute = (request.method === "GET" && (path === "/progress" || path === "/me")) ||
+      const protectedRoute = (request.method === "GET" && (path === "/progress" || path === "/me" || path === "/leaderboard")) ||
         (request.method === "POST" && path === "/submissions") || instructorRoute;
       if (!protectedRoute) throw new ApiError(404, "ROUTE_NOT_FOUND", "API route not found.");
       const authorization = request.headers.get("authorization");
@@ -117,6 +117,12 @@ export function createHandler(options: Options): (request: Request) => Promise<R
         const role = await store.getRole(user.id);
         if (!role) throw new ApiError(401, "ACCOUNT_NOT_AVAILABLE", "This account is no longer available.");
         return json({ id: user.id, role });
+      }
+
+      if (path === "/leaderboard") {
+        onlyParameters(url, []);
+        const { games, entries, you } = await store.getLeaderboard(user.id);
+        return json({ games, entries, you });
       }
 
       if (instructorRoute) {

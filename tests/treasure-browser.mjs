@@ -33,7 +33,7 @@ const imagesLoaded = page => page.waitForFunction(() => [...document.querySelect
 
 try {
   const page = await open(1440, 900);
-  assert.match(await page.locator('[data-game="treasure-map"]').textContent(), /0 of 3 problems complete/);
+  assert.match(await page.locator('[data-game="treasure-map"]').textContent(), /0 of 3 exercises complete/);
   assert.ok(await page.locator('[data-game="treasure-map"] .game-thumb img').evaluate(image => image.complete && image.naturalWidth > 0), 'Home thumbnail loads');
   await page.getByRole('link', { name: 'Start Point the Way to Treasure' }).click();
   await page.locator('#treasure-help-dialog[open]').waitFor();
@@ -71,12 +71,12 @@ try {
   await page.locator('#treasure-solved').waitFor();
   assert.match(await page.locator('#treasure-solved').textContent(), /Correct/);
   assert.match(await page.locator('#treasure-progress-label').textContent(), /^1 of 3 complete/);
-  assert.equal(await page.locator('[data-problem="0"].done').count(), 1, 'The rail marks the problem done');
+  assert.equal(await page.locator('[data-problem="0"].done').count(), 1, 'The rail marks the exercise done');
   assert.ok((await page.locator(`[data-chest="${first.answer}"] img`).getAttribute('src')).includes('chest-correct') || portable);
-  assert.equal(await page.locator('#treasure-chests button:enabled').count(), 0, 'A solved problem cannot be answered again');
-  assert.equal(await page.locator('#treasure-open').textContent(), 'Next problem');
+  assert.equal(await page.locator('#treasure-chests button:enabled').count(), 0, 'A solved exercise cannot be answered again');
+  assert.equal(await page.locator('#treasure-open').textContent(), 'Next exercise');
   await page.locator('#treasure-open').click();
-  assert.equal(await page.locator('#treasure-title').textContent(), 'Problem 2');
+  assert.equal(await page.locator('#treasure-title').textContent(), 'Exercise 2');
   assert.match(await page.locator('#treasure-prompt').textContent(), new RegExp(second.map.address));
   assert.ok(await imagesLoaded(page), 'The next map loads');
 
@@ -84,10 +84,10 @@ try {
   await page.reload();
   await page.locator('#treasure-title').waitFor();
   assert.equal(await page.locator('#treasure-help-dialog[open]').count(), 0);
-  assert.equal(await page.locator('#treasure-title').textContent(), 'Problem 2', 'Reopening starts at the first unfinished problem');
+  assert.equal(await page.locator('#treasure-title').textContent(), 'Exercise 2', 'Reopening starts at the first unfinished exercise');
   await page.locator('#treasure-view .all-games').click();
   await page.locator('#home-heading').waitFor();
-  assert.match(await page.locator('[data-game="treasure-map"]').textContent(), /1 of 3 problems complete[\s\S]*Continue/);
+  assert.match(await page.locator('[data-game="treasure-map"]').textContent(), /1 of 3 exercises complete[\s\S]*Continue/);
 
   const narrow = await open(390, 844);
   await narrow.goto(`${url}#/treasure-map`);

@@ -1,8 +1,12 @@
 {
-  "name": "memory-mapper",
-  "version": "0.2.0",
+  "name": "cpp-puzzles",
+  "version": "1.0.0",
+  "description": "Browser games that teach C++ memory concepts for UF COP3503.",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=24.6"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:portable": "node scripts/portable.mjs",

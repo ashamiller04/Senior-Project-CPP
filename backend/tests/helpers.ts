@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { BackendStore, Game, GradingLevel, InstructorLevel, Progress, RecordAttempt, RecordedAttempt, SaveLevelDraft, StoredAttempt, Submission, UserRole } from "../supabase/functions/_shared/contracts.ts";
+import type { BackendStore, Game, GradingLevel, InstructorLevel, Leaderboard, Progress, RecordAttempt, RecordedAttempt, SaveLevelDraft, StoredAttempt, Submission, UserRole } from "../supabase/functions/_shared/contracts.ts";
 
 export const USER_A = "11111111-1111-4111-8111-111111111111";
 export const USER_B = "22222222-2222-4222-8222-222222222222";
@@ -51,6 +51,8 @@ export class FakeStore implements BackendStore {
   role: UserRole | null = "student";
   async getRole() { return this.role; }
   async listInstructorLevels(): Promise<InstructorLevel[]> { return []; }
+  leaderboard: Leaderboard = { games: [{ id: "memory-map", title: "Memory Mapper" }], entries: [], you: null };
+  async getLeaderboard() { return this.leaderboard; }
   private instructorLevel(id: string): InstructorLevel { return { id, version: 1, status: "draft", title: "t", objective: "", lesson: {}, authoring: {}, publishedVersion: null, updatedAt: "" }; }
   async saveLevelDraft(input: SaveLevelDraft) { return this.instructorLevel(input.levelId); }
   async publishLevel(_userId: string, id: string) { return this.instructorLevel(id); }

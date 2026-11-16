@@ -1,88 +1,98 @@
 # C++ Puzzles
 
-C++ puzzles for UF COP3503. The first, Memory Mapper, teaches memory through fifteen guided lessons that, ordered by difficulty, cover function frames and nested calls, scope, stack and heap storage, pointers and references, parameter passing, heap objects, dynamic arrays, pointer arithmetic, memory lifetime, and leaks. An editable Sandbox runs supported C++ through [Lobster](https://github.com/jamesjuett/lobster).
+Browser games that teach C++ memory concepts for UF COP3503 (Programming Fundamentals 2). Students sign in, play three puzzle games, and appear on a class leaderboard. Instructors can create new levels from the home page.
 
-The frontend runs in the browser. Completed objectives are saved in localStorage. Optionally, each guided move can also be recorded by the backend (see [Backend recording](#backend-recording)); without configuration the app makes no network requests.
+| Game | What students do |
+| --- | --- |
+| **Memory Mapper** | Build the stack and heap line by line: frames, pointers, references, arrays, and object lifetime. 15 guided lessons plus a Sandbox. |
+| **Point the Way to Treasure** | Read the address a pointer stores, then open the chest at that address. |
+| **Memory Leak Fix-It** | Edit C++ programs so every `new` has a matching `delete`, then run them to check for leaks. |
 
-## Development
+C++ runs in the browser through the [Lobster](https://github.com/jamesjuett/lobster) simulator, so addresses, values, and errors come from a real execution, not hand-drawn diagrams. Memory Leak Fix-It answers are also checked on the server with the same engine.
 
-Use Node.js 24; development checks run with Node 24.6.
+## Tech stack
+
+- **Frontend:** vanilla JavaScript, HTML, and CSS, bundled with esbuild. No framework.
+- **Backend:** one Supabase Edge Function (TypeScript, Deno) in front of Supabase Postgres and Supabase Auth. Lives in [`backend/`](backend/) with its own `package.json`.
+- **Tests:** Node's built-in test runner and Playwright browser journeys.
+
+## Quick start
+
+Requires Node.js 24.6 or later and Google Chrome (for browser tests).
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:4173/. The server builds once. After editing source, run `npm run build` and refresh; there is no live reload.
+Open http://127.0.0.1:4173. With no configuration this is the **preview build**: any email and password sign in, nothing is saved to a server, and `instructor@ufl.edu` signs in as an instructor.
 
-To use a different port in PowerShell:
+`npm run dev` builds once. After editing source, run `npm run build` and refresh.
 
-```powershell
-$env:PORT = '4174'
-npm run dev
-```
+To connect real accounts, saved progress, and the leaderboard, follow **[docs/setup.md](docs/setup.md)** (about 15 minutes).
 
-## Login and home
+## Configuration
 
-The app opens on a login page, then a home page for choosing a puzzle. Sign-in depends on the build:
+Copy [`.env.example`](.env.example) to `.env.local` (ignored by git) and fill in:
 
-- **Supabase build** (`SUPABASE_URL` and `SUPABASE_ANON_KEY` set in the environment or in an ignored root `.env.local`; see [`.env.example`](.env.example)): real accounts through Supabase Auth, with sign-up, sign-in, password reset by email, and progress saved to the backend. The instructor role comes from the backend. Guests stay local and make no account requests. To go from zero to a hosted demo, follow [Supabase setup](docs/supabase-setup.md).
-- **Preview build** (no `SUPABASE_URL`, and always the portable export): any valid email and password continue, no account is created, and passwords are not stored or sent.
+| Variable | Purpose |
+| --- | --- |
+| `SUPABASE_URL` | Project URL, `https://<ref>.supabase.co`. Turns on real sign-in and the game API. |
+| `SUPABASE_ANON_KEY` | The project's publishable/anon key. Public by design. |
 
-## Using the game
+Never put the `service_role` or secret key in this file or anywhere in the frontend.
 
-- Follow the highlighted source line and match a piece with a memory destination. Drag, or select the piece and destination in either order. Incorrect placement clears selection without changing memory or progress.
-- Nearby boxes animate as the pointer approaches. Each frame/allocation highlights at most one inner destination. Selected destinations keep a solid outline and stop animating. Escape or Cancel selection clears a selection. Hints, errors, and explanations use reserved space, so the layout does not shift during a step.
-- Inspect values to compare their storage location, pointer contents, targets, or array byte ranges. Arrays use joined cells with consecutive starting addresses. Addresses and sizes come from the engine.
-- Step back (button or Ctrl+Z) undoes moves one at a time. After finishing an exercise, select a step number to review memory after that step.
-- In Sandbox, edit and compile a program, then step or run it. Presets include pointer copying, lost allocations, null access, and input-driven array sizes. Source changes disable execution until recompiled.
-
-## Creating levels
-
-Instructors create levels by pasting a C++ program. The program runs in the real simulator, which produces the steps, cards, destinations, and feedback. The instructor can adjust them, play the level as a student, and publish it. In a preview build, including the portable demo, sign in as `instructor@ufl.edu` and choose **Create a level**. See [instructor levels](docs/instructor-levels.md).
-
-## Backend recording
-
-The Supabase backend lives in [`backend/`](backend/README.md), with its own lockfile and test suite. To record moves against its local demo server, run `npm --prefix backend ci` and `npm --prefix backend run dev:local`. Then build the frontend with:
-
-```sh
-MEMORY_MAPPER_API=http://127.0.0.1:54329/functions/v1/game-api MEMORY_MAPPER_ANON_KEY=demo-anon-key MEMORY_MAPPER_TOKEN=demo-student npm run dev
-```
-
-The badge next to the step counter shows Offline, Saving…, Saved, or Not saved. The token is compiled into the bundle, so use only demo tokens. See the [guided-step API](docs/guided-step-api.md) for the request and feedback format.
-
-## Share an offline copy
-
-```sh
-npm run build:portable
-npm run test:portable
-```
-
-Send `portable/C++ Puzzles.html`. It embeds the UI, lessons, CSS, and compiler in one file, and always runs offline without backend recording. Recipients should download it and open it in a desktop browser; attachment previews may not execute it. No server or network connection is required. The export includes third-party notices; `portable/` also contains separate license files and opening instructions.
-
-Generated files in `dist/`, `portable/`, and `test-results/` are not committed.
-
-## Checks
+## Scripts
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Engine checkpoints, placement guards, memory helpers, and arrow geometry |
-| `npm run build` | Build the served frontend |
-| `npm run test:ui` | Browser journey; requires installed Chrome and a server on port 4173 |
-| `npm run build:portable` | Generate the standalone HTML |
-| `npm run test:portable` | Repeat the browser journey from the HTML with networking disabled |
-| `npm run test:author` | Level editor journey; requires installed Chrome and a server on port 4173 |
-| `npm run test:author:portable` | Level editor journey from the HTML with networking disabled |
-| `npm --prefix backend run check` | Backend type checks and tests |
+| `npm run dev` | Build and serve on http://127.0.0.1:4173 (`PORT` changes the port) |
+| `npm run build` | Build the site into `dist/` |
+| `npm run build:portable` | Build one offline HTML file, `portable/C++ Puzzles.html` |
+| `npm test` | Unit tests |
+| `npm run test:ui` | Memory Mapper browser journey (needs a running `npm run dev`) |
+| `npm run test:treasure`, `test:leaks`, `test:author` | Browser journeys for the other games and the level editor |
+| `npm run test:portable` (and `test:*:portable`) | The same journeys against the offline file |
+| `npm --prefix backend run check` | Backend type checks, tests, and coverage |
 
-Browser checks complete every guided step in both selection orders, exercise native dragging and keyboard controls, and check memory connections at desktop and phone widths. These are functional checks, not measurements of student learning.
+## Offline copy
 
-## Maintainer documentation
+`npm run build:portable` produces `portable/C++ Puzzles.html`, a single file that runs all three games with no server or internet connection. It always uses preview sign-in and does not save progress to a server. Open it in a desktop browser after downloading; email previews may not run it.
 
-- [Frontend architecture and extension guide](docs/frontend.md): module ownership, selection state, routing, proximity cues, and adding lessons.
-- [Engine integration](docs/lobster-integration.md): normalized snapshots, worker protocol, execution limits, and package coupling.
-- [UI and learning design](docs/ui-and-learning-design.md): presentation rules and teaching rationale.
-- [Guided-step API](docs/guided-step-api.md): how guided moves are recorded by the backend.
-- [Backend setup](backend/README.md) and [API contract](backend/API.md).
-- [Instructor levels](docs/instructor-levels.md): how levels are generated, stored, and versioned.
-- [Third-party notices](THIRD_PARTY.md): Lobster and bundled dependencies.
+## Project structure
+
+```text
+index.html            Page markup for every view
+src/                  Frontend modules and styles (see docs/frontend.md)
+content/              Built-in lessons and exercises (JSON)
+assets/treasure/      Point the Way to Treasure artwork
+scripts/              Build, portable export, and dev server
+tests/                Unit tests (*.test.mjs) and browser journeys
+backend/              Supabase Edge Function, migrations, seeds, and tests
+docs/                 Setup and maintainer documentation
+licenses/             Third-party license texts
+```
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [Setup](docs/setup.md) | Supabase project, database, API, and auth, end to end |
+| [Architecture](docs/architecture.md) | How the pieces fit together |
+| [Contributing](CONTRIBUTING.md) | Workflow, checks, and the CSS layout |
+| [Frontend](docs/frontend.md) | Module guide and Memory Mapper internals |
+| [Instructor levels](docs/instructor-levels.md) | How the level editor builds and stores levels |
+| [Engine integration](docs/lobster-integration.md) | Lobster worker, snapshots, and limits |
+| [UI and learning design](docs/ui-and-learning-design.md) | Teaching rationale and visual conventions |
+| [Guided-step API](docs/guided-step-api.md) | How Memory Mapper moves are recorded |
+| [Backend](backend/README.md) and [API](backend/API.md) | Backend package and HTTP contract |
+
+## Team
+
+Built for CIS4914 (Senior Project) by the C++ Puzzle Producers:
+
+- **FMuss**: platform, Memory Mapper, backend, and integration
+- **ashamiller04**: Point the Way to Treasure design and artwork
+- **jonah-d22**: Memory Leak Fix-It exercises
+
+Third-party software and artwork credits are in [THIRD_PARTY.md](THIRD_PARTY.md).

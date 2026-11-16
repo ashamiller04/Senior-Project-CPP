@@ -1,7 +1,7 @@
 // Dev-only PGlite database and BackendStore. Never imported by the Edge Function.
 import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { PGlite, type Transaction } from "@electric-sql/pglite";
-import type { BackendStore, Game, GradingLevel, InstructorLevel, Progress, PublicLevel, RecordedAttempt, StoredAttempt, UserRole } from "../supabase/functions/_shared/contracts.ts";
+import type { BackendStore, Game, GradingLevel, InstructorLevel, Leaderboard, Progress, PublicLevel, RecordedAttempt, StoredAttempt, UserRole } from "../supabase/functions/_shared/contracts.ts";
 import { databaseFailure } from "../supabase/functions/_shared/supabase-store.ts";
 
 export const DEMO_TOKEN = "demo-student";
@@ -120,5 +120,6 @@ export function createPgliteStore(db: PGlite): BackendStore {
       ]))[0]!),
     publishLevel: (userId, levelId) => as("service_role", null, async (tx) => (await values<InstructorLevel>(tx, "select public.publish_level($1::uuid,$2) as value", [userId, levelId]))[0]!),
     retireLevel: (userId, levelId) => as("service_role", null, async (tx) => (await values<InstructorLevel>(tx, "select public.retire_level($1::uuid,$2) as value", [userId, levelId]))[0]!),
+    getLeaderboard: (userId) => as("service_role", null, async (tx) => (await values<Leaderboard>(tx, "select public.get_leaderboard($1::uuid) as value", [userId]))[0]!),
   };
 }

@@ -74,6 +74,15 @@ test("the dev server only accepts the demo token and the configured local origin
   assert.equal((await call("/submissions", { body: move(0, "x", "stack"), token: DEMO_TOKEN, method: "PUT" })).status, 405);
 });
 
+test("the leaderboard needs a token and lists the demo student after a completion", async () => {
+  assert.equal((await call("/leaderboard")).status, 401);
+  const board = await (await call("/leaderboard", { token: DEMO_TOKEN })).json();
+  assert.deepEqual(Object.keys(board).sort(), ["entries", "games", "you"]);
+  assert.ok(board.games.some((game: { id: string }) => game.id === "memory-map"));
+  assert.equal(board.you?.isYou, true);
+  assert.ok(board.you.total >= 1);
+});
+
 test("a persisted data directory survives restart and re-applies seeds without duplicating migrations", async () => {
   const dir = mkdtempSync(join(tmpdir(), "local-api-"));
   try {

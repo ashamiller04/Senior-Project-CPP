@@ -141,9 +141,9 @@
           <h1 id="home-heading">Choose a puzzle</h1>
         </div>
         <a class="link-button primary" id="home-create-level" href="#/author" hidden>Create a level</a>
-        <div class="home-layout" id="home-layout" role="group" aria-label="Page layout">
-          <button type="button" class="layout-option" data-layout="cards">Puzzle list</button>
-          <button type="button" class="layout-option" data-layout="path">Path (WIP)</button>
+        <div class="home-layout" id="home-layout" role="group" aria-label="Home sections">
+          <button type="button" class="layout-option" data-tab="puzzles">Puzzles</button>
+          <button type="button" class="layout-option" data-tab="leaderboard">Leaderboard</button>
         </div>
       </div>
       <div id="home-games"></div>
@@ -325,20 +325,20 @@
     </main>
   </div>
   <div class="app-shell treasure-shell" id="treasure-view" hidden>
-    <aside class="lesson-rail" aria-label="Problems">
+    <aside class="lesson-rail" aria-label="Exercises">
       <div class="brand">
         <span class="uf-badge" aria-label="University of Florida">UF</span>
         <span>Point the Way to Treasure</span>
       </div>
       <a class="all-games" href="#/home">← All puzzles</a>
-      <nav id="treasure-path" class="treasure-path" aria-label="Choose a problem"></nav>
+      <nav id="treasure-path" class="treasure-path" aria-label="Choose an exercise"></nav>
     </aside>
     <main class="lab">
       <header class="lab-top treasure-top">
         <button class="help-button" id="treasure-help"><span aria-hidden="true">?</span>How to play</button>
       </header>
       <div class="page-heading">
-        <h1 id="treasure-title">Problem 1</h1>
+        <h1 id="treasure-title">Exercise 1</h1>
         <div class="progress"><span class="progress-row"><span id="treasure-progress-label"></span><span id="treasure-sync" class="sync-status" role="status" data-state="offline">Offline</span></span><progress id="treasure-progress-bar" value="0" max="3"></progress></div>
       </div>
       <section class="treasure-workspace" id="treasure-workspace" aria-label="Treasure map and chests" tabindex="-1">

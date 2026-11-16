@@ -74,7 +74,7 @@ test('the home catalog lists the treasure game as active with its own view', () 
   const game = games.find(item => item.id === TREASURE_GAME_ID);
   assert.equal(game.status, 'active');
   assert.equal(game.route, 'treasure-map');
-  assert.equal(game.unit, 'problems');
+  assert.equal(game.unit, 'exercises');
 });
 
 const response = (status, body = {}) => ({ ok: status >= 200 && status < 300, status, json: async () => body });

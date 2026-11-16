@@ -1,25 +1,23 @@
 # Backend
 
-Backend-only Supabase package for the current Memory Mapper exercise, with an extension interface for the other games. The frontend and existing prototype are unchanged.
+The Supabase backend for C++ Puzzles: one Edge Function (`game-api`), Postgres migrations and seeds, and their tests. It has its own `package.json` and lockfile. Hosted setup is in [../docs/setup.md](../docs/setup.md); the HTTP contract is in [API.md](API.md).
 
-## Implemented
+## Features
 
-- Public game/level catalog for three active games.
-- Memory Leak Fix-It (`memory-leaks`, `leak-fix` grader): five exercises from `content/memory-leaks.json`, seeded by the generated `seed-memory-leaks.sql` in place of the former `game-3` placeholder. The grader **runs the submitted C++ in Lobster** (`lobster-vis@1.0.34`, the browser's engine) and passes a program that compiles, runs to the end of `main` within the engine's limits without undefined behavior, frees every allocation, and returns and prints the same as the reference fix. Instructors can create these levels too; the server runs the starter and the solution before saving. See [API.md](API.md#memory-leak-fix-it-submission).
-- Point the Way to Treasure (`treasure-map`, `pick-target` grader): three authored pointer problems from `content/treasure.json`, seeded by `seed-treasure.sql` in place of the former `game-2` placeholder. `tests/treasure-seed.test.ts` fails if the seed and the content file disagree. Point the Way to Treasure takes no instructor levels.
-- Verified Supabase user sessions on submissions and progress reads.
-- Memory-map grading for the supplied six-cell exercise at the checkpoint before `delete[] arr`.
-- Correct, misplaced, wrong-type, and missing feedback; server-calculated score and completion.
-- Per-move recording for the frontend's guided lessons (`guided-step` grader, levels `guided-<lesson.id>` generated from `content/puzzles.json`). Best score is the furthest step reached; completion requires a correct final step.
+- Public catalog of games and published levels.
+- Server-side grading for all three games:
+  - **Memory Mapper** (`guided-step`): each move against the authored lesson step, levels `guided-<lesson.id>` generated from `content/puzzles.json`. Best score is the furthest step reached; completion requires a correct final step.
+  - **Point the Way to Treasure** (`pick-target`): three exercises from `content/treasure.json`, seeded by `seed-treasure.sql`.
+  - **Memory Leak Fix-It** (`leak-fix`): runs the submitted C++ in Lobster (`lobster-vis@1.0.34`, the browser's engine). A fix passes when it compiles, runs to the end of `main` within the engine's limits, frees every allocation, and returns and prints the same as the reference fix.
+- Instructor levels for Memory Mapper and Memory Leak Fix-It, with drafts, publishing, and versions. The server runs both programs of a leak level before saving it.
+- A student leaderboard (`GET /leaderboard`).
+- Verified Supabase sessions on every signed-in route; roles checked in the API and again in the database.
+- Private solutions, row-level security, and client-read-only scores.
+- Transactional attempt and progress writes, per-user idempotent retries, and a cap of 30 new submissions per user per minute.
 - A Docker-free local demo server (`npm run dev:local`) running the real handler, migrations, and seeds on PGlite.
-- Independent cells may contain repeated integers or addresses. Duplicate destination cells are rejected.
-- Private grading solutions, row-level ownership policies, and client-read-only scores.
-- Transactional attempt/progress writes, per-user idempotency, definition revision checks, and a 30-new-submissions-per-60-seconds user cap.
-- Versioned progress, persistent best score/completion, and automatic profile creation.
-- Framework-independent memory contracts for a later Lobster adapter.
-- Unit/API/transport tests, real embedded PostgreSQL migration/RLS/RPC tests, and an opt-in full local Supabase suite.
+- Unit, API, and transport tests; real Postgres migration, RLS, and RPC tests in PGlite; an opt-in full local Supabase suite.
 
-Only the Memory Leak Fix-It grader executes C++. This package does not configure a hosted Auth provider. The guided-step grader compares a move with the authored lesson step; it does not run the frontend engine. The seeded level is identified as `authored-fixture`, version `1`, with illustrative addresses, four-byte integers, and eight-byte pointers. The optional pointer-write/deletion demonstration remains a frontend feature; this backend grades the original pre-deletion puzzle checkpoint.
+`memory-map-01` in `seed.sql` is an earlier six-cell fixture graded by the `memory-map` grader. The current frontend does not use it.
 
 ## Architecture
 
@@ -96,7 +94,7 @@ Instructors create levels through the routes in [API.md](API.md#instructor-level
 update public.profiles set role = 'instructor' where id = '<user id>';
 ```
 
-[`supabase/snippets/make-instructor.sql`](supabase/snippets/make-instructor.sql) does the same by email. The hosted setup, including deployment scripts `npm run db:push` and `npm run deploy:api`, is in [../docs/supabase-setup.md](../docs/supabase-setup.md).
+[`supabase/snippets/make-instructor.sql`](supabase/snippets/make-instructor.sql) does the same by email. The hosted setup, including deployment scripts `npm run db:push` and `npm run deploy:api`, is in [../docs/setup.md](../docs/setup.md).
 
 The local demo server also accepts the fixed token `demo-instructor`. Role and ownership are enforced in the API and again in the database functions.
 
@@ -226,11 +224,11 @@ tests/
 3. Register it in `createGraderRegistry`, and test valid/invalid/incomplete answers.
 4. Publish a versioned level and its private solution in a reviewed migration/seed process. Change the corresponding game's status and grader key only when ready.
 
-The catalog placeholders have no invented puzzle/answer format. The memory grader's integer/address-string schema is not imposed on other games.
+Each game defines its own answer format; the memory grader's schema is not imposed on other games.
 
-## Deployment after review
+## Deployment
 
-No cloud project was created, no migrations were applied remotely, and no function was deployed by this work. To move forward after review, choose the team-owned Supabase project, apply the reviewed migration, publish the initial exercise, configure exact deployed frontend origins, and configure Supabase Auth/OAuth. Hosted email/password login requires a real SMTP setup; the local Auth settings are not a production email setup.
+Follow [../docs/setup.md](../docs/setup.md): `npm run db:push` applies migrations and seeds, and `npm run deploy:api` deploys the function. Hosted password-reset email needs custom SMTP; Supabase's built-in email is rate-limited.
 
 Keep secrets in Supabase's environment; only the publishable/anon key belongs in the frontend. Never expose the `private` schema through the Data API. Keep public configuration free of private solution data. Published content changes should normally create a new version; revisions also detect in-flight changes to a level, its solution, or the game's grader/status.
 
