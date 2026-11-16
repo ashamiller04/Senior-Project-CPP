@@ -58,7 +58,8 @@ test("full Supabase Auth, PostgREST/RLS, Deno function, and database transaction
   let attemptId = "";
   await t.test("public catalog and level data are available without a user session", async () => {
     const games = await (await call("/games")).json();
-    assert.deepEqual(games.games.map((g: { submissionSupported: boolean }) => g.submissionSupported), [true, false, false]);
+    assert.deepEqual(games.games.map((g: { id: string; submissionSupported: boolean }) => [g.id, g.submissionSupported]),
+      [["memory-map", true], ["treasure-map", true], ["memory-leaks", true]]);
     const level = await (await call("/levels/memory-map-01")).json();
     assert(level.level.public_config.slots.length === 6); assert.equal(level.level.solution, undefined);
     assert.equal((await call("/progress")).status, 401);
@@ -74,7 +75,8 @@ test("full Supabase Auth, PostgREST/RLS, Deno function, and database transaction
     const retry = await call("/submissions", payload, a.token);
     assert.equal(retry.status, 200); assert.equal((await retry.json()).attemptId, attemptId);
     assert.equal((await call("/submissions", { ...payload, answer: { placements: [] } }, a.token)).status, 409);
-    assert.equal((await call("/submissions", submission({ gameId: "game-2" }), a.token)).status, 409);
+    // The old game-2 placeholder is removed by seed-treasure.sql.
+    assert.equal((await call("/submissions", submission({ submissionId: crypto.randomUUID(), gameId: "game-2" }), a.token)).status, 404);
     assert.equal((await call("/submissions", submission({ submissionId: crypto.randomUUID(), answer: { placements: [{ slotId: "unknown", value: "5" }] } }), a.token)).status, 422);
   });
   await t.test("direct database/API access cannot bypass ownership or forge scores", async () => {
