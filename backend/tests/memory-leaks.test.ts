@@ -146,7 +146,8 @@ describe("seed-memory-leaks.sql matches content/memory-leaks.json", () => {
   test("the committed seed is the generator's output for the content file", () => {
     assert.equal(seed, memoryLeaksSeedSql(content));
     const levels = memoryLeakLevels(content) as { id: string; publicConfig: Record<string, unknown>; solution: Record<string, unknown> }[];
-    assert.deepEqual(levels.map((level) => level.id), ["memory-leaks-array", "memory-leaks-function-pointer", "memory-leaks-record", "memory-leaks-score", "memory-leaks-two-allocations"]);
+    assert.deepEqual(levels.map((level) => level.id), ["memory-leaks-array", "memory-leaks-function-pointer", "memory-leaks-record", "memory-leaks-score", "memory-leaks-two-allocations",
+      "memory-leaks-returned-pointer", "memory-leaks-linked-nodes", "memory-leaks-pointer-array"]);
     for (const level of levels) {
       assert.deepEqual(Object.keys(level.publicConfig), ["kind", "title", "prompt", "code"]);
       assert.doesNotMatch(JSON.stringify(level.publicConfig), /solution/);

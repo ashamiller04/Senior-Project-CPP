@@ -148,7 +148,7 @@ try {
   await author.locator('#leak-author-main:not([hidden])').waitFor();
   await author.goto(`${url}#/memory-leaks`);
   await author.locator('[data-exercise="5"]').waitFor();
-  assert.match(await author.locator('[data-exercise="5"]').textContent(), /Lost total/, 'The published level follows the built-in exercises');
+  assert.match(await author.locator('[data-exercise="8"]').textContent(), /Lost total/, 'The published level follows the built-in exercises');
 
   assert.deepEqual(errors, []);
   if (portable) assert.deepEqual(requests, [], 'The portable file makes no network requests');
