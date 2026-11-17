@@ -63,6 +63,21 @@ test('signing in returns the account with the backend role and keeps the session
   assert.equal(requests.filter(request => request.path.endsWith('/me')).length, 2);
 });
 
+test('signing out forgets the role, so a promotion shows at the next sign-in without a reload', async () => {
+  let role = 'student';
+  const { fetchImpl } = backend({
+    'POST /auth/v1/token': () => json(200, tokenResponse('user-1', 'ada@ufl.edu', 'Ada Lovelace')),
+    'POST /auth/v1/logout': () => new Response(null, { status: 204 }),
+    'GET /functions/v1/game-api/me': () => json(200, { id: 'user-1', role })
+  });
+  const auth = adapter(fetchImpl);
+  await auth.ready;
+  assert.equal((await auth.signIn({ email: 'ada@ufl.edu', password: 'correct horse' })).role, 'student');
+  role = 'instructor';
+  await auth.signOut();
+  assert.equal((await auth.signIn({ email: 'ada@ufl.edu', password: 'correct horse' })).role, 'instructor');
+});
+
 test('the role falls back to student when the backend cannot be reached, and a removed account is signed out', async () => {
   let meStatus = 0;
   const { fetchImpl } = backend({

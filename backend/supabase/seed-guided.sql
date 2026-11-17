@@ -3,9 +3,10 @@
 -- Content version 2; 15 guided lessons.
 begin;
 
--- Only one version of a level can be published; retire guided levels that this release replaces or removes.
+-- Only one version of a level can be published; retire built-in guided levels that this release replaces or removes.
+-- Instructor levels also use guided- IDs; created_by keeps them out.
 update public.levels set status = 'retired'
-where game_id = 'memory-map' and id like 'guided-%' and status = 'published'
+where game_id = 'memory-map' and id like 'guided-%' and created_by is null and status = 'published'
   and (id, version) not in (('guided-frames', 2), ('guided-calls', 2), ('guided-scope', 2), ('guided-placement', 2), ('guided-retarget', 2), ('guided-aliases', 2), ('guided-rebinding', 2), ('guided-parameters', 2), ('guided-pointer-copy', 2), ('guided-heap-object', 2), ('guided-arrays', 2), ('guided-pointer-arithmetic', 2), ('guided-array-parameter', 2), ('guided-lifetime', 2), ('guided-leak', 2));
 
 insert into public.levels(id, version, game_id, title, status, sort_order, grader_key, public_config) values (
