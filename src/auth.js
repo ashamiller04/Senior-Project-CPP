@@ -191,6 +191,8 @@ export function createSupabaseAuth({ url, anonKey, apiBase = '', storage = globa
     // Offline sign-out still forgets the session on this device.
     if (error) store.removeItem(SUPABASE_STORAGE_KEY);
     session = null; userId = null; recovering = false;
+    // Signing in again asks for the role afresh, so a promotion shows without reloading the page.
+    roles.clear();
     store.removeItem(SESSION_KEY);
   }
   // The shell's own calls set state directly; events cover refreshes, other tabs, and links.
@@ -200,7 +202,7 @@ export function createSupabaseAuth({ url, anonKey, apiBase = '', storage = globa
     if (event === 'PASSWORD_RECOVERY') recovering = true;
     if (event === 'INITIAL_SESSION' || busy) return;
     if (!next) {
-      if (session?.kind === 'account') { session = null; userId = null; recovering = false; emit(); }
+      if (session?.kind === 'account') { session = null; userId = null; recovering = false; roles.clear(); emit(); }
       return;
     }
     if (next.user.id === userId) session = { ...session, name: displayName(next.user), token: next.access_token };
