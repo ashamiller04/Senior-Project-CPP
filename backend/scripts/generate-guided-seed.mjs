@@ -57,9 +57,10 @@ export function guidedSeedSql(puzzles) {
     `-- Content version ${version}; ${levels.length} guided lessons.`,
     "begin;",
     "",
-    "-- Only one version of a level can be published; retire guided levels that this release replaces or removes.",
+    "-- Only one version of a level can be published; retire built-in guided levels that this release replaces or removes.",
+    "-- Instructor levels also use guided- IDs; created_by keeps them out.",
     "update public.levels set status = 'retired'",
-    "where game_id = 'memory-map' and id like 'guided-%' and status = 'published'",
+    "where game_id = 'memory-map' and id like 'guided-%' and created_by is null and status = 'published'",
     `  and (id, version) not in (${levels.map((level) => `(${sqlText(level.id)}, ${version})`).join(", ")});`,
   ];
   for (const level of levels) {

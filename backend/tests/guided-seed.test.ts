@@ -94,7 +94,13 @@ test("a new content version retires the previous guided levels and removed lesso
   assert.equal(generated.status, 0, generated.stderr);
   const db = await openLocalDatabase();
   try {
+    // A published instructor level shares the guided- prefix but is never the seed's to retire.
+    const instructor = "00000000-0000-4000-8000-0000000000aa";
+    await db.query("insert into auth.users(id) values ($1)", [instructor]);
+    await db.query("insert into public.levels(id,version,game_id,title,status,public_config,created_by) values ('guided-mine-1a2b3c4d',1,'memory-map','Mine','published','{}',$1)", [instructor]);
     await db.exec(generated.sql);
+    assert.equal((await db.query<{ status: string }>("select status from public.levels where id = 'guided-mine-1a2b3c4d'")).rows[0]?.status, "published");
+    await db.query("delete from public.levels where id = 'guided-mine-1a2b3c4d'");
     const rows = (await db.query<{ id: string; version: number; status: string }>(
       "select id, version, status from public.levels where id like 'guided-%' order by id, version")).rows;
     for (const seeded of guidedLevels) {
