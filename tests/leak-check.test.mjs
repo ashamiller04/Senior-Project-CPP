@@ -8,8 +8,8 @@ const content = JSON.parse(readFileSync(new URL('../content/memory-leaks.json', 
 const exercise = id => content.exercises.find(item => item.id === id);
 const score = exercise('score'), array = exercise('array');
 
-test('content keeps the five exercises in their original order', () => {
-  assert.deepEqual(content.exercises.map(item => item.id), ['array', 'function-pointer', 'record', 'score', 'two-allocations']);
+test('content keeps the eight exercises in their order', () => {
+  assert.deepEqual(content.exercises.map(item => item.id), ['array', 'function-pointer', 'record', 'score', 'two-allocations', 'returned-pointer', 'linked-nodes', 'pointer-array']);
   for (const item of content.exercises) {
     assert.equal(item.levelId, `memory-leaks-${item.id}`);
     for (const line of item.addedLines) assert.ok(item.solution.split('\n').includes(line), `${item.id}: ${line}`);
