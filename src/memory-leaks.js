@@ -75,7 +75,7 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
     const mark = $('leaks-mark'), state = walkthrough?.source === $('leaks-source').value
       ? walkthrough.result.steps[walkthroughIndex - 1] ?? walkthrough.result.initial : null;
     const line = state?.line ?? (check && check.source === $('leaks-source').value ? check.line ?? check.leaks?.[0]?.line ?? null : null);
-    mark.hidden = !line || check?.passed;
+    mark.hidden = !line || (check?.passed && !state);
     if (mark.hidden) return;
     mark.style.transform = `translateY(${EDITOR_PADDING + (line - 1) * EDITOR_LINE - $('leaks-source').scrollTop}px)`;
     mark.classList.toggle('error', !state);
@@ -199,7 +199,7 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
   async function traceStep() {
     if (tracing) return;
     if (walkthrough?.source !== $('leaks-source').value) await prepareWalkthrough();
-    if (!walkthrough || walkthrough.result.status !== 'finished') return;
+    if (!walkthrough || !['finished', 'runtime_error'].includes(walkthrough.result.status)) return;
     walkthroughIndex = Math.min(walkthroughIndex + 1, walkthrough.result.steps.length);
     render(); renderMemory();
   }

@@ -109,7 +109,6 @@ export function traceProgram(source) {
       const previousSteps = sim.stepsTaken;
       const state = meaningfulStep(sim);
       steps.push(state);
-      if (state.events.some(event => ['undefined_behavior', 'crash', 'assertion_failure'].includes(event.kind))) break;
       if (state.steps <= previousSteps) break;
     }
   } catch (error) {

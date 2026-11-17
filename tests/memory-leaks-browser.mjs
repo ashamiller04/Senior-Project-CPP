@@ -72,6 +72,10 @@ try {
   await check(page);
   assert.match(await page.locator('#leaks-feedback').textContent(), /uses delete on an array\. Memory from new\[\] must be released with delete\[\]/);
   assert.match(await page.locator('#leaks-memory-status').textContent(), /^Stopped at line 7/);
+  await page.locator('#leaks-trace-step').click();
+  await page.locator('#leaks-trace-run').click();
+  assert.equal(await page.locator('#leaks-memory-status').textContent(), 'Program finished');
+  assert.equal(await page.locator('#leaks-memory .heap-allocation').count(), 1);
 
   // Reset restores the starter; the real fix passes and frees the heap.
   await page.locator('#leaks-reset').click();
@@ -82,6 +86,9 @@ try {
   assert.match(await page.locator('#leaks-solved').textContent(), /Correct.*Every allocation is freed, and main still returns 15\./);
   assert.match(await page.locator('#leaks-memory .heap-region').textContent(), /No heap memory in use/);
   assert.match(await page.locator('#leaks-memory .pointer-target-label').textContent(), /dangling: freed/);
+  await page.locator('#leaks-trace-step').click();
+  await page.locator('#leaks-memory-status').filter({ hasText: /^Step 1 of / }).waitFor();
+  assert.equal(await page.locator('#leaks-mark:not([hidden])').count(), 1, 'Accepted solutions still highlight walkthrough lines');
   assert.equal(await page.locator('#leaks-progress-label').textContent(), '1 of 8 complete');
   assert.equal(await page.locator('[data-exercise="0"].done').count(), 1);
   assert.equal(await page.locator('#leaks-check').textContent(), 'Next exercise');

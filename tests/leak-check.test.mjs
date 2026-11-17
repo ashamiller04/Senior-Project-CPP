@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { allocationProfile, checkLeakFix, checkLeakLevel, referenceResult, runProgram } from '../src/leak-check.js';
+import { allocationProfile, checkLeakFix, checkLeakLevel, referenceResult, runProgram, traceProgram } from '../src/leak-check.js';
 import { compile, LIMITS } from '../src/engine.js';
 
 const content = JSON.parse(readFileSync(new URL('../content/memory-leaks.json', import.meta.url), 'utf8'));
@@ -44,6 +44,14 @@ test('a double delete fails as a runtime error on its line', () => {
   assert.equal(result.status, 'runtime_error');
   assert.equal(result.line, 5);
   assert.match(result.message, /already freed/);
+});
+
+test('a walkthrough completes after a mismatched delete and shows the leak', () => {
+  const result = traceProgram(array.solution.replace('delete[] values', 'delete values'));
+  assert.equal(result.status, 'finished');
+  assert.equal(result.steps.at(-1).atEnd, true);
+  assert.equal(result.steps.at(-1).heap.length, 1);
+  assert.equal(result.steps.at(-1).events.at(-1).kind, 'undefined_behavior');
 });
 
 test('delete on an array, and delete[] on one object, fail with the matching operator named', () => {
