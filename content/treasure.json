@@ -5,11 +5,12 @@
     "image": "islands.webp",
     "width": 1536,
     "height": 731,
-    "map": { "x": 2, "y": 13, "width": 38 },
+    "map": { "x": 2.5, "y": 33, "width": 35 },
     "chestWidth": 13,
     "spots": {
-      "chest1": { "x": 47, "y": 15.6 },
-      "chest2": { "x": 68.5, "y": 40 }
+      "chest1": { "x": 40, "y": 18.6 },
+      "chest2": { "x": 57, "y": 39 },
+      "chest3": {"x": 44, "y": 67.5}
     }
   },
   "problems": [
@@ -42,7 +43,55 @@
       "map": { "image": "map-ex1-p3.webp", "name": "map", "address": "0x0F077BB4" },
       "chests": [
         { "id": "chest1", "name": "chest_1", "address": "0x000155D6" },
-        { "id": "chest2", "name": "chest_2", "address": "0x0F077BB4" }
+        { "id": "chest2", "name": "chest_2", "address": "0x0F077BB4" },
+        { "id": "chest3", "name": "chest_3", "address": "0xFF00ABC4" }
+      ],
+      "answer": "chest2"
+    },
+    {
+      "id": "ex1-p4",
+      "levelId": "treasure-ex1-p4",
+      "title": "Exercise 1, problem 4",
+      "map": { "image": "map-ex1-p4.webp", "name": "map", "address": "nullptr" },
+      "chests": [
+        { "id": "chest1", "name": "chest_1", "address": "0x000150BB" },
+        { "id": "chest2", "name": "chest_2", "address": "0xDD041158" },
+        { "id": "chest3", "name": "chest_3", "address": "@37f94w4%*&" }
+      ],
+      "answer": "chest3"
+    },
+    {
+      "id": "ex1-p5",
+      "levelId": "treasure-ex1-p5",
+      "title": "Exercise 1, problem 5",
+      "map": { "image": "map-ex1-p4.webp", "name": "map", "address": "of chest_2" },
+      "chests": [
+        { "id": "chest1", "name": "chest_1", "address": "0x00AD50B4" },
+        { "id": "chest2", "name": "chest_2", "address": "chest_1" }
+      ],
+      "answer": "chest1"
+    },
+    {
+      "id": "ex1-p6",
+      "levelId": "treasure-ex1-p6",
+      "title": "Exercise 1, problem 6",
+      "map": { "image": "map-ex1-p4.webp", "name": "map", "address": "" },
+      "chests": [
+        { "id": "chest1", "name": "chest_1", "address": "" },
+        { "id": "chest2", "name": "chest_2", "address": "" },
+        { "id": "chest3", "name": "chest_3", "address": "" }
+      ],
+      "answer": "chest3"
+    },
+    {
+      "id": "ex1-p7",
+      "levelId": "treasure-ex1-p7",
+      "title": "Exercise 1, problem 7",
+      "map": { "image": "map-ex1-p4.webp", "name": "map", "address": "" },
+      "chests": [
+        { "id": "chest1", "name": "chest_1", "address": "" },
+        { "id": "chest2", "name": "chest_2", "address": "" },
+        { "id": "chest3", "name": "chest_3", "address": "" }
       ],
       "answer": "chest2"
     }
