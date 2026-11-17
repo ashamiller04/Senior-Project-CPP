@@ -58,6 +58,12 @@ Never use the `service_role` or secret key in the frontend. The API receives its
 
 Runs `supabase db push --linked --include-seed`: every migration in `backend/supabase/migrations/`, then the seeds listed in `backend/supabase/config.toml` (the 15 Memory Mapper lessons, the treasure exercises, and the five leak exercises). It is safe to run again; run it after pulling new migrations. Add `--dry-run` to preview.
 
+The CLI runs each seed file only once. When a seed file changes later (for example, new exercises), `db push` only records the new version and prints `Updating seed hash`. Run the changed file yourself; every seed is safe to re-run:
+
+```sh
+npx supabase db query --linked -f supabase/seed-memory-leaks.sql
+```
+
 ### API (`npm run deploy:api`)
 
 Runs `supabase functions deploy game-api --no-verify-jwt --use-api`. `--no-verify-jwt` is intentional: the function also serves public catalog routes and verifies user tokens itself. `--use-api` builds on Supabase's servers, so Docker is not needed. Redeploy after any change under `backend/supabase/functions/`.
@@ -104,7 +110,8 @@ Supabase's built-in email sends only a few messages per hour. To add demo studen
 | "The leaderboard could not load." | The API or database is out of date: run `npm run db:push` and `npm run deploy:api`. |
 | "Too many emails were sent." | Turn off **Confirm email** (step 7) and create test users from the dashboard. |
 | Sign-up says to check your email | **Confirm email** is still on. |
-| Instructor sees no **Create a level** | Sign out and in again, or the SQL updated 0 rows (check the email). |
+| Instructor sees no **Create a level** | Sign out and in again. Check that the SQL updated 1 row, in the same project that `npm run dev` prints. If `/me` fails in the browser's Network tab, the account is shown as a student: fix `ALLOWED_ORIGINS` or redeploy the API. |
+| New built-in exercises are missing after `db push` | The seed file changed; run it with `npx supabase db query --linked -f` ([details](#database-npm-run-db-push)). |
 | Terminal says `Sign-in: preview` | `.env.local` is missing or empty. Restart `npm run dev` after editing it. |
 | Requests fail after a week of no use | Free projects pause when idle. Restore the project from the dashboard. |
 | `esbuild` not found when running `npm run dev` | Run `npm ci` again; close other running dev servers first on Windows. |
