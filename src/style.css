@@ -1156,6 +1156,19 @@ dialog.treasure-help p { font-size: 14px; }
 .leaks-task .move-footer { margin-top: 12px; }
 .leaks-task .move-footer #leaks-show-fix { margin-left: 14px; }
 .leaks-task .move-footer #leaks-check { margin-left: auto; }
+.leaks-memory-tools { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.leaks-trace-controls { display: inline-flex; border: 1px solid var(--ghost-edge); border-radius: 6px; overflow: hidden; background: #17191d; }
+.leaks-trace-controls .secondary { min-height: 30px; border: 0; border-left: 1px solid var(--ghost-edge); border-radius: 0; padding: 5px 10px; font-size: 11px; }
+.leaks-trace-controls .secondary:first-child { border-left: 0; }
+.leaks-trace-controls .secondary:hover:enabled { background: var(--ghost-hover); }
+.leaks-trace-controls #leaks-trace-back { background: var(--heap-edge); color: #fff; }
+.leaks-trace-controls #leaks-trace-step { background: var(--stack-edge); color: #fff; }
+.leaks-trace-controls #leaks-trace-run { background: #2f7d55; color: #fff; }
+.leaks-trace-controls #leaks-trace-reset { background: var(--tile-dangling-edge); color: #2a1014; }
+.leaks-trace-controls #leaks-trace-back:hover:enabled { background: #a85b35; }
+.leaks-trace-controls #leaks-trace-step:hover:enabled { background: #3c65ad; }
+.leaks-trace-controls #leaks-trace-run:hover:enabled { background: #3d996d; }
+.leaks-trace-controls #leaks-trace-reset:hover:enabled { background: #ff9aa1; }
 .leaks-memory .address-label { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
 #leaks-memory .array-grid .address-label code { font-size: 13px; }
 @media (min-width: 1151px) { .leaks-workspace { grid-template-columns: minmax(380px, 1fr) minmax(0, 1.35fr); } }
@@ -1209,6 +1222,7 @@ dialog.treasure-help p { font-size: 14px; }
   .leaks-shell .brand > span:last-child { max-width: 150px; }
   .leaks-path { order: 3; display: flex; flex: 0 0 100%; gap: 2px; overflow-x: auto; }
   .leaks-top { min-height: 52px; }
+  .leaks-memory-tools { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
   .leaks-task .move-footer #leaks-check { margin-left: 0; flex: 1 0 100%; justify-content: center; }
 }
 @media (max-width: 860px) {

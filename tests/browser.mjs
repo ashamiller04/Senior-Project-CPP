@@ -163,7 +163,7 @@ try {
     assert.ok(!(await page.evaluate(()=>JSON.stringify(localStorage))).includes('example-password'),'Passwords are never stored');
     assert.equal(await page.locator('[data-game]').count(),3);
     assert.equal(await page.locator('[data-game="memory-leaks"] a').count(),1,'The third game can be opened');
-    assert.match(await page.locator('[data-game="memory-leaks"]').textContent(),/Memory Leak Fix-It[\s\S]*0 of 5 exercises complete/);
+    assert.match(await page.locator('[data-game="memory-leaks"]').textContent(),/Memory Leak Fix-It[\s\S]*0 of 8 exercises complete/);
     assert.match(await page.locator('[data-game="treasure-map"]').textContent(),/Point the Way to Treasure[\s\S]*0 of 3 exercises complete/);
     assert.equal(await page.locator('.game-grid').count(),1,'The game list is the default');
     assert.equal(await page.getByRole('button',{name:'Path (WIP)'}).count(),0,'The Path layout is gone');

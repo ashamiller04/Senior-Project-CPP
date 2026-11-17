@@ -404,7 +404,7 @@
         </div>
         <div class="workbench">
           <section class="memory-panel" aria-labelledby="leaks-memory-title">
-            <div class="stage-header"><h2 id="leaks-memory-title">Memory</h2><span class="state-tag" id="leaks-memory-status"></span></div>
+            <div class="stage-header"><h2 id="leaks-memory-title">Memory</h2><div class="leaks-memory-tools"><span class="state-tag" id="leaks-memory-status"></span><div class="leaks-trace-controls" role="group" aria-label="Walk through program"><button class="secondary" id="leaks-trace-back" disabled>Back</button><button class="secondary" id="leaks-trace-step">Step through</button><button class="secondary" id="leaks-trace-run" disabled>Run</button><button class="secondary" id="leaks-trace-reset" disabled>Reset</button></div></div></div>
             <div class="memory-canvas" id="leaks-canvas"><div class="memory-regions leaks-memory" id="leaks-memory"></div><svg class="leaks-connections" id="leaks-connections" aria-hidden="true"></svg></div>
           </section>
         </div>
@@ -454,6 +454,7 @@
       <li><strong>Edit the program.</strong><p>Add a matching <code>delete</code> for <code>new</code>, or <code>delete[]</code> for <code>new[]</code>, after the last use of the value.</p></li>
       <li><strong>Check your fix.</strong><p>The program runs in a C++ simulator. It passes when it finishes without errors, nothing is left on the heap, and <code>main</code> returns the same value as before. Memory is shown at the end of <code>main</code>, with leaked allocations marked.</p></li>
     </ol>
+    <p>Use <strong>Step through</strong> to walk the program one meaningful memory change at a time. <strong>Back</strong> revisits an earlier snapshot, and <strong>Run</strong> finishes the walkthrough.</p>
     <p>After a failed check you can show a possible fix. Added lines are highlighted. Reset code restores the original program.</p>
     <button class="primary" data-close>Close</button>
   </dialog>

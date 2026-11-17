@@ -57,6 +57,42 @@
         "  delete first;",
         "  delete second;"
       ]
+    },
+    {
+      "id": "returned-pointer",
+      "levelId": "memory-leaks-returned-pointer",
+      "title": "A pointer returned from a helper",
+      "prompt": "The helper transfers ownership of its heap value to main. Save the result, then release the returned pointer.",
+      "code": "int* makeValue() {\n  return new int(27);\n}\n\nint main() {\n  int* value = makeValue();\n  int result = *value;\n  return result;\n}",
+      "solution": "int* makeValue() {\n  return new int(27);\n}\n\nint main() {\n  int* value = makeValue();\n  int result = *value;\n  delete value;\n  return result;\n}",
+      "addedLines": [
+        "  delete value;"
+      ]
+    },
+    {
+      "id": "linked-nodes",
+      "levelId": "memory-leaks-linked-nodes",
+      "title": "A short linked structure",
+      "prompt": "This list owns two separately allocated nodes. Delete the second node before the first, after calculating the total.",
+      "code": "struct Node {\n  int value;\n  Node* next;\n};\n\nint main() {\n  Node* first = new Node;\n  Node* second = new Node;\n  first->value = 8;\n  second->value = 13;\n  first->next = second;\n  second->next = nullptr;\n  int total = first->value + first->next->value;\n  return total;\n}",
+      "solution": "struct Node {\n  int value;\n  Node* next;\n};\n\nint main() {\n  Node* first = new Node;\n  Node* second = new Node;\n  first->value = 8;\n  second->value = 13;\n  first->next = second;\n  second->next = nullptr;\n  int total = first->value + first->next->value;\n  delete second;\n  delete first;\n  return total;\n}",
+      "addedLines": [
+        "  delete second;",
+        "  delete first;"
+      ]
+    },
+    {
+      "id": "pointer-array",
+      "levelId": "memory-leaks-pointer-array",
+      "title": "An array of heap pointers",
+      "prompt": "This allocation has two layers of ownership: free each pointed-to value, then release the pointer array itself.",
+      "code": "int main() {\n  int** values = new int*[2];\n  values[0] = new int(4);\n  values[1] = new int(5);\n  int total = *values[0] + *values[1];\n  return total;\n}",
+      "solution": "int main() {\n  int** values = new int*[2];\n  values[0] = new int(4);\n  values[1] = new int(5);\n  int total = *values[0] + *values[1];\n  delete values[0];\n  delete values[1];\n  delete[] values;\n  return total;\n}",
+      "addedLines": [
+        "  delete values[0];",
+        "  delete values[1];",
+        "  delete[] values;"
+      ]
     }
   ]
 }

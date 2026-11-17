@@ -2,7 +2,7 @@
 // Memory Leak Fix-It grading. Runs a program in the same Lobster engine as the rest of the
 // app and compares it with a reference fix. Pure: the browser worker and the backend grader
 // (backend/supabase/functions/_shared/graders/leak-fix.ts) import this same file.
-import { compile, advance, snapshot, LIMITS } from './engine.js';
+import { compile, advance, meaningfulStep, snapshot, LIMITS } from './engine.js';
 
 /** Wall time for one check, all of its runs together; the step and object limits normally stop a run first. */
 export const CHECK_MS = 1000;
@@ -41,6 +41,7 @@ export function runProgram(source, { deadline = Date.now() + CHECK_MS } = {}) {
     if (error.limit) return { status: 'runtime_error', message: error.message, line: error.line ?? null, state: null, heapAddresses: [] };
     return { status: 'compile_error', message: error.message, notes: [] };
   }
+
   if (!compiled.runnable) {
     const errors = compiled.notes.filter(note => note.kind === 'error');
     const first = errors[0] ?? compiled.notes[0];
@@ -90,6 +91,31 @@ export function runProgram(source, { deadline = Date.now() + CHECK_MS } = {}) {
   const returnObject = sim.mainReturnObject, returned = returnObject.isAlive ? returnObject.getValue() : { isValid: true, rawValue: 0 };
   const state = mainEnd ?? snapshot(sim);
   return { status: 'finished', leaks, allocations, state, heapAddresses, result: { returned: returned.isValid ? returned.rawValue : null, returnedValid: returned.isValid, output: sim.allOutput } };
+}
+
+/** Compiles a program and returns meaningful memory snapshots for the walkthrough. */
+export function traceProgram(source) {
+  let compiled;
+  try { compiled = compile(source); } catch (error) {
+    return { status: error.limit ? 'runtime_error' : 'compile_error', message: error.message, line: error.line ?? null, initial: null, steps: [] };
+  }
+  if (!compiled.runnable) {
+    const first = compiled.notes.find(note => note.kind === 'error') ?? compiled.notes[0];
+    return { status: 'compile_error', message: first ? `${first.line ? `Line ${first.line}: ` : ''}${first.message}` : 'Check that it defines int main().', initial: null, steps: [] };
+  }
+  const sim = compiled.sim, initial = snapshot(sim), steps = [];
+  try {
+    while (!sim.atEnd && !sim.isBlockingUntilCin) {
+      const previousSteps = sim.stepsTaken;
+      const state = meaningfulStep(sim);
+      steps.push(state);
+      if (state.events.some(event => ['undefined_behavior', 'crash', 'assertion_failure'].includes(event.kind))) break;
+      if (state.steps <= previousSteps) break;
+    }
+  } catch (error) {
+    return { status: 'runtime_error', message: error.message, line: snapshot(sim).line, initial, steps };
+  }
+  return { status: 'finished', initial, steps };
 }
 
 function describeLeaks(leaks) {

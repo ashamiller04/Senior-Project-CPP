@@ -37,7 +37,8 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
   const runner = createLeakRunner();
   const edits = new Map();
   let index = 0, done = new Set(), storageKey = leakProgressKey('', memoryPrefix);
-  let check = null, checking = false, showFix = false, generation = 0, gutterLines = 0, entered = false;
+  let check = null, checking = false, showFix = false, walkthrough = null, walkthroughIndex = 0, tracing = false;
+  let generation = 0, gutterLines = 0, entered = false;
   const exercise = () => exercises[index];
   const counted = () => exercises.filter(item => !item.preview);
   const solvedNow = () => check?.passed && check.source === $('leaks-source').value;
@@ -71,11 +72,13 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
   }
 
   function markLine() {
-    const mark = $('leaks-mark'), line = check && check.source === $('leaks-source').value ? check.line ?? check.leaks?.[0]?.line ?? null : null;
-    mark.hidden = !line || check.passed;
+    const mark = $('leaks-mark'), state = walkthrough?.source === $('leaks-source').value
+      ? walkthrough.result.steps[walkthroughIndex - 1] ?? walkthrough.result.initial : null;
+    const line = state?.line ?? (check && check.source === $('leaks-source').value ? check.line ?? check.leaks?.[0]?.line ?? null : null);
+    mark.hidden = !line || check?.passed;
     if (mark.hidden) return;
     mark.style.transform = `translateY(${EDITOR_PADDING + (line - 1) * EDITOR_LINE - $('leaks-source').scrollTop}px)`;
-    mark.classList.add('error');
+    mark.classList.toggle('error', !state);
   }
   function renderEditor() {
     const input = $('leaks-source'), lines = input.value.split('\n').length;
@@ -95,9 +98,13 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
 
   function renderMemory() {
     const leaked = new Set((check?.leaks ?? []).map(leak => leak.id));
-    $('leaks-memory').innerHTML = leakMemoryHTML(check?.state ?? null, leaked, check?.heapAddresses);
-    $('leaks-memory-status').textContent = checking ? 'Running…' : !check?.state ? '' : check.status === 'runtime_error' ? `Stopped${check.line ? ` at line ${check.line}` : ''}` : 'End of main';
-    requestAnimationFrame(() => drawLeakConnections($('leaks-canvas'), $('leaks-memory'), $('leaks-connections'), check?.state ?? null));
+    const state = walkthrough?.source === $('leaks-source').value
+      ? walkthrough.result.steps[walkthroughIndex - 1] ?? walkthrough.result.initial : check?.state ?? null;
+    $('leaks-memory').innerHTML = leakMemoryHTML(state, leaked, check?.heapAddresses);
+    $('leaks-memory-status').textContent = tracing ? 'Preparing…' : walkthrough?.source === $('leaks-source').value
+      ? walkthrough.result.status !== 'finished' ? 'Stopped' : walkthroughIndex >= walkthrough.result.steps.length ? 'Program finished' : `Step ${walkthroughIndex} of ${walkthrough.result.steps.length}`
+      : checking ? 'Running…' : !check?.state ? '' : check.status === 'runtime_error' ? `Stopped${check.line ? ` at line ${check.line}` : ''}` : 'End of main';
+    requestAnimationFrame(() => drawLeakConnections($('leaks-canvas'), $('leaks-memory'), $('leaks-connections'), state));
   }
 
   function renderFix() {
@@ -128,11 +135,16 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
     $('leaks-check').disabled = checking;
     $('leaks-check').dataset.action = solved ? 'next' : 'check';
     $('leaks-reset').disabled = checking || $('leaks-source').value === current.code;
+    const activeWalkthrough = walkthrough?.source === $('leaks-source').value;
+    $('leaks-trace-back').disabled = tracing || !activeWalkthrough || walkthroughIndex === 0;
+    $('leaks-trace-step').disabled = tracing || (activeWalkthrough && walkthroughIndex >= walkthrough.result.steps.length);
+    $('leaks-trace-run').disabled = tracing || !activeWalkthrough || walkthroughIndex >= walkthrough.result.steps.length;
+    $('leaks-trace-reset').disabled = tracing || !activeWalkthrough || walkthroughIndex === 0;
     renderFix(); markLine();
   }
 
   function load(position, { focus = false } = {}) {
-    index = position; generation++; checking = false; check = null; showFix = false;
+    index = position; generation++; checking = false; check = null; showFix = false; walkthrough = null; walkthroughIndex = 0; tracing = false;
     const current = exercise();
     $('leaks-source').value = edits.get(current.id) ?? current.code;
     $('leaks-source').scrollTop = 0;
@@ -142,6 +154,7 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
 
   async function runCheck() {
     const current = exercise(), source = $('leaks-source').value, ticket = ++generation, owner = storageKey;
+    walkthrough = null; walkthroughIndex = 0;
     checking = true; showFix = false; render(); renderMemory();
     let result;
     try { result = await runner.run('leak-check', source, current.solution, current.code); }
@@ -159,12 +172,36 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
       if (response?.progress?.completed) markDone([current.id], owner);
       return;
     }
+
     if (response.correct !== result.passed || result.unverified) {
       check = { ...check, passed: response.correct, unverified: false, status: response.feedback.status, message: response.feedback.message };
       if (response.correct) done.add(current.id); else if (!response.progress?.completed) done.delete(current.id);
       save(); render();
     }
     if (response.progress?.completed) markDone([current.id], owner);
+  }
+
+  async function prepareWalkthrough() {
+    const source = $('leaks-source').value, ticket = ++generation;
+    tracing = true; walkthrough = null; walkthroughIndex = 0; render(); renderMemory();
+    try {
+      const result = await runner.run('leak-trace', source);
+      if (ticket !== generation) return;
+      walkthrough = { source, result };
+    } catch (error) {
+      if (ticket !== generation) return;
+      walkthrough = { source, result: { status: 'error', message: error.message, initial: null, steps: [] } };
+    } finally {
+      if (ticket === generation) { tracing = false; render(); renderMemory(); }
+    }
+  }
+
+  async function traceStep() {
+    if (tracing) return;
+    if (walkthrough?.source !== $('leaks-source').value) await prepareWalkthrough();
+    if (!walkthrough || walkthrough.result.status !== 'finished') return;
+    walkthroughIndex = Math.min(walkthroughIndex + 1, walkthrough.result.steps.length);
+    render(); renderMemory();
   }
 
   function primary() {
@@ -189,6 +226,7 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
 
   $('leaks-source').addEventListener('input', () => {
     edits.set(exercise().id, $('leaks-source').value);
+    walkthrough = null; walkthroughIndex = 0;
     renderEditor(); render();
   });
   $('leaks-source').addEventListener('scroll', syncScroll);
@@ -202,12 +240,16 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
   });
   $('leaks-check').addEventListener('click', primary);
   $('leaks-reset').addEventListener('click', () => {
-    edits.delete(exercise().id); generation++; checking = false; check = null; showFix = false;
+    edits.delete(exercise().id); generation++; checking = false; check = null; showFix = false; walkthrough = null; walkthroughIndex = 0; tracing = false;
     $('leaks-source').value = exercise().code;
     renderEditor(); render(); renderMemory();
     $('leaks-source').focus();
   });
   $('leaks-show-fix').addEventListener('click', () => { showFix = true; render(); $('leaks-fix').focus({ preventScroll: false }); });
+  $('leaks-trace-step').addEventListener('click', traceStep);
+  $('leaks-trace-back').addEventListener('click', () => { walkthroughIndex = Math.max(0, walkthroughIndex - 1); render(); renderMemory(); });
+  $('leaks-trace-run').addEventListener('click', () => { walkthroughIndex = walkthrough?.result.steps.length ?? 0; render(); renderMemory(); });
+  $('leaks-trace-reset').addEventListener('click', () => { walkthroughIndex = 0; render(); renderMemory(); });
   $('leaks-path').addEventListener('click', event => {
     const button = event.target.closest('[data-exercise]');
     if (button) load(Number(button.dataset.exercise));
@@ -230,7 +272,7 @@ export function createLeakGame({ memoryPrefix, client: given, store, onExitPrevi
     sessionChanged(memoryKey) {
       storageKey = leakProgressKey(memoryKey, memoryPrefix);
       done = parseLeakProgress(readStorage(storageKey));
-      edits.clear(); generation++; checking = false; check = null; showFix = false;
+      edits.clear(); generation++; checking = false; check = null; showFix = false; walkthrough = null; walkthroughIndex = 0; tracing = false;
       if (entered) $('leaks-source').value = exercise().code;
       entered = false;
       loadServerProgress();

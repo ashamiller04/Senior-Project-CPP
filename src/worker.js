@@ -1,6 +1,6 @@
 import { compile, snapshot, meaningfulStep, advance, prepareLesson } from './engine.js';
 import { generateLevel } from './level-generator.js';
-import { checkLeakFix, checkLeakLevel } from './leak-check.js';
+import { checkLeakFix, checkLeakLevel, traceProgram } from './leak-check.js';
 
 let simulation = null;
 self.onmessage = ({ data }) => {
@@ -10,6 +10,7 @@ self.onmessage = ({ data }) => {
     if (command === 'lesson') result = prepareLesson(lesson);
     else if (command === 'generate') result = generateLevel(source, meta, options);
     else if (command === 'leak-check') result = checkLeakFix(source, reference, starter);
+    else if (command === 'leak-trace') result = traceProgram(source);
     else if (command === 'leak-level') result = checkLeakLevel(source, reference);
     else if (command === 'compile') {
       simulation = null;
