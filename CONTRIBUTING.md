@@ -20,6 +20,8 @@ Run the checks that match what you changed:
 | Layout or interaction | The matching browser journey (`npm run test:ui`, `test:treasure`, `test:leaks`, `test:author`) with `npm run dev` running |
 | Offline export | `npm run build:portable` and `npm run test:portable` |
 | `backend/` | `npm --prefix backend run check` |
+| `src/engine.js` or `src/leak-check.js` | `npm --prefix backend run sync:leak-check` (the server grades with its own copy), then the backend check |
+| `content/treasure.json` | Add or change the problem in `backend/supabase/seed-treasure.sql` too. Unfinished problems get `"draft": true`: hidden in the game and left out of the seed until ready |
 
 Browser journeys need Google Chrome installed. If a check fails because behavior changed on purpose, update the test along with the change.
 
