@@ -10,7 +10,7 @@ const portable = process.argv.includes('--portable');
 const url = portable ? pathToFileURL(resolve('portable/C++ Puzzles.html')).href : (process.env.MEMORY_MAPPER_URL || 'http://127.0.0.1:4173');
 // Addresses are shown in lowercase, like Memory Mapper, with the authored leading zeros.
 const lower = item => ({ ...item, address: item.address.toLowerCase() });
-const problems = JSON.parse(readFileSync('content/treasure.json', 'utf8')).problems
+const problems = JSON.parse(readFileSync('content/treasure.json', 'utf8')).problems.filter(problem => !problem.draft)
   .map(problem => ({ ...problem, map: lower(problem.map), chests: problem.chests.map(lower) }));
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const errors = [], requests = [];
@@ -33,7 +33,7 @@ const imagesLoaded = page => page.waitForFunction(() => [...document.querySelect
 
 try {
   const page = await open(1440, 900);
-  assert.match(await page.locator('[data-game="treasure-map"]').textContent(), /0 of 3 exercises complete/);
+  assert.match(await page.locator('[data-game="treasure-map"]').textContent(), new RegExp(`0 of ${problems.length} exercises complete`));
   assert.ok(await page.locator('[data-game="treasure-map"] .game-thumb img').evaluate(image => image.complete && image.naturalWidth > 0), 'Home thumbnail loads');
   await page.getByRole('link', { name: 'Start Point the Way to Treasure' }).click();
   await page.locator('#treasure-help-dialog[open]').waitFor();
@@ -63,14 +63,14 @@ try {
   assert.match(await page.locator('#treasure-feedback').textContent(), new RegExp(`&${wrong.name} is ${wrong.address}, but map stores ${first.map.address}`));
   assert.equal(await page.locator('#treasure-feedback.error').count(), 1);
   assert.equal(await chestButton(wrong.id).getAttribute('aria-pressed'), 'false', 'A wrong answer clears the selection');
-  assert.match(await page.locator('#treasure-progress-label').textContent(), /^0 of 3 complete/);
+  assert.match(await page.locator('#treasure-progress-label').textContent(), new RegExp(`^0 of ${problems.length} complete`));
 
   await chestButton(first.answer).click();
   assert.equal(await page.locator('#treasure-feedback').textContent(), '', 'Selecting again clears the old message');
   await page.locator('#treasure-open').click();
   await page.locator('#treasure-solved').waitFor();
   assert.match(await page.locator('#treasure-solved').textContent(), /Correct/);
-  assert.match(await page.locator('#treasure-progress-label').textContent(), /^1 of 3 complete/);
+  assert.match(await page.locator('#treasure-progress-label').textContent(), new RegExp(`^1 of ${problems.length} complete`));
   assert.equal(await page.locator('[data-problem="0"].done').count(), 1, 'The rail marks the exercise done');
   assert.ok((await page.locator(`[data-chest="${first.answer}"] img`).getAttribute('src')).includes('chest-correct') || portable);
   assert.equal(await page.locator('#treasure-chests button:enabled').count(), 0, 'A solved exercise cannot be answered again');
@@ -87,7 +87,7 @@ try {
   assert.equal(await page.locator('#treasure-title').textContent(), 'Exercise 2', 'Reopening starts at the first unfinished exercise');
   await page.locator('#treasure-view .all-games').click();
   await page.locator('#home-heading').waitFor();
-  assert.match(await page.locator('[data-game="treasure-map"]').textContent(), /1 of 3 exercises complete[\s\S]*Continue/);
+  assert.match(await page.locator('[data-game="treasure-map"]').textContent(), new RegExp(`1 of ${problems.length} exercises complete[\\s\\S]*Continue`));
 
   const narrow = await open(390, 844);
   await narrow.goto(`${url}#/treasure-map`);

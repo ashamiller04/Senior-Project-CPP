@@ -9,9 +9,11 @@ import { request } from "./helpers.ts";
 
 interface TreasureContent {
   version: number; gameId: string;
-  problems: { id: string; levelId: string; title: string; map: { name: string; address: string }; chests: { id: string; name: string; address: string }[]; answer: string }[];
+  problems: { id: string; draft?: boolean; levelId: string; title: string; map: { name: string; address: string }; chests: { id: string; name: string; address: string }[]; answer: string }[];
 }
 const content = JSON.parse(readFileSync(new URL("../../content/treasure.json", import.meta.url), "utf8")) as TreasureContent;
+// Drafts are hidden in the game and left out of the seed until they are finished.
+content.problems = content.problems.filter((problem) => !problem.draft);
 const seed = readFileSync(new URL("../supabase/seed-treasure.sql", import.meta.url), "utf8");
 const levels = [...seed.matchAll(/\('(treasure-[a-z0-9-]+)', (\d+), 'treasure-map', '([^']+)', 'published', (\d+),\s*\$json\$(.+?)\$json\$::jsonb\)/g)]
   .map((match) => ({ id: match[1]!, version: Number(match[2]), title: match[3]!, sortOrder: Number(match[4]), config: JSON.parse(match[5]!) }));

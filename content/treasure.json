@@ -50,6 +50,7 @@
     },
     {
       "id": "ex1-p4",
+      "draft": true,
       "levelId": "treasure-ex1-p4",
       "title": "Exercise 1, problem 4",
       "map": { "image": "map-ex1-p4.webp", "name": "map", "address": "nullptr" },
@@ -62,6 +63,7 @@
     },
     {
       "id": "ex1-p5",
+      "draft": true,
       "levelId": "treasure-ex1-p5",
       "title": "Exercise 1, problem 5",
       "map": { "image": "map-ex1-p4.webp", "name": "map", "address": "of chest_2" },
@@ -73,6 +75,7 @@
     },
     {
       "id": "ex1-p6",
+      "draft": true,
       "levelId": "treasure-ex1-p6",
       "title": "Exercise 1, problem 6",
       "map": { "image": "map-ex1-p4.webp", "name": "map", "address": "" },
@@ -85,6 +88,7 @@
     },
     {
       "id": "ex1-p7",
+      "draft": true,
       "levelId": "treasure-ex1-p7",
       "title": "Exercise 1, problem 7",
       "map": { "image": "map-ex1-p4.webp", "name": "map", "address": "" },

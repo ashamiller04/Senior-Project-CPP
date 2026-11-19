@@ -30,7 +30,7 @@ const check = async page => { await page.locator('#leaks-check').click(); await 
 
 try {
   const page = await open(1440, 900);
-  assert.match(await page.locator('[data-game="memory-leaks"]').textContent(), /Memory Leak Fix-It[\s\S]*0 of 8 exercises complete/);
+  assert.match(await page.locator('[data-game="memory-leaks"]').textContent(), new RegExp(`Memory Leak Fix-It[\\s\\S]*0 of ${exercises.length} exercises complete`));
   await page.getByRole('link', { name: 'Start Memory Leak Fix-It' }).click();
   await page.locator('#leaks-view:not([hidden])').waitFor();
   assert.equal(await page.title(), 'Memory Leak Fix-It · C++ dynamic memory');
@@ -89,7 +89,7 @@ try {
   await page.locator('#leaks-trace-step').click();
   await page.locator('#leaks-memory-status').filter({ hasText: /^Step 1 of / }).waitFor();
   assert.equal(await page.locator('#leaks-mark:not([hidden])').count(), 1, 'Accepted solutions still highlight walkthrough lines');
-  assert.equal(await page.locator('#leaks-progress-label').textContent(), '1 of 8 complete');
+  assert.equal(await page.locator('#leaks-progress-label').textContent(), `1 of ${exercises.length} complete`);
   assert.equal(await page.locator('[data-exercise="0"].done').count(), 1);
   assert.equal(await page.locator('#leaks-check').textContent(), 'Next exercise');
   await page.locator('#leaks-check').click();
@@ -113,7 +113,7 @@ try {
   await page.locator('#leaks-title').waitFor();
   assert.equal(await page.locator('#leaks-title').textContent(), second.title, 'Reopening starts at the first unfinished exercise');
   await page.locator('#leaks-view .all-games').click();
-  assert.match(await page.locator('[data-game="memory-leaks"]').textContent(), /1 of 8 exercises complete[\s\S]*Continue/);
+  assert.match(await page.locator('[data-game="memory-leaks"]').textContent(), new RegExp(`1 of ${exercises.length} exercises complete[\\s\\S]*Continue`));
 
   const narrow = await open(390, 844);
   await narrow.goto(`${url}#/memory-leaks`);

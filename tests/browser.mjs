@@ -5,6 +5,10 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { prepareLesson, compile, snapshot, advance } from '../src/engine.js';
 import { visibleObjects, formatAddress } from '../src/memory-view.js';
+
+// Home-card counts come from the content files, so adding an exercise doesn't break this test.
+const leakCount = JSON.parse(readFileSync('content/memory-leaks.json', 'utf8')).exercises.length;
+const treasureCount = JSON.parse(readFileSync('content/treasure.json', 'utf8')).problems.filter(problem => !problem.draft).length;
 const portable = process.argv.includes('--portable');
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport:{width:1440,height:1000}, offline: portable });
@@ -163,8 +167,8 @@ try {
     assert.ok(!(await page.evaluate(()=>JSON.stringify(localStorage))).includes('example-password'),'Passwords are never stored');
     assert.equal(await page.locator('[data-game]').count(),3);
     assert.equal(await page.locator('[data-game="memory-leaks"] a').count(),1,'The third game can be opened');
-    assert.match(await page.locator('[data-game="memory-leaks"]').textContent(),/Memory Leak Fix-It[\s\S]*0 of 8 exercises complete/);
-    assert.match(await page.locator('[data-game="treasure-map"]').textContent(),/Point the Way to Treasure[\s\S]*0 of 3 exercises complete/);
+    assert.match(await page.locator('[data-game="memory-leaks"]').textContent(),new RegExp(`Memory Leak Fix-It[\\s\\S]*0 of ${leakCount} exercises complete`));
+    assert.match(await page.locator('[data-game="treasure-map"]').textContent(),new RegExp(`Point the Way to Treasure[\\s\\S]*0 of ${treasureCount} exercises complete`));
     assert.equal(await page.locator('.game-grid').count(),1,'The game list is the default');
     assert.equal(await page.getByRole('button',{name:'Path (WIP)'}).count(),0,'The Path layout is gone');
     assert.equal(await page.locator('[data-tab="puzzles"]').getAttribute('aria-pressed'),'true');

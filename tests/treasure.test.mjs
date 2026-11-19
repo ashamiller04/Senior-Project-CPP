@@ -7,11 +7,11 @@ import { PROGRESS_KEY, progressStorageKey } from '../src/auth.js';
 import { games } from '../src/games.js';
 
 const content = JSON.parse(readFileSync('content/treasure.json', 'utf8'));
-const { problems } = content;
+const problems = content.problems.filter(problem => !problem.draft);
 
-test('content: exercise 1 has three problems, each answer is the chest at the address the map stores', () => {
+test('content: each published problem\'s answer is the chest at the address the map stores', () => {
   assert.equal(content.gameId, TREASURE_GAME_ID);
-  assert.deepEqual(problems.map(problem => problem.answer), ['chest1', 'chest2', 'chest2']);
+  assert.ok(problems.length >= 2, 'At least two published problems');
   for (const problem of problems) {
     const matching = problem.chests.filter(chest => sameAddress(chest.address, problem.map.address));
     assert.deepEqual(matching.map(chest => chest.id), [problem.answer], problem.id);
@@ -44,12 +44,13 @@ test('addresses compare by value', () => {
 });
 
 test('next problem: the next unfinished one, wrapping, or -1 when all are done', () => {
+  const ids = problems.map(problem => problem.id), last = ids.length - 1;
   assert.equal(nextProblemIndex(problems, new Set(), 0), 1);
-  assert.equal(nextProblemIndex(problems, new Set(['ex1-p2']), 0), 2);
-  assert.equal(nextProblemIndex(problems, new Set(['ex1-p2', 'ex1-p3']), 1), 0);
-  assert.equal(nextProblemIndex(problems, new Set(problems.map(problem => problem.id)), 2), -1);
+  assert.equal(nextProblemIndex(problems, new Set([ids[1]]), 0), ids.length > 2 ? 2 : 0, 'Skips a finished problem');
+  assert.equal(nextProblemIndex(problems, new Set(ids.slice(1)), 1), 0, 'Wraps to the start');
+  assert.equal(nextProblemIndex(problems, new Set(ids), last), -1);
   // The first unfinished problem, as used when the game opens.
-  assert.equal(nextProblemIndex(problems, new Set(['ex1-p1']), problems.length - 1), 1);
+  assert.equal(nextProblemIndex(problems, new Set([ids[0]]), last), 1);
 });
 
 test('progress: per-account keys like Memory Mapper, stored IDs filtered, server rows matched by level and version', () => {

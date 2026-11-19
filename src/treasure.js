@@ -8,7 +8,8 @@ import { completedFromServer, displayAddress, gradeChoice, nextProblemIndex, par
 const $ = id => document.getElementById(id);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[character]));
 const HELP_SEEN_KEY = 'treasure-map.help-seen.v1';
-const problems = content.problems;
+// Problems marked "draft": true in content/treasure.json stay hidden until they are finished and seeded.
+const problems = content.problems.filter(problem => !problem.draft);
 const { scene } = content;
 // Addresses and C++ names in feedback read as code, like the rest of the panel.
 const codeText = text => escape(text).replace(/(?:&amp;)?\bchest_\d+\b|\b0x[0-9A-Fa-f]+\b/g, match => `<code>${match}</code>`);
