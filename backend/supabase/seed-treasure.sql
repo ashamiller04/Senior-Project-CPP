@@ -1,4 +1,4 @@
--- Point the Way to Treasure (game 2), exercise 1. Must match content/treasure.json (tests/treasure-seed.test.ts).
+-- Point the Way to Treasure (game 2), exercise 1. Must match the non-draft problems in content/treasure.json (tests/treasure-seed.test.ts).
 -- Public configs carry the pointer and chest addresses only; the chosen chest stays in private.level_solutions.
 begin;
 
@@ -16,7 +16,7 @@ insert into public.levels(id, version, game_id, title, status, sort_order, publi
   ('treasure-ex1-p2', 1, 'treasure-map', 'Exercise 1, problem 2', 'published', 2,
    $json${"kind":"pick-target","pointer":{"name":"map","address":"0x00005601"},"targets":[{"id":"chest1","name":"chest_1","address":"0x00770B00"},{"id":"chest2","name":"chest_2","address":"0x00005601"}]}$json$::jsonb),
   ('treasure-ex1-p3', 1, 'treasure-map', 'Exercise 1, problem 3', 'published', 3,
-   $json${"kind":"pick-target","pointer":{"name":"map","address":"0x0F077BB4"},"targets":[{"id":"chest1","name":"chest_1","address":"0x000155D6"},{"id":"chest2","name":"chest_2","address":"0x0F077BB4"}]}$json$::jsonb)
+   $json${"kind":"pick-target","pointer":{"name":"map","address":"0x0F077BB4"},"targets":[{"id":"chest1","name":"chest_1","address":"0x000155D6"},{"id":"chest2","name":"chest_2","address":"0x0F077BB4"},{"id":"chest3","name":"chest_3","address":"0xFF00ABC4"}]}$json$::jsonb)
 on conflict (id, version) do update set title = excluded.title, status = excluded.status,
   sort_order = excluded.sort_order, public_config = excluded.public_config;
 
